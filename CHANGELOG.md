@@ -3,7 +3,18 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Versionado semántico independiente del repositorio Android.
 
-## [Unreleased]
+## [0.1.4] - 2026-12-16
+
+### Cambiado
+
+- La app de escritorio verifica el proxy con las credenciales antes de arrancar
+  el proxy local o tocar el proxy del sistema, igual que la app móvil. Un `407`
+  muestra el error de credenciales y nunca deja la conexión marcada como activa.
+- Si la verificación falla por red o portal y «Iniciar sesión en el portal al
+  conectar» está activo (ahora activado por defecto), intenta el login cautivo
+  antes de conectar.
+- El cliente del portal envía `Accept` y `Accept-Language` equivalentes a los
+  de la app móvil.
 
 ### Añadido
 

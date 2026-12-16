@@ -32,7 +32,7 @@ impl Default for Prefs {
             upstream_port: DEFAULT_UPSTREAM_PORT,
             local_port: DEFAULT_LISTEN_PORT,
             use_system_proxy: true,
-            portal_on_start: false,
+            portal_on_start: true,
             close_to_tray: true,
         }
     }

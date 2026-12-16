@@ -125,6 +125,11 @@ pub async fn post_login(credentials: &Credentials) -> PortalOutcome {
     let response = client
         .post(PORTAL_URL)
         .header(reqwest::header::REFERER, PORTAL_URL)
+        .header(
+            reqwest::header::ACCEPT,
+            "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        )
+        .header(reqwest::header::ACCEPT_LANGUAGE, "es-ES,es;q=0.9,en;q=0.8")
         .form(&[
             ("auth_user", credentials.username.as_str()),
             ("auth_pass", credentials.password.as_str()),

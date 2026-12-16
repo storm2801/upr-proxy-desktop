@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/storm2801/upr-proxy-desktop/actions/workflows/ci.yml/badge.svg)](https://github.com/storm2801/upr-proxy-desktop/actions/workflows/ci.yml)
 [![Release](https://github.com/storm2801/upr-proxy-desktop/actions/workflows/release.yml/badge.svg)](https://github.com/storm2801/upr-proxy-desktop/actions/workflows/release.yml)
-![Versión](https://img.shields.io/badge/versi%C3%B3n-0.1.3-1E7D44)
+![Versión](https://img.shields.io/badge/versi%C3%B3n-0.1.4-1E7D44)
 ![Plataformas](https://img.shields.io/badge/plataformas-macOS%20%7C%20Linux%20%7C%20Windows-1E7D44)
 
 Proxy local para la red de la Universidad de Pinar del Río (UPR), escrito en Rust
@@ -22,7 +22,7 @@ Este repositorio es la versión de escritorio. La app Android vive en
 
 ## Estado
 
-`0.1.3`. Aplicación de escritorio completa; el actualizador firmado queda para
+`0.1.4`. Aplicación de escritorio completa; el actualizador firmado queda para
 la siguiente versión.
 
 - [x] Proxy local HTTP `CONNECT`
@@ -60,10 +60,10 @@ Si el repo es privado, `install-macos.sh` usa `gh` autenticado
 (`gh auth login`). También puedes descargar e instalar a mano sin cuarentena:
 
 ```sh
-gh release download desktop-v0.1.3 --repo storm2801/upr-proxy-desktop \
-  --pattern UPR-Proxy-0.1.3-macos.zip --pattern SHA256SUMS.txt
+gh release download desktop-v0.1.4 --repo storm2801/upr-proxy-desktop \
+  --pattern UPR-Proxy-0.1.4-macos.zip --pattern SHA256SUMS.txt
 shasum -a 256 -c SHA256SUMS.txt --ignore-missing
-ditto -x -k UPR-Proxy-0.1.3-macos.zip /tmp/upr-unzip
+ditto -x -k UPR-Proxy-0.1.4-macos.zip /tmp/upr-unzip
 xattr -cr "/tmp/upr-unzip/UPR Proxy.app"
 ditto "/tmp/upr-unzip/UPR Proxy.app" "/Applications/UPR Proxy.app"
 ```
@@ -74,12 +74,12 @@ Cuando el repo sea público, también vale sin `gh`:
 curl -fsSL https://raw.githubusercontent.com/storm2801/upr-proxy-desktop/main/scripts/install-macos.sh | bash
 ```
 
-**Instalador DMG/PKG.** Descarga `UPR-Proxy-0.1.3-macos.dmg` desde
+**Instalador DMG/PKG.** Descarga `UPR-Proxy-0.1.4-macos.dmg` desde
 [Releases](https://github.com/storm2801/upr-proxy-desktop/releases), ábrelo y
 ejecuta el `.pkg` que contiene. El instalador copia la app a `/Aplicaciones` y
 la registra en Launchpad y Spotlight; no hace falta arrastrar nada.
 
-También se publica `UPR-Proxy-0.1.3-macos.pkg` suelto y el ZIP de la `.app`.
+También se publica `UPR-Proxy-0.1.4-macos.pkg` suelto y el ZIP de la `.app`.
 
 La firma es **ad-hoc**, no notarizada: macOS bloquea la primera apertura con
 «Apple could not verify…». Pulsa **Done**, abre **Ajustes del Sistema →
@@ -88,7 +88,7 @@ Privacidad y seguridad**, baja hasta Seguridad y pulsa **Abrir de todos modos**
 desde Terminal:
 
 ```sh
-sudo installer -pkg "/Volumes/UPR Proxy 0.1.3/UPR-Proxy-0.1.3-macos.pkg" -target /
+sudo installer -pkg "/Volumes/UPR Proxy 0.1.4/UPR-Proxy-0.1.4-macos.pkg" -target /
 ```
 
 Quitar la cuarentena de la app ya instalada:
@@ -112,17 +112,17 @@ Cada release incluye `SHA256SUMS.txt` para verificar las descargas.
 
 ### Windows
 
-Descarga `UPR-Proxy-0.1.3-windows-x64-setup.exe` y ejecútalo: instala la app y
+Descarga `UPR-Proxy-0.1.4-windows-x64-setup.exe` y ejecútalo: instala la app y
 la CLI, crea los accesos directos del menú Inicio y del escritorio, y añade un
 desinstalador. También hay un ZIP portable sin instalación. Requiere Windows 10
 u 11 de 64 bits.
 
 ### Linux
 
-Descarga `upr-proxy-desktop_0.1.3_amd64.deb` e instálalo con:
+Descarga `upr-proxy-desktop_0.1.4_amd64.deb` e instálalo con:
 
 ```sh
-sudo apt install ./upr-proxy-desktop_0.1.3_amd64.deb
+sudo apt install ./upr-proxy-desktop_0.1.4_amd64.deb
 ```
 
 Crea el lanzador **UPR Proxy** en el menú de aplicaciones y los comandos

@@ -5,10 +5,13 @@ falso. Esta lista cubre lo que solo se puede comprobar dentro del campus.
 
 ## Antes de salir de casa
 
-- [ ] Descargar el DMG de la última release e instalar en `/Applications`.
+- [ ] Instalar la última release con `scripts/install-macos.sh` (gratis y sin
+      aviso de Gatekeeper) en `/Applications`.
 - [ ] Abrir la app una vez y guardar credenciales del portal.
-- [ ] Comprobar que sin red UPR la app dice **Sin conexión** o **Desconectado**,
-      nunca **Conectado**.
+- [ ] Comprobar que sin red UPR la app dice **Sin conexión**, nunca
+      **Conectado**.
+- [ ] Con credenciales incorrectas, pulsar **Conectar**: debe mostrar el error
+      de credenciales y no activar el proxy local ni el del sistema.
 - [ ] Ejecutar `upr-proxy-cli --autostart status` (debe decir `desactivado` si
       aún no lo has activado).
 
@@ -69,7 +72,7 @@ echo $?
 ```
 
 Esperado: código `3`, mensaje de credenciales rechazadas. La app **no** debe
-mostrar estado conectado.
+mostrar estado conectado ni dejar el proxy local escuchando.
 
 ## 5. Proxy del sistema
 

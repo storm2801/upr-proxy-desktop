@@ -10,8 +10,8 @@ use std::time::Duration;
 
 use eframe::egui::{self, FontFamily, ViewportCommand};
 use upr_proxy_core::{
-    Config, Credentials, PortalOutcome, Prefs, ProbeResult, ProxyServer, ProxyStats, RunningServer,
-    autostart, creds, network, portal, probe, sysproxy,
+    Config, Credentials, PortalOutcome, Prefs, ProbeResult, ProbeStatus, ProxyServer, ProxyStats,
+    RunningServer, autostart, creds, network, portal, probe, sysproxy,
 };
 
 mod icon;
@@ -262,6 +262,8 @@ fn debug_window_size() -> Option<egui::Vec2> {
 }
 
 enum Message {
+    /// Resultado del preflight antes de activar el proxy local.
+    Preflight(Result<Config, String>),
     Probe(ProbeResult),
     Portal(PortalOutcome),
     Saved(Result<(), String>),
@@ -453,6 +455,39 @@ impl App {
             Err(message) => return self.fail(message),
         };
 
+        // Igual que la app móvil: primero se verifica el proxy con las
+        // credenciales reales. Un 407 nunca debe dejar el proxy local activo
+        // ni mostrar el estado como conectado.
+        if config.credentials.is_none() {
+            return self.fail("Faltan el usuario o la contraseña.".to_string());
+        }
+
+        let tx = self.tx.clone();
+        let try_portal = self.portal_on_start;
+        self.busy = Some("Verificando el proxy…");
+        self.status = "Comprobando el proxy de la UPR…".to_string();
+        self.status_is_error = false;
+
+        self.runtime.spawn(async move {
+            let first = probe::check(&config).await;
+            let result = match first.status {
+                ProbeStatus::Ok => Ok(config),
+                ProbeStatus::AuthFailed => Err(first.message),
+                _ if try_portal && matches!(network::is_on_upr_network(), Ok(true)) => {
+                    let outcome = portal::ensure_access(&config, Duration::from_secs(15)).await;
+                    if outcome.ok {
+                        Ok(config)
+                    } else {
+                        Err(outcome.message)
+                    }
+                }
+                _ => Err(first.message),
+            };
+            let _ = tx.send(Message::Preflight(result));
+        });
+    }
+
+    fn start_server(&mut self, config: Config) {
         match self.runtime.block_on(ProxyServer::new(config).start()) {
             Ok(server) => {
                 let local_addr = server.local_addr();
@@ -484,10 +519,6 @@ impl App {
                 }
 
                 self.save_prefs();
-
-                if self.portal_on_start {
-                    self.portal_login();
-                }
             }
             Err(error) => self.fail(format!("No se pudo arrancar el proxy: {error}")),
         }
@@ -595,6 +626,8 @@ impl App {
         while let Ok(message) = self.rx.try_recv() {
             self.busy = None;
             match message {
+                Message::Preflight(Ok(config)) => self.start_server(config),
+                Message::Preflight(Err(message)) => self.fail(message),
                 Message::Probe(result) => {
                     self.status_is_error = !result.is_ok();
                     self.status = result.message;
@@ -850,7 +883,6 @@ impl App {
 
     fn quick_actions(&mut self, ui: &mut egui::Ui) {
         let idle = self.busy.is_none();
-        let running = self.server.is_some();
         let gap = 10.0;
         let width = ((ui.available_width() - 2.0 * gap) / 3.0).max(60.0);
 
@@ -868,7 +900,7 @@ impl App {
 
             let portal = action_button("Portal", width);
             if ui
-                .add_enabled(idle && !running, portal)
+                .add_enabled(idle, portal)
                 .on_hover_text("Inicia sesión en el portal cautivo del campus")
                 .clicked()
             {
@@ -1069,7 +1101,7 @@ impl App {
                 ui,
                 &mut self.portal_on_start,
                 "Iniciar sesión en el portal al conectar",
-                "Solo funciona dentro de la red 10.2.x.x",
+                "Si el proxy no responde, autentica el portal (red 10.2.x.x)",
             );
 
             ui.add_space(4.0);

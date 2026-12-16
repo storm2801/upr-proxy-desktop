@@ -28,6 +28,7 @@ directas al proxy (con `Proxy-Authorization`), porque Squid suele rechazar
 | Componente | Estado | Responsabilidad |
 | --- | --- | --- |
 | `crates/core::config` | listo | Configuración y valores por defecto |
+| `crates/core::prefs` | listo | Preferencias no secretas persistentes |
 | `crates/core::upstream` | listo | `CONNECT` + Basic auth, errores tipados |
 | `crates/core::server` | listo | Servidor local HTTP `CONNECT` + SOCKS5 |
 | `crates/core::creds` | listo | Llavero del sistema (`keyring`) |
@@ -54,7 +55,13 @@ del upstream usa sockets TCP directos (`tokio::net::TcpStream`) y no consulta
 `HTTP_PROXY`. El servidor además rechaza destinos que apunten a su propia
 dirección.
 
-### Errores tipados, nunca un falso conectado
+### Verificación previa y errores tipados, nunca un falso conectado
+
+Antes de activar el proxy local o tocar el proxy del sistema, la app de
+escritorio hace la misma prueba que Android: `CONNECT` real al upstream con las
+credenciales configuradas. Si responde `407`, muestra el error y no conecta. Si
+falla por red o portal y el login automático está activo, intenta autenticar el
+portal cautivo y solo entonces arranca el proxy local.
 
 `UpstreamError::AuthRequired` se produce solo ante un `407` real del upstream.
 El proxy local responde `502` con la cabecera `X-Upr-Proxy-Error: upstream-auth`
@@ -96,10 +103,13 @@ detiene el proxy y restaura el proxy del sistema antes de terminar.
 
 `scripts/bundle-macos.sh` compila `aarch64-apple-darwin` y `x86_64-apple-darwin`,
 los une con `lipo` y arma `UPR Proxy.app` con `Info.plist`, `AppIcon.icns`
-(generado con `make-icon.swift`) y firma ad-hoc. Produce ZIP y DMG.
+(generado con `make-icon.swift`). Produce ZIP, PKG y DMG; usa firma Developer ID
+y notarización si están configuradas, o firma ad-hoc como respaldo.
+`scripts/install-macos.sh` es la instalación gratuita sin Gatekeeper: descarga
+el ZIP, verifica SHA-256, quita la cuarentena y copia la app a `/Aplicaciones`.
 
 La etiqueta `desktop-v<versión>` dispara `release.yml`: macOS universal, Linux
-`tar.gz` y Windows `zip`, todo adjunto a la release de GitHub.
+`.deb`/`tar.gz` y Windows Setup/`zip`, todo adjunto a la release de GitHub.
 
 ## Datos de la red UPR
 
@@ -114,9 +124,11 @@ La etiqueta `desktop-v<versión>` dispara `release.yml`: macOS universal, Linux
 
 ## Riesgos conocidos
 
-1. **Gatekeeper en macOS.** Un `.app` sin notarizar se bloquea. Mitigación
-   aplicada: firma ad-hoc en CI y clic derecho → Abrir documentado. Notarización
-   después.
+1. **Gatekeeper en macOS.** Un `.app` sin notarizar descargado desde el
+   navegador se bloquea. Mitigación aplicada: firma ad-hoc en CI e instalador
+   gratuito `scripts/install-macos.sh`, que evita la cuarentena. Para DMG/PKG
+   descargados del navegador: Ajustes del Sistema → Privacidad y seguridad →
+   Abrir de todos modos (macOS 15+). Notarización opcional después.
 2. **`networksetup` puede pedir admin.** Plan B: archivo PAC local apuntando a
    `127.0.0.1:8081`.
 3. **Red real no disponible en desarrollo.** Los tests usan un upstream falso.
