@@ -24,7 +24,7 @@ jobs:
     timeout-minutes: 40
     steps:
       - name: Descargar el código
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Instalar Rust
         uses: dtolnay/rust-toolchain@stable
@@ -52,7 +52,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Descargar el código
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Instalar Rust
         uses: dtolnay/rust-toolchain@stable
@@ -86,7 +86,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Descargar el código
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Instalar Rust
         uses: dtolnay/rust-toolchain@stable
@@ -120,7 +120,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Descargar el código
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Descargar artefactos
         uses: actions/download-artifact@v4
@@ -133,6 +133,16 @@ jobs:
         run: |
           echo "numero=${GITHUB_REF_NAME#desktop-v}" >> "$GITHUB_OUTPUT"
 
+      - name: Calcular sumas SHA-256
+        run: |
+          cd dist
+          shasum -a 256 \
+            UPR-Proxy-*-macos.zip \
+            UPR-Proxy-*-macos.dmg \
+            upr-proxy-desktop-linux-x86_64.tar.gz \
+            upr-proxy-desktop-windows-x86_64.zip > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
       - name: Crear o actualizar la release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -143,6 +153,7 @@ jobs:
             dist/UPR-Proxy-*-macos.dmg
             dist/upr-proxy-desktop-linux-x86_64.tar.gz
             dist/upr-proxy-desktop-windows-x86_64.zip
+            dist/SHA256SUMS.txt
           )
 
           if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then

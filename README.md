@@ -54,6 +54,7 @@ xattr -dr com.apple.quarantine "/Applications/UPR Proxy.app"
 ```
 
 Requiere macOS 11 o superior. El binario es universal (Apple Silicon e Intel).
+Cada release incluye `SHA256SUMS.txt` para verificar las descargas.
 
 ### Linux y Windows
 
