@@ -195,7 +195,7 @@ fn main() -> eframe::Result {
             .with_min_inner_size([520.0, 600.0])
             .with_icon(icon::window_icon())
             .with_visible(!args.hidden)
-            .with_title("UPR Proxy"),
+            .with_title(format!("UPR Proxy {}", env!("CARGO_PKG_VERSION"))),
         ..Default::default()
     };
 

@@ -1,0 +1,12 @@
+#!/bin/sh
+# Registra la app recién instalada en Launch Services para que aparezca
+# enseguida en Launchpad, Spotlight y "Abrir con".
+APP="/Applications/UPR Proxy.app"
+LSREGISTER="/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
+
+if [ -x "$LSREGISTER" ] && [ -d "$APP" ]; then
+    "$LSREGISTER" -f "$APP" >/dev/null 2>&1 || true
+fi
+
+/usr/bin/touch "$APP" 2>/dev/null || true
+exit 0

@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/storm2801/upr-proxy-desktop/actions/workflows/ci.yml/badge.svg)](https://github.com/storm2801/upr-proxy-desktop/actions/workflows/ci.yml)
 [![Release](https://github.com/storm2801/upr-proxy-desktop/actions/workflows/release.yml/badge.svg)](https://github.com/storm2801/upr-proxy-desktop/actions/workflows/release.yml)
-![Versión](https://img.shields.io/badge/versi%C3%B3n-0.1.2-1E7D44)
+![Versión](https://img.shields.io/badge/versi%C3%B3n-0.1.3-1E7D44)
 ![Plataformas](https://img.shields.io/badge/plataformas-macOS%20%7C%20Linux%20%7C%20Windows-1E7D44)
 
 Proxy local para la red de la Universidad de Pinar del Río (UPR), escrito en Rust
@@ -22,7 +22,7 @@ Este repositorio es la versión de escritorio. La app Android vive en
 
 ## Estado
 
-`0.1.2`. Aplicación de escritorio completa; el actualizador firmado queda para
+`0.1.3`. Aplicación de escritorio completa; el actualizador firmado queda para
 la siguiente versión.
 
 - [x] Proxy local HTTP `CONNECT`
@@ -35,19 +35,23 @@ la siguiente versión.
 - [x] Activación y restauración del proxy del sistema
 - [x] Bandeja del sistema con menú rápido
 - [x] Arranque automático al iniciar sesión (macOS, GNOME, Windows)
-- [x] `.app` universal, ZIP y DMG con firma ad-hoc
+- [x] Instaladores: PKG/DMG en macOS, `.deb` en Linux y Setup `.exe` en Windows
+- [x] `.app` universal, ZIP y firma ad-hoc
 - [ ] Actualizador firmado
 
 ## Instalación
 
 ### macOS
 
-Descarga `UPR-Proxy-0.1.1-macos.dmg` desde
-[Releases](https://github.com/storm2801/upr-proxy-desktop/releases), abre el DMG
-y arrastra **UPR Proxy** a Aplicaciones.
+Descarga `UPR-Proxy-0.1.3-macos.dmg` desde
+[Releases](https://github.com/storm2801/upr-proxy-desktop/releases), ábrelo y
+ejecuta el `.pkg` que contiene. El instalador copia la app a `/Aplicaciones` y
+la registra en Launchpad y Spotlight; no hace falta arrastrar nada.
+
+También se publica `UPR-Proxy-0.1.3-macos.pkg` suelto y el ZIP de la `.app`.
 
 La firma es **ad-hoc**, no notarizada: macOS puede bloquear el primer arranque.
-Haz clic derecho sobre la app y elige **Abrir**, o quita la cuarentena:
+Abre el `.pkg` o la app con clic derecho y elige **Abrir**, o quita la cuarentena:
 
 ```sh
 xattr -dr com.apple.quarantine "/Applications/UPR Proxy.app"
@@ -56,11 +60,28 @@ xattr -dr com.apple.quarantine "/Applications/UPR Proxy.app"
 Requiere macOS 11 o superior. El binario es universal (Apple Silicon e Intel).
 Cada release incluye `SHA256SUMS.txt` para verificar las descargas.
 
-### Linux y Windows
+### Windows
 
-Cada release incluye un paquete `tar.gz` para Linux y un `zip` para Windows con
-la app y la CLI. En Linux, el icono de bandeja usa D-Bus (KSNI); en GNOME puede
-requerir la extensión *AppIndicator*.
+Descarga `UPR-Proxy-0.1.3-windows-x64-setup.exe` y ejecútalo: instala la app y
+la CLI, crea los accesos directos del menú Inicio y del escritorio, y añade un
+desinstalador. También hay un ZIP portable sin instalación. Requiere Windows 10
+u 11 de 64 bits.
+
+### Linux
+
+Descarga `upr-proxy-desktop_0.1.3_amd64.deb` e instálalo con:
+
+```sh
+sudo apt install ./upr-proxy-desktop_0.1.3_amd64.deb
+```
+
+Crea el lanzador **UPR Proxy** en el menú de aplicaciones y los comandos
+`upr-proxy-desktop` y `upr-proxy-cli`. En otras distribuciones x86_64 usa el
+`tar.gz`, que incluye `install.sh` para instalar en `~/.local` sin permisos de
+administrador.
+
+En Linux el icono de bandeja usa D-Bus (KSNI); en GNOME puede requerir la
+extensión *AppIndicator*.
 
 ### Desde el código
 

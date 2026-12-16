@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=UPR Proxy
+GenericName=Proxy de la UPR
+Comment=Proxy local para la red de la Universidad de Pinar del Río
+Exec=@EXEC@
+TryExec=@EXEC@
+Icon=upr-proxy
+Terminal=false
+StartupNotify=true
+Categories=Network;Utility;
+Keywords=proxy;upr;universidad;red;

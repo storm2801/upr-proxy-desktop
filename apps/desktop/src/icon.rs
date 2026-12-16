@@ -6,6 +6,9 @@ use image::{RgbaImage, imageops::FilterType};
 /// Logo de la app Android, incluido en el binario.
 const LOGO_PNG: &[u8] = include_bytes!("../assets/logo.png");
 
+/// Icono de la aplicación (verde redondeado con logo blanco) para ventana.
+const APP_ICON_PNG: &[u8] = include_bytes!("../assets/app-icon-256.png");
+
 fn decode() -> RgbaImage {
     image::load_from_memory(LOGO_PNG)
         .expect("el logo incluido no es un PNG válido")
@@ -20,9 +23,12 @@ pub fn logo_rgba() -> (Vec<u8>, u32, u32) {
 
 /// Icono de la ventana y del Dock.
 pub fn window_icon() -> egui::IconData {
-    let (rgba, width, height) = logo_rgba();
+    let image = image::load_from_memory(APP_ICON_PNG)
+        .expect("el icono incluido no es un PNG válido")
+        .to_rgba8();
+    let (width, height) = (image.width(), image.height());
     egui::IconData {
-        rgba,
+        rgba: image.into_raw(),
         width,
         height,
     }

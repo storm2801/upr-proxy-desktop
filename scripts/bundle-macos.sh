@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Construye "UPR Proxy.app" universal, la firma ad-hoc y genera ZIP y DMG.
+# Construye "UPR Proxy.app" universal, la firma ad-hoc y genera ZIP, PKG y DMG.
 #
 # Uso:
 #   scripts/bundle-macos.sh            # universal si los targets están disponibles
 #   scripts/bundle-macos.sh --native   # solo la arquitectura del equipo
 #
 # Resultado en dist/:
-#   UPR Proxy.app
-#   UPR-Proxy-<versión>-macos.zip
-#   UPR-Proxy-<versión>-macos.dmg (si hdiutil está disponible)
+#   UPR-Proxy-<versión>-macos.zip   (la .app comprimida)
+#   UPR-Proxy-<versión>-macos.pkg   (instalador que copia la app a /Applications)
+#   UPR-Proxy-<versión>-macos.dmg   (contiene el .pkg y lo explica)
 
 set -euo pipefail
 
@@ -26,7 +26,7 @@ BUNDLE_ID="cu.upr.proxy.desktop"
 BIN="upr-proxy-desktop"
 DIST="$ROOT/dist"
 BUILD="$ROOT/build/macos"
-APP="$DIST/$APP_NAME.app"
+APP="$BUILD/$APP_NAME.app"
 NATIVE=0
 
 if [[ "${1:-}" == "--native" ]]; then
@@ -35,7 +35,9 @@ fi
 
 echo "==> Versión $VERSION"
 
-rm -rf "$BUILD" "$APP"
+# No debe quedar una .app suelta en dist/: Spotlight la indexa y aparecen
+# copias duplicadas de la app además de la instalada en /Applications.
+rm -rf "$BUILD" "$DIST/$APP_NAME.app"
 mkdir -p "$BUILD" "$DIST" "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
 # ---------------------------------------------------------------- binario ---
@@ -64,11 +66,14 @@ chmod +x "$APP/Contents/MacOS/$BIN"
 
 # ------------------------------------------------------------------ icono ---
 echo "==> Generando AppIcon.icns"
-MASTER="$BUILD/icon-1024.png"
-if command -v swift >/dev/null 2>&1; then
-    swift "$ROOT/scripts/make-icon.swift" "$ROOT/apps/desktop/assets/logo.png" "$MASTER" >/dev/null
-else
-    cp "$ROOT/apps/desktop/assets/logo.png" "$MASTER"
+MASTER="$ROOT/apps/desktop/assets/app-icon.png"
+if [[ ! -f "$MASTER" ]]; then
+    MASTER="$BUILD/icon-1024.png"
+    if command -v swift >/dev/null 2>&1; then
+        swift "$ROOT/scripts/make-icon.swift" "$ROOT/apps/desktop/assets/logo.png" "$MASTER" >/dev/null
+    else
+        cp "$ROOT/apps/desktop/assets/logo.png" "$MASTER"
+    fi
 fi
 
 ICONSET="$BUILD/AppIcon.iconset"
@@ -111,6 +116,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <string>public.app-category.utilities</string>
     <key>LSMinimumSystemVersion</key>
     <string>11.0</string>
+    <key>LSMultipleInstancesProhibited</key>
+    <true/>
     <key>NSHighResolutionCapable</key>
     <true/>
     <key>NSHumanReadableCopyright</key>
@@ -129,25 +136,56 @@ codesign --force --deep --sign - "$APP"
 codesign --verify --deep --strict --verbose=2 "$APP"
 
 # --------------------------------------------------------------- paquetes ---
+# Sin atributos extendidos no aparecen archivos AppleDouble (._*) al
+# descomprimir el ZIP ni al inspeccionar el contenido del PKG.
+xattr -cr "$APP" 2>/dev/null || true
+
 echo "==> Creando ZIP"
 ZIP="$DIST/UPR-Proxy-$VERSION-macos.zip"
-ditto -c -k --keepParent "$APP" "$ZIP"
+rm -f "$ZIP"
+COPYFILE_DISABLE=1 ditto -c -k --norsrc --noextattr --keepParent "$APP" "$ZIP"
+
+echo "==> Creando PKG (instala en /Applications)"
+PKG="$DIST/UPR-Proxy-$VERSION-macos.pkg"
+rm -f "$PKG"
+SCRIPTS="$BUILD/pkg-scripts"
+mkdir -p "$SCRIPTS"
+cp "$ROOT/installer/macos/postinstall" "$SCRIPTS/postinstall"
+chmod 755 "$SCRIPTS/postinstall"
+COPYFILE_DISABLE=1 pkgbuild \
+    --component "$APP" \
+    --install-location "/Applications" \
+    --scripts "$SCRIPTS" \
+    --identifier "$BUNDLE_ID.pkg" \
+    --version "$VERSION" \
+    "$PKG"
 
 if command -v hdiutil >/dev/null 2>&1; then
-    echo "==> Creando DMG"
+    echo "==> Creando DMG (contiene el instalador PKG)"
     STAGE="$BUILD/dmg"
     rm -rf "$STAGE"
     mkdir -p "$STAGE"
-    cp -R "$APP" "$STAGE/"
-    ln -s /Applications "$STAGE/Applications"
+    cp "$PKG" "$STAGE/UPR-Proxy-$VERSION-macos.pkg"
+    cat > "$STAGE/LEEME.txt" <<EOF
+UPR Proxy $VERSION para macOS
+
+1. Abre "UPR-Proxy-$VERSION-macos.pkg" (doble clic).
+2. Pulsa "Instalar" y luego "Cerrar".
+3. La app queda en /Aplicaciones y aparece en Launchpad y Spotlight.
+
+Es universal (Apple Silicon e Intel). La firma es ad-hoc, sin notarizar:
+si macOS bloquea la instalación, abre el .pkg con clic derecho > Abrir.
+EOF
     DMG="$DIST/UPR-Proxy-$VERSION-macos.dmg"
     rm -f "$DMG"
-    hdiutil create -quiet -volname "$APP_NAME" -srcfolder "$STAGE" -ov -format UDZO "$DMG"
+    hdiutil create -quiet -volname "UPR Proxy $VERSION" -srcfolder "$STAGE" -ov -format UDZO "$DMG"
     echo "==> DMG: $DMG"
 fi
 
+# Quita la app de trabajo para que Spotlight no encuentre copias duplicadas.
+rm -rf "$BUILD"
+
 echo
 echo "Listo:"
-ls -lh "$ZIP"
+ls -lh "$ZIP" "$PKG"
 [[ -f "$DIST/UPR-Proxy-$VERSION-macos.dmg" ]] && ls -lh "$DIST/UPR-Proxy-$VERSION-macos.dmg"
-echo "$APP"

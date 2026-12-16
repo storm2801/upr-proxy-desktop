@@ -34,7 +34,7 @@ jobs:
       - name: Caché de compilación
         uses: Swatinem/rust-cache@v2
 
-      - name: Empaquetar .app, ZIP y DMG
+      - name: Empaquetar .app, ZIP, PKG y DMG
         run: scripts/bundle-macos.sh
 
       - name: Guardar artefactos
@@ -43,6 +43,7 @@ jobs:
           name: macos
           path: |
             dist/UPR-Proxy-*-macos.zip
+            dist/UPR-Proxy-*-macos.pkg
             dist/UPR-Proxy-*-macos.dmg
           if-no-files-found: error
 
@@ -63,21 +64,16 @@ jobs:
       - name: Dependencias del sistema
         run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config
 
-      - name: Compilar
-        run: cargo build --release --locked -p upr-proxy-desktop -p upr-proxy-cli
-
-      - name: Empaquetar
-        run: |
-          mkdir -p dist/upr-proxy-desktop-linux-x86_64
-          cp target/release/upr-proxy-desktop target/release/upr-proxy-cli dist/upr-proxy-desktop-linux-x86_64/
-          cp README.md LICENSE dist/upr-proxy-desktop-linux-x86_64/
-          tar -czf dist/upr-proxy-desktop-linux-x86_64.tar.gz -C dist upr-proxy-desktop-linux-x86_64
+      - name: Empaquetar (.deb y .tar.gz con install.sh)
+        run: scripts/package-linux.sh
 
       - name: Guardar artefactos
         uses: actions/upload-artifact@v5
         with:
           name: linux
-          path: dist/upr-proxy-desktop-linux-x86_64.tar.gz
+          path: |
+            dist/upr-proxy-desktop_*_amd64.deb
+            dist/upr-proxy-desktop-linux-x86_64.tar.gz
           if-no-files-found: error
 
   windows:
@@ -97,7 +93,16 @@ jobs:
       - name: Compilar
         run: cargo build --release --locked -p upr-proxy-desktop -p upr-proxy-cli
 
-      - name: Empaquetar
+      - name: Crear instalador .exe (Inno Setup)
+        shell: pwsh
+        run: |
+          choco install innosetup --no-progress -y
+          $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          & $iscc "/DAppVersion=$version" "installer\windows\upr-proxy.iss"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Empaquetar versión portable
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist/upr-proxy-desktop-windows-x86_64 | Out-Null
@@ -109,7 +114,9 @@ jobs:
         uses: actions/upload-artifact@v5
         with:
           name: windows
-          path: dist/upr-proxy-desktop-windows-x86_64.zip
+          path: |
+            dist/UPR-Proxy-*-windows-x64-setup.exe
+            dist/upr-proxy-desktop-windows-x86_64.zip
           if-no-files-found: error
 
   publicar:
@@ -138,7 +145,10 @@ jobs:
           cd dist
           shasum -a 256 \
             UPR-Proxy-*-macos.zip \
+            UPR-Proxy-*-macos.pkg \
             UPR-Proxy-*-macos.dmg \
+            UPR-Proxy-*-windows-x64-setup.exe \
+            upr-proxy-desktop_*_amd64.deb \
             upr-proxy-desktop-linux-x86_64.tar.gz \
             upr-proxy-desktop-windows-x86_64.zip > SHA256SUMS.txt
           cat SHA256SUMS.txt
@@ -150,7 +160,10 @@ jobs:
         run: |
           archivos=(
             dist/UPR-Proxy-*-macos.zip
+            dist/UPR-Proxy-*-macos.pkg
             dist/UPR-Proxy-*-macos.dmg
+            dist/UPR-Proxy-*-windows-x64-setup.exe
+            dist/upr-proxy-desktop_*_amd64.deb
             dist/upr-proxy-desktop-linux-x86_64.tar.gz
             dist/upr-proxy-desktop-windows-x86_64.zip
             dist/SHA256SUMS.txt

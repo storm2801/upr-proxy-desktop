@@ -3,7 +3,31 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Versionado semántico independiente del repositorio Android.
 
-## [No publicado]
+## [0.1.3] - 2026-12-16
+
+### Añadido
+
+- Instalador `PKG` para macOS que copia `UPR Proxy.app` a `/Aplicaciones` y lo
+  registra en Launch Services (Launchpad y Spotlight); el `DMG` ahora contiene
+  ese instalador, no una app suelta.
+- Instalador `Setup.exe` para Windows con Inno Setup: accesos directos en Inicio
+  y escritorio, desinstalador, icono propio e instalación por usuario o para
+  todos.
+- Paquete `.deb` para Linux con lanzador en el menú de aplicaciones, icono,
+  dependencias calculadas con `dpkg-shlibdeps` y directorio de documentación.
+- `install.sh` en el `tar.gz` de Linux para instalar en `~/.local` sin permisos
+  de administrador.
+- Icono de aplicación incrustado en el ejecutable de Windows (`winresource`) y
+  usado también como icono de ventana en Windows/Linux.
+- La versión aparece en el título de la ventana.
+- `LSMultipleInstancesProhibited` para evitar dos instancias de la app en macOS.
+
+### Corregido
+
+- El empaquetado de macOS ya no deja una `.app` suelta en `dist/` ni archivos
+  AppleDouble `._*` en el ZIP/PKG.
+
+## [0.1.2] - 2026-12-16
 
 ### Cambiado
 
