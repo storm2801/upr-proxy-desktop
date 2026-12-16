@@ -3,6 +3,22 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Versionado semántico independiente del repositorio Android.
 
+## [Unreleased]
+
+### Añadido
+
+- Firma Developer ID y notarización/grapado automáticos de app, PKG y DMG en
+  `scripts/bundle-macos.sh` y en el workflow de release cuando existen los
+  secretos `MACOS_CERTIFICATES_P12`, `MACOS_CERTIFICATES_PASSWORD`,
+  `MACOS_NOTARY_APPLE_ID`, `MACOS_NOTARY_TEAM_ID` y `MACOS_NOTARY_PASSWORD`.
+  Sin identidades Developer ID mantiene la firma ad-hoc como respaldo.
+
+### Corregido
+
+- Instrucciones para el aviso de Gatekeeper en macOS 15+: se acepta desde
+  Ajustes del Sistema → Privacidad y seguridad → Abrir de todos modos, no con
+  clic derecho → Abrir.
+
 ## [0.1.3] - 2026-12-16
 
 ### Añadido

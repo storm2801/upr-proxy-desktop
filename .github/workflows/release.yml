@@ -22,6 +22,12 @@ jobs:
     name: macOS · app universal
     runs-on: macos-15
     timeout-minutes: 40
+    env:
+      MACOS_CERTIFICATES_P12: ${{ secrets.MACOS_CERTIFICATES_P12 }}
+      MACOS_CERTIFICATES_PASSWORD: ${{ secrets.MACOS_CERTIFICATES_PASSWORD }}
+      MACOS_NOTARY_APPLE_ID: ${{ secrets.MACOS_NOTARY_APPLE_ID }}
+      MACOS_NOTARY_TEAM_ID: ${{ secrets.MACOS_NOTARY_TEAM_ID }}
+      MACOS_NOTARY_PASSWORD: ${{ secrets.MACOS_NOTARY_PASSWORD }}
     steps:
       - name: Descargar el código
         uses: actions/checkout@v5
@@ -34,8 +40,32 @@ jobs:
       - name: Caché de compilación
         uses: Swatinem/rust-cache@v2
 
+      - name: Importar certificados Developer ID
+        if: env.MACOS_CERTIFICATES_P12 != ''
+        env:
+          KEYCHAIN_PASSWORD: ${{ github.run_id }}-${{ github.run_attempt }}-upr
+        run: |
+          set -euo pipefail
+          KEYCHAIN="$RUNNER_TEMP/upr-signing.keychain-db"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          printf '%s' "$MACOS_CERTIFICATES_P12" | base64 -D > "$RUNNER_TEMP/certificates.p12"
+          security import "$RUNNER_TEMP/certificates.p12" -k "$KEYCHAIN" \
+            -P "$MACOS_CERTIFICATES_PASSWORD" -A -t cert -f pkcs12
+          security set-key-partition-list -S apple-tool:,apple:,codesign: \
+            -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" >/dev/null
+          security list-keychain -d user -s "$KEYCHAIN" \
+            $(security list-keychains -d user | tr -d '"')
+          security find-identity -v "$KEYCHAIN"
+          rm -f "$RUNNER_TEMP/certificates.p12"
+
       - name: Empaquetar .app, ZIP, PKG y DMG
         run: scripts/bundle-macos.sh
+
+      - name: Borrar llavero temporal
+        if: always()
+        run: security delete-keychain "$RUNNER_TEMP/upr-signing.keychain-db" 2>/dev/null || true
 
       - name: Guardar artefactos
         uses: actions/upload-artifact@v5

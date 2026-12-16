@@ -50,12 +50,26 @@ la registra en Launchpad y Spotlight; no hace falta arrastrar nada.
 
 También se publica `UPR-Proxy-0.1.3-macos.pkg` suelto y el ZIP de la `.app`.
 
-La firma es **ad-hoc**, no notarizada: macOS puede bloquear el primer arranque.
-Abre el `.pkg` o la app con clic derecho y elige **Abrir**, o quita la cuarentena:
+La firma es **ad-hoc**, no notarizada: macOS bloquea la primera apertura con
+«Apple could not verify…». Pulsa **Done**, abre **Ajustes del Sistema →
+Privacidad y seguridad**, baja hasta Seguridad y pulsa **Abrir de todos modos**
+(en macOS 15+ ya no basta con clic derecho → Abrir). También puedes instalarlo
+desde Terminal:
+
+```sh
+sudo installer -pkg "/Volumes/UPR Proxy 0.1.3/UPR-Proxy-0.1.3-macos.pkg" -target /
+```
+
+Quitar la cuarentena de la app ya instalada:
 
 ```sh
 xattr -dr com.apple.quarantine "/Applications/UPR Proxy.app"
 ```
+
+La versión instalada en `/Aplicaciones` funciona sin ese aviso. Las releases
+firmadas con Developer ID y notarizadas por Apple se generan automáticamente
+cuando el repositorio tiene configurados los secretos de firma (ver
+[Empaquetado y firma](#empaquetado-y-firma)).
 
 Requiere macOS 11 o superior. El binario es universal (Apple Silicon e Intel).
 Cada release incluye `SHA256SUMS.txt` para verificar las descargas.
@@ -205,11 +219,39 @@ cargo test --locked --workspace
 Los tests no necesitan la red de la UPR: usan un proxy falso local que exige
 Basic auth y devuelve `407` cuando las credenciales fallan.
 
-Para empaquetar la app de macOS (universal, firma ad-hoc, ZIP y DMG):
+Para empaquetar la app de macOS (universal, ZIP, PKG y DMG):
 
 ```sh
 scripts/bundle-macos.sh
 ```
+
+### Empaquetado y firma
+
+`scripts/bundle-macos.sh` usa firma **ad-hoc** si no encuentra identidades
+Developer ID. Para generar instaladores sin avisos de Gatekeeper, importa en el
+llavero un certificado **Developer ID Application** y otro **Developer ID
+Installer** (con sus claves privadas) y define:
+
+| Variable | Uso |
+| --- | --- |
+| `MACOS_NOTARY_APPLE_ID` | Apple ID de la cuenta Apple Developer |
+| `MACOS_NOTARY_TEAM_ID` | Team ID de 10 caracteres |
+| `MACOS_NOTARY_PASSWORD` | Contraseña de aplicación de Apple ID |
+
+Con esas tres variables el script firma app y PKG, notariza y grapalea la app,
+el PKG y el DMG (`xcrun notarytool` + `xcrun stapler`). Para pruebas locales sin
+notarizar: `MACOS_SKIP_NOTARY=1`.
+
+En GitHub Actions, el job de macOS importa automáticamente los certificados si
+existen estos secretos del repositorio:
+
+- `MACOS_CERTIFICATES_P12`: archivo `.p12` con ambos certificados y sus claves
+  privadas, codificado en base64 (`base64 -i certs.p12`).
+- `MACOS_CERTIFICATES_PASSWORD`: contraseña del `.p12`.
+- `MACOS_NOTARY_APPLE_ID`, `MACOS_NOTARY_TEAM_ID`, `MACOS_NOTARY_PASSWORD`.
+
+Si los secretos no existen, el workflow sigue produciendo artefactos con firma
+ad-hoc (macOS mostrará el aviso de Gatekeeper).
 
 Las versiones se publican con una etiqueta `desktop-v*`; el flujo
 `.github/workflows/release.yml` compila macOS, Linux y Windows y crea la release.
