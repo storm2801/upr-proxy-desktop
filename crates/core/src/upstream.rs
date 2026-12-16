@@ -9,7 +9,7 @@ use tokio::time::timeout;
 use tracing::debug;
 
 use crate::config::{Credentials, DEFAULT_UPSTREAM_HOST, FALLBACK_HOST};
-use crate::wire::read_head;
+use crate::wire::{read_head, split_host_port};
 
 /// Tiempo máximo total para abrir y validar un túnel con el proxy de la UPR.
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(10);
@@ -105,7 +105,7 @@ impl UpstreamProxy {
 
     /// Abre un túnel hasta `target` (`host:puerto`) a través del proxy de la UPR.
     pub async fn connect(&self, target: &str) -> Result<TcpStream, UpstreamError> {
-        self.connect_with_timeout(target, HANDSHAKE_TIMEOUT).await
+        Ok(self.connect_tunnel(target, HANDSHAKE_TIMEOUT).await?.0)
     }
 
     /// Igual que [`UpstreamProxy::connect`] con un tiempo límite propio.
@@ -114,12 +114,26 @@ impl UpstreamProxy {
         target: &str,
         handshake_timeout: Duration,
     ) -> Result<TcpStream, UpstreamError> {
+        Ok(self.connect_tunnel(target, handshake_timeout).await?.0)
+    }
+
+    /// Abre el túnel y devuelve también lo que el proxy haya entregado ya
+    /// después de su respuesta `200`.
+    ///
+    /// Un upstream rápido puede mandar datos del destino pegados a la
+    /// cabecera de respuesta. Descartarlos rompería la conexión, así que el
+    /// llamador debe reenviarlos al cliente antes de empezar a copiar.
+    pub async fn connect_tunnel(
+        &self,
+        target: &str,
+        handshake_timeout: Duration,
+    ) -> Result<(TcpStream, Vec<u8>), UpstreamError> {
         let deadline = Instant::now() + handshake_timeout;
         let mut first_error = None;
 
         for (host, port) in self.candidates() {
             match self.attempt(&host, port, target, deadline).await {
-                Ok(stream) => return Ok(stream),
+                Ok(tunnel) => return Ok(tunnel),
                 Err(error) => {
                     // Un 407 no se arregla probando la IP de respaldo.
                     let fatal = matches!(error, UpstreamError::AuthRequired);
@@ -142,8 +156,9 @@ impl UpstreamProxy {
         port: u16,
         target: &str,
         deadline: Instant,
-    ) -> Result<TcpStream, UpstreamError> {
+    ) -> Result<(TcpStream, Vec<u8>), UpstreamError> {
         let mut stream = self.dial(host, port, deadline).await?;
+        let target = with_default_port(target);
 
         let mut request = format!(
             "CONNECT {target} HTTP/1.1\r\nHost: {target}\r\nProxy-Connection: keep-alive\r\n"
@@ -161,7 +176,7 @@ impl UpstreamProxy {
             .await
             .map_err(|_| UpstreamError::Timeout("enviando el CONNECT al proxy UPR"))??;
 
-        let (head, _rest) = timeout(remaining(deadline), read_head(&mut stream))
+        let (head, rest) = timeout(remaining(deadline), read_head(&mut stream))
             .await
             .map_err(|_| UpstreamError::Timeout("leyendo la respuesta CONNECT del proxy UPR"))??;
 
@@ -169,7 +184,7 @@ impl UpstreamProxy {
         let (status, reason) = parse_status_line(&status_line)?;
 
         match status {
-            200 => Ok(stream),
+            200 => Ok((stream, rest)),
             407 => Err(UpstreamError::AuthRequired),
             other => Err(UpstreamError::Status {
                 status: other,
@@ -268,43 +283,58 @@ fn remaining(deadline: Instant) -> Duration {
     deadline.saturating_duration_since(Instant::now())
 }
 
+/// Añade `:443` cuando el destino de un `CONNECT` no trae puerto.
+fn with_default_port(target: &str) -> String {
+    if split_host_port(target).is_some() {
+        target.to_string()
+    } else {
+        format!("{target}:443")
+    }
+}
+
 /// Añade la autenticación del proxy a una petición HTTP plana.
 ///
-/// Sustituye cualquier `Proxy-Authorization` que venga del cliente y quita
-/// `Proxy-Connection` para no reenviar cabeceras de la conexión local.
+/// Trabaja byte a byte: la cabecera puede venir con finales de línea `LF` o
+/// mezclar valores que no son UTF-8, y se copia sin tocarlos. Sustituye
+/// cualquier `Proxy-Authorization` que mande el cliente y quita
+/// `Proxy-Connection`, que solo tiene sentido hacia el proxy local.
 pub fn inject_proxy_authorization(head: &[u8], authorization: Option<&str>) -> Vec<u8> {
-    let text = String::from_utf8_lossy(head);
-    let mut out = String::with_capacity(text.len() + 96);
+    let mut out = Vec::with_capacity(head.len() + 128);
     let mut first = true;
 
-    for line in text.lines() {
-        let line = line.trim_end_matches('\r');
+    for line in head.split_inclusive(|byte| *byte == b'\n') {
         if first {
-            out.push_str(line);
-            out.push_str("\r\n");
             first = false;
+            out.extend_from_slice(line);
             continue;
         }
-        if line.is_empty() {
+
+        let body = line.strip_suffix(b"\n").unwrap_or(line);
+        let body = body.strip_suffix(b"\r").unwrap_or(body);
+
+        if body.is_empty() {
             continue;
         }
-        let name = line.split(':').next().unwrap_or_default().trim();
-        if name.eq_ignore_ascii_case("proxy-authorization")
-            || name.eq_ignore_ascii_case("proxy-connection")
-        {
-            continue;
+
+        if let Some(colon) = body.iter().position(|byte| *byte == b':') {
+            let name = body[..colon].trim_ascii();
+            if name.eq_ignore_ascii_case(b"proxy-authorization")
+                || name.eq_ignore_ascii_case(b"proxy-connection")
+            {
+                continue;
+            }
         }
-        out.push_str(line);
-        out.push_str("\r\n");
+
+        out.extend_from_slice(line);
     }
 
     if let Some(auth) = authorization {
-        out.push_str("Proxy-Authorization: ");
-        out.push_str(auth);
-        out.push_str("\r\n");
+        out.extend_from_slice(b"Proxy-Authorization: ");
+        out.extend_from_slice(auth.as_bytes());
+        out.extend_from_slice(b"\r\n");
     }
-    out.push_str("\r\n");
-    out.into_bytes()
+    out.extend_from_slice(b"\r\n");
+    out
 }
 
 fn credentials_header(credentials: &Credentials) -> String {
@@ -417,5 +447,24 @@ mod tests {
         let text = String::from_utf8(inject_proxy_authorization(head, None)).unwrap();
 
         assert!(!text.to_lowercase().contains("proxy-authorization"));
+    }
+
+    #[test]
+    fn inject_keeps_bytes_and_line_endings() {
+        // Un valor con bytes que no son UTF-8 válido debe llegar intacto.
+        let head = b"GET http://example.com/ HTTP/1.1\nX-Dato: \xFF\xFE\n\n";
+        let rewritten = inject_proxy_authorization(head, Some("Basic x"));
+
+        assert!(rewritten.starts_with(b"GET http://example.com/ HTTP/1.1\n"));
+        assert!(rewritten.windows(10).any(|w| w == b"X-Dato: \xFF\xFE"));
+        assert!(rewritten.ends_with(b"Proxy-Authorization: Basic x\r\n\r\n"));
+    }
+
+    #[test]
+    fn connect_target_gets_default_port() {
+        assert_eq!(with_default_port("example.com"), "example.com:443");
+        assert_eq!(with_default_port("example.com:8443"), "example.com:8443");
+        assert_eq!(with_default_port("[::1]"), "[::1]:443");
+        assert_eq!(with_default_port("[::1]:443"), "[::1]:443");
     }
 }

@@ -11,6 +11,10 @@ use std::process::Command;
 /// Identificador estable usado por los tres sistemas.
 pub const APP_ID: &str = "cu.upr.proxy.desktop";
 
+/// Argumento que arranca la app oculta en la bandeja. El arranque automático
+/// no debe abrir una ventana encima del escritorio.
+pub const HIDDEN_FLAG: &str = "--hidden";
+
 /// Errores al consultar o cambiar el arranque automático.
 #[derive(Debug, thiserror::Error)]
 pub enum AutostartError {
@@ -74,6 +78,34 @@ fn home_dir() -> Result<PathBuf, AutostartError> {
         .ok_or(AutostartError::NoHome)
 }
 
+/// Escapa un valor para el XML del LaunchAgent.
+#[cfg(any(target_os = "macos", test))]
+fn escape_xml(text: &str) -> String {
+    text.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&apos;")
+}
+
+/// Cita un argumento para la línea `Exec` de un archivo `.desktop`.
+///
+/// La especificación de escritorio exige entrecomillar y escapar `"`, `` ` ``,
+/// `$`, `\` y el código de campo `%`.
+#[cfg(any(target_os = "linux", test))]
+fn desktop_quote(argument: &str) -> String {
+    let mut out = String::with_capacity(argument.len() + 4);
+    out.push('"');
+    for ch in argument.chars() {
+        if matches!(ch, '"' | '`' | '$' | '\\' | '%') {
+            out.push('\\');
+        }
+        out.push(ch);
+    }
+    out.push('"');
+    out
+}
+
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 fn command_output(program: &str, args: &[&str]) -> Result<std::process::Output, AutostartError> {
     Command::new(program)
@@ -112,6 +144,7 @@ mod platform {
     <key>ProgramArguments</key>
     <array>
         <string>{}</string>
+        <string>{HIDDEN_FLAG}</string>
     </array>
     <key>RunAtLoad</key>
     <true/>
@@ -120,7 +153,7 @@ mod platform {
 </dict>
 </plist>
 "#,
-            exe.display()
+            escape_xml(&exe.display().to_string())
         );
         write_file(&path, &plist)?;
 
@@ -179,9 +212,21 @@ mod platform {
     pub fn enable() -> Result<(), AutostartError> {
         let path = desktop_path()?;
         let exe = executable()?;
+        let exe = exe.display().to_string();
         let entry = format!(
-            "[Desktop Entry]\nType=Application\nName=UPR Proxy\nComment=Proxy local de la Universidad de Pinar del Río\nExec=\"{}\"\nTerminal=false\nX-GNOME-Autostart-enabled=true\n",
-            exe.display()
+            "[Desktop Entry]\n\
+             Type=Application\n\
+             Version=1.0\n\
+             Name=UPR Proxy\n\
+             Comment=Proxy local de la Universidad de Pinar del Río\n\
+             Exec={exec} {HIDDEN_FLAG}\n\
+             TryExec={bare}\n\
+             Terminal=false\n\
+             StartupNotify=false\n\
+             X-GNOME-Autostart-enabled=true\n\
+             Categories=Network;\n",
+            exec = desktop_quote(&exe),
+            bare = exe
         );
         write_file(&path, &entry)
     }
@@ -210,18 +255,11 @@ mod platform {
 
     pub fn enable() -> Result<(), AutostartError> {
         let exe = executable()?;
+        let command = format!("\"{}\" {HIDDEN_FLAG}", exe.display());
         let output = command_output(
             "reg",
             &[
-                "add",
-                RUN_KEY,
-                "/v",
-                VALUE,
-                "/t",
-                "REG_SZ",
-                "/d",
-                &format!("\"{}\"", exe.display()),
-                "/f",
+                "add", RUN_KEY, "/v", VALUE, "/t", "REG_SZ", "/d", &command, "/f",
             ],
         )?;
         if output.status.success() {
@@ -229,27 +267,39 @@ mod platform {
         } else {
             Err(AutostartError::Command {
                 command: "reg add".to_string(),
-                detail: String::from_utf8_lossy(&output.stderr).trim().to_string(),
+                detail: command_detail(&output),
             })
         }
     }
 
     pub fn disable() -> Result<(), AutostartError> {
+        // Borrar una clave que no existe es correcto, pero el mensaje de error
+        // de `reg` depende del idioma del sistema. Por eso se consulta antes
+        // en vez de interpretar el texto.
+        if !is_enabled()? {
+            return Ok(());
+        }
+
         let output = command_output("reg", &["delete", RUN_KEY, "/v", VALUE, "/f"])?;
         if output.status.success() {
             Ok(())
         } else {
-            // Borrar una clave inexistente no es un fallo real.
-            let detail = String::from_utf8_lossy(&output.stderr);
-            if detail.contains("no se encontr") || detail.contains("unable to find") {
-                Ok(())
-            } else {
-                Err(AutostartError::Command {
-                    command: "reg delete".to_string(),
-                    detail: detail.trim().to_string(),
-                })
-            }
+            Err(AutostartError::Command {
+                command: "reg delete".to_string(),
+                detail: command_detail(&output),
+            })
         }
+    }
+}
+
+/// Texto de error de un comando, con el código de salida si no hay salida.
+#[cfg(target_os = "windows")]
+fn command_detail(output: &std::process::Output) -> String {
+    let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+    if stderr.is_empty() {
+        format!("código de salida {:?}", output.status.code())
+    } else {
+        stderr
     }
 }
 
@@ -287,5 +337,23 @@ mod tests {
         assert!(!path.is_file());
 
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn quotes_desktop_exec_arguments() {
+        assert_eq!(desktop_quote("/opt/upr proxy"), "\"/opt/upr proxy\"");
+        assert_eq!(
+            desktop_quote("/tmp/\"raro\"/100%"),
+            "\"/tmp/\\\"raro\\\"/100\\%\""
+        );
+        assert_eq!(desktop_quote("$HOME/`x`"), "\"\\$HOME/\\`x\\`\"");
+    }
+
+    #[test]
+    fn escapes_xml_values() {
+        assert_eq!(
+            escape_xml("/App & <UPR> \"Proxy\""),
+            "/App &amp; &lt;UPR&gt; &quot;Proxy&quot;"
+        );
     }
 }

@@ -5,6 +5,33 @@ Versionado semántico independiente del repositorio Android.
 
 ## [No publicado]
 
+### Cambiado
+
+- Tiempo de espera de 20 s en el saludo del proxy local, 15 min sin tráfico y tope de 256 conexiones simultáneas.
+- El proxy apaga los túneles activos al detenerse (apagado ordenado con `JoinSet`).
+- Detección de bucle que cubre `0.0.0.0`/`::`, IPv4/IPv6 y localhost.
+- `CONNECT` asume puerto 443 cuando no se indica uno.
+- Byte-level inyección de `Proxy-Authorization` (respeta `LF`, bytes no UTF-8 y la primera línea).
+- Errores del upstream tipados en el cliente: `502` para credenciales malas, `504` timeout, `502` inalcanzable; SOCKS5 responde con el código adecuado.
+
+### Añadido
+
+- Preferencias persistentes (host, puertos, opciones del sistema) en el directorio de configuración del usuario.
+- Registro a archivo (`~/Library/Logs/UPR Proxy/…`, `~/.local/state/upr-proxy/…`, `%LOCALAPPDATA%\UPR Proxy\logs`) con rotación a 1 MB.
+- Bandeja con hilo de escucha propio: la UI no despierta cada 250 ms solo por revisar clics.
+- Arranque oculto (`--hidden`, `UPR_PROXY_HIDDEN=1`): el LaunchAgent y el `.desktop` pasan el flag; la ventana no se abre al iniciar sesión.
+- Restaura del proxy del sistema ante pánico y señales (`Ctrl-C`, `SIGTERM`), para que el equipo no se quede sin red si la app muere.
+- Windows: aviso `InternetSetOptionW` (`INTERNET_OPTION_SETTINGS_CHANGED` + `REFRESH`) tras cambiar el registro; clave `Run` con argumento oculto y borrado sin parsear mensajes localizados.
+- Linux: KDE (`kioslaverc` + D-Bus `kded`) además de GNOME (`gsettings`); ignorar-hosts sin borrar entradas de usuario.
+- `windows_subsystem = "windows"` en release: sin consola adicional en Windows.
+
+### Corregido
+
+- Borrado del arranque automático en Windows sin depender del idioma del sistema.
+- `Proxy-Connection` y `Proxy-Authorization` del cliente se sustituyen en vez de filtrarse al upstream.
+- Bytes que el proxy UPR entrega junto al `200 Connection Established` se reenvían al cliente.
+- Estados de tono: «Activo con avisos» cuando el proxy local corre pero el sistema no se pudo configurar.
+
 ## [0.1.1] - 2026-12-16
 
 ### Cambiado

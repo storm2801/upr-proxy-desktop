@@ -46,6 +46,27 @@ fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
     haystack.windows(needle.len()).position(|w| w == needle)
 }
 
+/// Separa `host:puerto`, con o sin corchetes para IPv6.
+///
+/// Devuelve `None` cuando no hay puerto, cuando está vacío o cuando no es un
+/// número. `"ejemplo.com"` y `"ejemplo.com:"` no son destinos válidos.
+pub(crate) fn split_host_port(target: &str) -> Option<(&str, u16)> {
+    if let Some(rest) = target.strip_prefix('[') {
+        let (host, rest) = rest.split_once(']')?;
+        if host.is_empty() {
+            return None;
+        }
+        let port = rest.strip_prefix(':')?.parse().ok()?;
+        return Some((host, port));
+    }
+
+    let (host, port) = target.rsplit_once(':')?;
+    if host.is_empty() {
+        return None;
+    }
+    Some((host, port.parse().ok()?))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -69,5 +90,20 @@ mod tests {
         let err = read_head(&mut cursor).await.unwrap_err();
 
         assert_eq!(err.kind(), std::io::ErrorKind::UnexpectedEof);
+    }
+
+    #[test]
+    fn splits_host_and_port() {
+        assert_eq!(
+            split_host_port("ejemplo.com:443"),
+            Some(("ejemplo.com", 443))
+        );
+        assert_eq!(split_host_port("[::1]:8081"), Some(("::1", 8081)));
+        assert_eq!(split_host_port("ejemplo.com"), None);
+        assert_eq!(split_host_port("[::1]"), None);
+        assert_eq!(split_host_port("ejemplo.com:"), None);
+        assert_eq!(split_host_port(":443"), None);
+        assert_eq!(split_host_port("ejemplo.com:abc"), None);
+        assert_eq!(split_host_port("[]:443"), None);
     }
 }

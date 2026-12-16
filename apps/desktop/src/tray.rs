@@ -6,6 +6,8 @@
 use tray_icon::TrayIcon;
 use tray_icon::menu::{Menu, MenuEvent, MenuId, MenuItem, PredefinedMenuItem};
 
+use eframe::egui;
+
 use crate::icon;
 
 /// Acción pedida desde el menú de la bandeja.
@@ -72,6 +74,19 @@ impl Tray {
             .set_text(if running { "Desconectar" } else { "Conectar" });
     }
 
+    /// Escucha el menú en un hilo aparte y pide un repintado al llegar algo.
+    ///
+    /// Así la interfaz no tiene que despertarse cada cuarto de segundo solo
+    /// para mirar si hubo un clic en la bandeja.
+    pub fn listen(&self, ctx: egui::Context) {
+        std::thread::spawn(move || {
+            let events = MenuEvent::receiver();
+            while events.recv().is_ok() {
+                ctx.request_repaint();
+            }
+        });
+    }
+
     /// Recoge los eventos acumulados desde el último fotograma.
     pub fn poll(&mut self) -> Vec<TrayAction> {
         let mut actions = Vec::new();
@@ -85,17 +100,6 @@ impl Tray {
                 actions.push(TrayAction::Portal);
             } else if event.id == self.quit {
                 actions.push(TrayAction::Quit);
-            }
-        }
-
-        while let Ok(event) = tray_icon::TrayIconEvent::receiver().try_recv() {
-            if let tray_icon::TrayIconEvent::Click {
-                button: tray_icon::MouseButton::Left,
-                button_state: tray_icon::MouseButtonState::Up,
-                ..
-            } = event
-            {
-                actions.push(TrayAction::Open);
             }
         }
 

@@ -9,6 +9,7 @@ pub mod config;
 pub mod creds;
 pub mod network;
 pub mod portal;
+pub mod prefs;
 pub mod probe;
 pub mod server;
 pub mod sysproxy;
@@ -22,6 +23,7 @@ pub use config::{
 };
 pub use creds::CredError;
 pub use portal::{PortalOutcome, ensure_access};
+pub use prefs::{Prefs, config_dir, log_dir};
 pub use probe::{ProbeResult, ProbeStatus};
 pub use server::{ProxyServer, ProxyStats, RunningServer, ServerError};
 pub use sysproxy::SysProxyError;

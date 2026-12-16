@@ -1,24 +1,41 @@
+// En Windows la app es gráfica: sin este atributo se abre además una consola.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 #[cfg(debug_assertions)]
 use std::path::PathBuf;
 use std::process::Command;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::Duration;
 
 use eframe::egui::{self, FontFamily, ViewportCommand};
 use upr_proxy_core::{
-    Config, Credentials, PortalOutcome, ProbeResult, ProxyServer, ProxyStats, RunningServer,
+    Config, Credentials, PortalOutcome, Prefs, ProbeResult, ProxyServer, ProxyStats, RunningServer,
     autostart, creds, network, portal, probe, sysproxy,
 };
 
 mod icon;
+mod logging;
 mod tray;
 
 use tray::TrayAction;
 
-const DEFAULT_HOST: &str = "proxy.upr.edu.cu";
-const DEFAULT_PORT: &str = "8080";
-const DEFAULT_LOCAL_PORT: &str = "8081";
 const INTRANET_URL: &str = "http://intranet.upr.edu.cu/";
+
+const HELP: &str = "\
+UPR Proxy Desktop
+
+Uso: upr-proxy-desktop [opciones]
+
+Opciones:
+  -h, --help       Muestra esta ayuda y sale
+  -V, --version    Muestra la versión y sale
+      --hidden     Arranca oculto en la bandeja y con el proxy ya conectado
+
+Variables de entorno:
+  UPR_PROXY_HIDDEN=1       Equivale a --hidden
+  UPR_PROXY_LOG=debug      Nivel de registro (error, warn, info, debug, trace)
+";
 
 /// Ancho máximo del contenido. En ventanas maximizadas las tarjetas se quedan
 /// centradas en vez de estirarse de borde a borde.
@@ -45,14 +62,123 @@ const GRAY: egui::Color32 = egui::Color32::from_rgb(0x5C, 0x6E, 0x64);
 const GRAY_LIGHT: egui::Color32 = egui::Color32::from_rgb(0x89, 0x9A, 0x90);
 const RED: egui::Color32 = egui::Color32::from_rgb(0xC9, 0x3D, 0x2E);
 const AMBER: egui::Color32 = egui::Color32::from_rgb(0xD9, 0x92, 0x23);
+const AMBER_DARK: egui::Color32 = egui::Color32::from_rgb(0x8A, 0x5D, 0x14);
+
+/// Estado que se muestra en la cabecera y en la tarjeta de estado.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Tone {
+    Idle,
+    Busy,
+    Running,
+    /// El proxy local funciona, pero algo del sistema falló (por ejemplo, el
+    /// proxy del SO no se pudo cambiar).
+    Warning,
+    Error,
+}
+
+impl Tone {
+    fn title(self) -> &'static str {
+        match self {
+            Tone::Idle => "Desconectado",
+            Tone::Busy => "Conectando…",
+            Tone::Running => "Conectado",
+            Tone::Warning => "Activo con avisos",
+            Tone::Error => "Sin conexión",
+        }
+    }
+
+    /// Color del punto en la tarjeta de estado.
+    fn dot(self) -> egui::Color32 {
+        match self {
+            Tone::Idle => GRAY,
+            Tone::Busy | Tone::Warning => AMBER,
+            Tone::Running => GREEN_BRIGHT,
+            Tone::Error => RED,
+        }
+    }
+
+    /// Color del punto sobre la cabecera oscura.
+    fn hero_dot(self) -> egui::Color32 {
+        match self {
+            Tone::Idle => egui::Color32::from_rgb(0xBE, 0xD3, 0xC6),
+            Tone::Busy => egui::Color32::from_rgb(0xFF, 0xD0, 0x7A),
+            Tone::Running => egui::Color32::from_rgb(0x86, 0xE5, 0xA9),
+            Tone::Warning => egui::Color32::from_rgb(0xFF, 0xC4, 0x6E),
+            Tone::Error => egui::Color32::from_rgb(0xFF, 0x9E, 0x8F),
+        }
+    }
+
+    /// Color del título grande de la tarjeta de estado.
+    fn text(self) -> egui::Color32 {
+        match self {
+            Tone::Idle => TEXT,
+            Tone::Busy | Tone::Warning => AMBER_DARK,
+            Tone::Running => GREEN_DARK,
+            Tone::Error => RED,
+        }
+    }
+}
+
+/// El proxy del sistema queda marcado aquí mientras está activo, para poder
+/// restaurarlo si la app se cierra de golpe o con una señal.
+static SYSTEM_PROXY_ACTIVE: AtomicBool = AtomicBool::new(false);
+
+/// Recuerda si el proxy del sistema quedó puesto por nosotros.
+fn set_system_proxy_active(active: bool) {
+    SYSTEM_PROXY_ACTIVE.store(active, Ordering::SeqCst);
+}
+
+/// Restaura el proxy del sistema si todavía estaba activo.
+fn restore_system_proxy() {
+    if SYSTEM_PROXY_ACTIVE.swap(false, Ordering::SeqCst) {
+        let _ = sysproxy::disable();
+    }
+}
+
+/// Opciones de la línea de comandos. La app solo tiene tres, así que se leen a
+/// mano en vez de arrastrar un analizador completo.
+#[derive(Debug, Clone, Copy, Default)]
+struct Args {
+    hidden: bool,
+    help: bool,
+    version: bool,
+}
+
+impl Args {
+    fn parse() -> Self {
+        let mut args = Self::default();
+
+        for argument in std::env::args().skip(1) {
+            match argument.as_str() {
+                "-h" | "--help" => args.help = true,
+                "-V" | "--version" => args.version = true,
+                "--hidden" => args.hidden = true,
+                other => eprintln!("Opción desconocida: {other}. Usa --help."),
+            }
+        }
+
+        if std::env::var_os("UPR_PROXY_HIDDEN").is_some_and(|value| value == "1") {
+            args.hidden = true;
+        }
+
+        args
+    }
+}
 
 fn main() -> eframe::Result {
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info")),
-        )
-        .init();
+    let args = Args::parse();
+
+    if args.help {
+        print!("{HELP}");
+        return Ok(());
+    }
+    if args.version {
+        println!("UPR Proxy Desktop {}", env!("CARGO_PKG_VERSION"));
+        return Ok(());
+    }
+
+    logging::init();
+    install_panic_hook();
 
     #[allow(unused_mut)]
     let mut inner_size = egui::vec2(960.0, 780.0);
@@ -68,6 +194,7 @@ fn main() -> eframe::Result {
             .with_inner_size(inner_size)
             .with_min_inner_size([520.0, 600.0])
             .with_icon(icon::window_icon())
+            .with_visible(!args.hidden)
             .with_title("UPR Proxy"),
         ..Default::default()
     };
@@ -75,8 +202,53 @@ fn main() -> eframe::Result {
     eframe::run_native(
         "UPR Proxy",
         options,
-        Box::new(|cc| Ok(Box::new(App::new(cc)))),
+        Box::new(move |cc| Ok(Box::new(App::new(cc, args)))),
     )
+}
+
+/// Si la app se cierra de golpe, el proxy del sistema no puede quedarse puesto:
+/// dejaría al equipo sin red. El enganche de pánico lo restaura.
+fn install_panic_hook() {
+    let previous = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        restore_system_proxy();
+        previous(info);
+    }));
+}
+
+/// Espera `Ctrl-C` o `SIGTERM` en segundo plano y avisa a la interfaz.
+///
+/// Así el cierre por señal también restaura el proxy del sistema, en vez de
+/// dejar el equipo apuntando a un proxy que ya no existe.
+fn watch_signals(runtime: &tokio::runtime::Runtime, tx: Sender<Message>) {
+    runtime.spawn(async move {
+        wait_for_shutdown_signal().await;
+        let _ = tx.send(Message::Signal);
+    });
+}
+
+async fn wait_for_shutdown_signal() {
+    #[cfg(unix)]
+    {
+        use tokio::signal::unix::{SignalKind, signal};
+
+        match signal(SignalKind::terminate()) {
+            Ok(mut terminate) => {
+                tokio::select! {
+                    _ = tokio::signal::ctrl_c() => {}
+                    _ = terminate.recv() => {}
+                }
+            }
+            Err(_) => {
+                let _ = tokio::signal::ctrl_c().await;
+            }
+        }
+    }
+
+    #[cfg(not(unix))]
+    {
+        let _ = tokio::signal::ctrl_c().await;
+    }
 }
 
 #[cfg(debug_assertions)]
@@ -93,6 +265,8 @@ enum Message {
     Probe(ProbeResult),
     Portal(PortalOutcome),
     Saved(Result<(), String>),
+    /// El sistema pidió cerrar: Ctrl-C o SIGTERM.
+    Signal,
 }
 
 struct App {
@@ -119,6 +293,8 @@ struct App {
     autostart: bool,
     close_to_tray: bool,
     quitting: bool,
+    pending_quit: bool,
+    started_hidden: bool,
     #[cfg(debug_assertions)]
     screenshot_path: Option<PathBuf>,
     #[cfg(debug_assertions)]
@@ -126,7 +302,7 @@ struct App {
 }
 
 impl App {
-    fn new(cc: &eframe::CreationContext<'_>) -> Self {
+    fn new(cc: &eframe::CreationContext<'_>, args: Args) -> Self {
         cc.egui_ctx.set_theme(egui::ThemePreference::Light);
         install_fonts(&cc.egui_ctx);
         cc.egui_ctx.all_styles_mut(|style| {
@@ -173,10 +349,15 @@ impl App {
             }
         };
 
+        let prefs = Prefs::load();
+        tracing::info!(ruta = ?Prefs::path(), "preferencias cargadas");
+
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .enable_all()
             .build()
             .expect("no se pudo crear el runtime de tokio");
+
+        watch_signals(&runtime, tx.clone());
 
         let app = Self {
             runtime,
@@ -185,13 +366,13 @@ impl App {
             user,
             password,
             show_password: false,
-            upstream_host: DEFAULT_HOST.to_string(),
-            upstream_port: DEFAULT_PORT.to_string(),
-            local_port: DEFAULT_LOCAL_PORT.to_string(),
+            upstream_host: prefs.upstream_host,
+            upstream_port: prefs.upstream_port.to_string(),
+            local_port: prefs.local_port.to_string(),
             server: None,
             stats: ProxyStats::default(),
-            use_system_proxy: true,
-            portal_on_start: false,
+            use_system_proxy: prefs.use_system_proxy,
+            portal_on_start: prefs.portal_on_start,
             system_proxy_on: false,
             busy: None,
             status: "Pulsa Conectar para empezar.".to_string(),
@@ -200,8 +381,10 @@ impl App {
             tray: None,
             tray_ready: false,
             autostart: autostart::is_enabled().unwrap_or(false),
-            close_to_tray: true,
+            close_to_tray: prefs.close_to_tray,
             quitting: false,
+            pending_quit: false,
+            started_hidden: args.hidden,
             #[cfg(debug_assertions)]
             screenshot_path: std::env::var_os("UPR_PROXY_SCREENSHOT").map(PathBuf::from),
             #[cfg(debug_assertions)]
@@ -224,6 +407,12 @@ impl App {
             app
         };
 
+        // El arranque automático deja la app en la bandeja con el proxy ya en
+        // marcha: para eso se configura, no para abrir una ventana al entrar.
+        let mut app = app;
+        if args.hidden {
+            app.start();
+        }
         app
     }
 
@@ -273,6 +462,7 @@ impl App {
                 if self.use_system_proxy {
                     match sysproxy::enable(local_addr) {
                         Ok(()) => {
+                            set_system_proxy_active(true);
                             self.system_proxy_on = true;
                             self.status = format!(
                                 "Escuchando en http://{local_addr}. Proxy del sistema activado."
@@ -284,6 +474,7 @@ impl App {
                                 "Escuchando en http://{local_addr}, pero no se pudo cambiar el proxy del sistema: {error}"
                             );
                             self.status_is_error = true;
+                            self.save_prefs();
                             return;
                         }
                     }
@@ -291,6 +482,8 @@ impl App {
                     self.status = format!("Escuchando en http://{local_addr}.");
                     self.status_is_error = false;
                 }
+
+                self.save_prefs();
 
                 if self.portal_on_start {
                     self.portal_login();
@@ -308,7 +501,10 @@ impl App {
 
         if self.system_proxy_on {
             match sysproxy::disable() {
-                Ok(()) => self.system_proxy_on = false,
+                Ok(()) => {
+                    set_system_proxy_active(false);
+                    self.system_proxy_on = false;
+                }
                 Err(error) => {
                     self.status =
                         format!("Proxy detenido, pero no se pudo restaurar el sistema: {error}");
@@ -320,6 +516,23 @@ impl App {
 
         self.status = "Detenido.".to_string();
         self.status_is_error = false;
+    }
+
+    /// Guarda las preferencias no secretas. Un fallo aquí no debe molestar al
+    /// usuario: solo se registra.
+    fn save_prefs(&self) {
+        let prefs = Prefs {
+            upstream_host: self.upstream_host.trim().to_string(),
+            upstream_port: self.upstream_port.trim().parse().unwrap_or(0),
+            local_port: self.local_port.trim().parse().unwrap_or(0),
+            use_system_proxy: self.use_system_proxy,
+            portal_on_start: self.portal_on_start,
+            close_to_tray: self.close_to_tray,
+        };
+
+        if let Err(error) = prefs.save() {
+            tracing::warn!(%error, "no se pudieron guardar las preferencias");
+        }
     }
 
     fn probe(&mut self) {
@@ -398,19 +611,30 @@ impl App {
                     self.status = format!("No se pudieron guardar las credenciales: {error}");
                     self.status_is_error = true;
                 }
+                Message::Signal => {
+                    tracing::info!("señal de cierre recibida");
+                    self.pending_quit = true;
+                }
             }
         }
     }
 
-    fn status_visual(&self) -> (egui::Color32, &'static str) {
+    /// Aspecto del estado actual. Distingue «activo con avisos» de «conectado»
+    /// y de «desconectado», para que un fallo del proxy del sistema no se
+    /// disfrace de éxito.
+    fn tone(&self) -> Tone {
         if self.busy.is_some() {
-            (AMBER, "Conectando…")
+            Tone::Busy
         } else if self.server.is_some() {
-            (GREEN_BRIGHT, "Conectado")
+            if self.status_is_error {
+                Tone::Warning
+            } else {
+                Tone::Running
+            }
         } else if self.status_is_error {
-            (RED, "Sin conexión")
+            Tone::Error
         } else {
-            (GRAY, "Desconectado")
+            Tone::Idle
         }
     }
 
@@ -469,7 +693,8 @@ impl App {
         );
 
         // Píldora de estado alineada al borde derecho del contenido.
-        let (_, title) = self.status_visual();
+        let tone = self.tone();
+        let title = tone.title();
         let font = semibold(12.0);
         let galley = ui
             .painter()
@@ -497,7 +722,7 @@ impl App {
         ui.painter().circle_filled(
             egui::pos2(pill_rect.left() + 15.0, center_y),
             4.5,
-            self.hero_dot(),
+            tone.hero_dot(),
         );
         ui.painter().galley(
             egui::pos2(pill_rect.left() + 25.0, center_y - galley.size().y / 2.0),
@@ -506,24 +731,13 @@ impl App {
         );
     }
 
-    /// Color del punto de estado sobre la cabecera oscura.
-    fn hero_dot(&self) -> egui::Color32 {
-        if self.busy.is_some() {
-            egui::Color32::from_rgb(0xFF, 0xD0, 0x7A)
-        } else if self.server.is_some() {
-            egui::Color32::from_rgb(0x86, 0xE5, 0xA9)
-        } else if self.status_is_error {
-            egui::Color32::from_rgb(0xFF, 0x9E, 0x8F)
-        } else {
-            egui::Color32::from_rgb(0xBE, 0xD3, 0xC6)
-        }
-    }
-
     fn status_card(&mut self, ui: &mut egui::Ui) {
         card(ui, |ui| {
             section_label(ui, "Estado");
 
-            let (dot, title) = self.status_visual();
+            let tone = self.tone();
+            let dot = tone.dot();
+            let title = tone.title();
             ui.add_space(8.0);
             ui.horizontal(|ui| {
                 let (rect, _) =
@@ -535,15 +749,11 @@ impl App {
                 );
                 ui.painter().circle_filled(rect.center(), 5.0, dot);
                 ui.add_space(2.0);
-                ui.label(egui::RichText::new(title).font(bold(22.0)).color(
-                    if self.server.is_some() {
-                        GREEN_DARK
-                    } else if self.status_is_error {
-                        RED
-                    } else {
-                        TEXT
-                    },
-                ));
+                ui.label(
+                    egui::RichText::new(title)
+                        .font(bold(22.0))
+                        .color(tone.text()),
+                );
                 if self.busy.is_some() {
                     ui.add(egui::Spinner::new().size(16.0).color(GREEN));
                 }
@@ -816,6 +1026,11 @@ impl App {
 
     fn system_card(&mut self, ui: &mut egui::Ui) {
         let mut new_autostart = self.autostart;
+        let before = (
+            self.use_system_proxy,
+            self.portal_on_start,
+            self.close_to_tray,
+        );
 
         card(ui, |ui| {
             ui.label(
@@ -869,6 +1084,15 @@ impl App {
         if new_autostart != self.autostart {
             self.apply_autostart(new_autostart);
         }
+
+        let after = (
+            self.use_system_proxy,
+            self.portal_on_start,
+            self.close_to_tray,
+        );
+        if after != before {
+            self.save_prefs();
+        }
     }
 
     fn apply_autostart(&mut self, enabled: bool) {
@@ -896,18 +1120,31 @@ impl App {
         }
     }
 
-    fn init_tray(&mut self) {
+    fn init_tray(&mut self, ctx: &egui::Context) {
         if self.tray_ready {
             return;
         }
         self.tray_ready = true;
-        self.tray = tray::Tray::new();
-        match &self.tray {
+
+        match tray::Tray::new() {
             Some(tray) => {
                 tray.set_running(self.server.is_some());
+                tray.listen(ctx.clone());
+                self.tray = Some(tray);
                 tracing::info!("icono de bandeja listo");
             }
-            None => tracing::warn!("no se pudo crear el icono de bandeja"),
+            None => {
+                tracing::warn!("no se pudo crear el icono de bandeja");
+                // Sin bandeja, una ventana oculta dejaría la app inalcanzable.
+                if self.started_hidden {
+                    self.started_hidden = false;
+                    ctx.send_viewport_cmd(ViewportCommand::Visible(true));
+                    self.fail(
+                        "No se pudo crear el icono de bandeja; la ventana queda visible."
+                            .to_string(),
+                    );
+                }
+            }
         }
     }
 
@@ -950,6 +1187,7 @@ impl App {
         if self.server.is_some() {
             self.stop();
         }
+        self.save_prefs();
         self.tray = None;
     }
 
@@ -981,7 +1219,13 @@ impl eframe::App for App {
             self.stats = server.stats();
         }
 
-        self.init_tray();
+        if self.pending_quit && !self.quitting {
+            self.quitting = true;
+            self.shutdown();
+            ui.ctx().send_viewport_cmd(ViewportCommand::Close);
+        }
+
+        self.init_tray(ui.ctx());
         self.handle_tray(ui.ctx());
 
         if ui.ctx().input(|input| input.viewport().close_requested())
@@ -1045,9 +1289,8 @@ impl eframe::App for App {
 
         if self.busy.is_some() {
             ui.ctx().request_repaint_after(Duration::from_millis(120));
-        } else if self.tray.is_some() {
-            ui.ctx().request_repaint_after(Duration::from_millis(250));
         } else if self.server.is_some() {
+            // Las métricas se actualizan cada segundo; no hace falta más.
             ui.ctx().request_repaint_after(Duration::from_millis(1000));
         }
 
@@ -1100,10 +1343,8 @@ impl Drop for App {
         if let Some(server) = self.server.take() {
             self.runtime.block_on(server.shutdown());
         }
-
-        if self.system_proxy_on {
-            let _ = sysproxy::disable();
-        }
+        // Si por cualquier motivo el proxy del sistema seguía puesto, se quita.
+        restore_system_proxy();
     }
 }
 

@@ -1,21 +1,31 @@
 use std::io;
-use std::net::SocketAddr;
+use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
-use tokio::sync::oneshot;
-use tokio::task::JoinHandle;
+use tokio::sync::{Semaphore, oneshot};
+use tokio::task::{JoinHandle, JoinSet};
+use tokio::time::timeout;
 use tracing::{debug, info, warn};
 
 use crate::config::Config;
 use crate::upstream::{UpstreamError, UpstreamProxy};
-use crate::wire::read_head;
+use crate::wire::{read_head, split_host_port};
 
 const SOCKS5_VERSION: u8 = 0x05;
 const SOCKS5_CMD_CONNECT: u8 = 0x01;
+/// Tiempo máximo para que el cliente complete el saludo inicial.
+const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(20);
+/// Una conexión sin tráfico en ninguna dirección se cierra.
+const IDLE_TIMEOUT: Duration = Duration::from_secs(15 * 60);
+/// Tope de conexiones simultáneas: evita que un proceso local agote recursos.
+const MAX_CONNECTIONS: usize = 256;
+/// Pausa tras un `accept()` fallido para no girar en vacío.
+const ACCEPT_BACKOFF: Duration = Duration::from_millis(50);
+const RELAY_BUFFER: usize = 16 * 1024;
 
 /// Errores al arrancar el proxy local.
 #[derive(Debug, thiserror::Error)]
@@ -102,30 +112,52 @@ impl ProxyServer {
         ));
 
         let stats = Arc::new(StatsInner::default());
+        let limiter = Arc::new(Semaphore::new(MAX_CONNECTIONS));
         let task_stats = Arc::clone(&stats);
         let (shutdown_tx, mut shutdown_rx) = oneshot::channel();
 
         let join = tokio::spawn(async move {
+            let mut connections = JoinSet::new();
+
             loop {
                 tokio::select! {
                     _ = &mut shutdown_rx => {
                         debug!("señal de apagado recibida");
                         break;
                     }
+                    joined = connections.join_next(), if !connections.is_empty() => {
+                        if let Some(Err(error)) = joined {
+                            warn!(%error, "una conexión terminó con error");
+                        }
+                    }
                     accepted = listener.accept() => {
                         match accepted {
                             Ok((stream, peer)) => {
+                                let permit = match Arc::clone(&limiter).try_acquire_owned() {
+                                    Ok(permit) => permit,
+                                    Err(_) => {
+                                        debug!(%peer, "límite de conexiones alcanzado");
+                                        continue;
+                                    }
+                                };
                                 let upstream = Arc::clone(&upstream);
                                 let stats = Arc::clone(&task_stats);
-                                tokio::spawn(async move {
+                                connections.spawn(async move {
+                                    let _permit = permit;
                                     handle_connection(stream, peer, local_addr, upstream, stats).await;
                                 });
                             }
-                            Err(error) => warn!(%error, "falló accept()"),
+                            Err(error) => {
+                                warn!(%error, "falló accept()");
+                                tokio::time::sleep(ACCEPT_BACKOFF).await;
+                            }
                         }
                     }
                 }
             }
+
+            // Al desconectar se cierran también los túneles abiertos.
+            connections.shutdown().await;
             info!("proxy local detenido");
         });
 
@@ -157,7 +189,7 @@ impl RunningServer {
         }
     }
 
-    /// Detiene el proxy y espera a que el bucle termine.
+    /// Detiene el proxy y espera a que el bucle y las conexiones terminen.
     pub async fn shutdown(mut self) {
         if let Some(tx) = self.shutdown_tx.take() {
             let _ = tx.send(());
@@ -170,6 +202,9 @@ impl RunningServer {
 
 impl Drop for RunningServer {
     fn drop(&mut self) {
+        if let Some(tx) = self.shutdown_tx.take() {
+            let _ = tx.send(());
+        }
         if let Some(join) = self.join.take() {
             join.abort();
         }
@@ -191,10 +226,12 @@ async fn handle_connection(
     upstream: Arc<UpstreamProxy>,
     stats: Arc<StatsInner>,
 ) {
+    let _ = stream.set_nodelay(true);
+
     let mut first = [0u8; 1];
-    match stream.peek(&mut first).await {
-        Ok(0) | Err(_) => return,
-        Ok(_) => {}
+    match timeout(HANDSHAKE_TIMEOUT, stream.peek(&mut first)).await {
+        Ok(Ok(1..)) => {}
+        _ => return,
     }
 
     stats.connections.fetch_add(1, Ordering::Relaxed);
@@ -218,9 +255,11 @@ async fn handle_http(
     upstream: &UpstreamProxy,
     stats: &StatsInner,
 ) -> Result<(), HandlerError> {
-    let (head, leftover) = read_head(&mut client).await?;
-    let request_line = first_line(&head);
+    let (head, leftover) = timeout(HANDSHAKE_TIMEOUT, read_head(&mut client))
+        .await
+        .map_err(|_| HandlerError::Protocol("tiempo agotado leyendo la petición".to_string()))??;
 
+    let request_line = first_line(&head);
     let mut parts = request_line.split_whitespace();
     let method = parts
         .next()
@@ -233,7 +272,46 @@ async fn handle_http(
         .ok_or_else(|| HandlerError::Protocol(format!("petición sin destino: {request_line:?}")))?
         .to_string();
 
-    // En HTTP plano el destino llega como URI absoluta.
+    if method.eq_ignore_ascii_case("CONNECT") {
+        if is_same_endpoint(&target, local_addr) {
+            write_http_error(
+                &mut client,
+                400,
+                "Bad Request",
+                "proxy-loop",
+                "El destino es este mismo proxy local. Revisa la configuración para no crear un bucle.",
+            )
+            .await?;
+            return Ok(());
+        }
+
+        return forward_connect(client, &target, leftover, upstream, stats).await;
+    }
+
+    // Algunos clientes hablan con el proxy en forma de origen (`GET /ruta`)
+    // y mandan el host en `Host`. Se reescribe a URI absoluta.
+    let (target, head) = if target.starts_with('/') {
+        let Some(host) = header_value(&head, b"host") else {
+            write_http_error(
+                &mut client,
+                400,
+                "Bad Request",
+                "host-required",
+                "La petición no incluye Host ni una URI absoluta.",
+            )
+            .await?;
+            return Ok(());
+        };
+
+        let absolute = format!("http://{host}{target}");
+        (
+            absolute.clone(),
+            rewrite_request_line(&head, &method, &absolute),
+        )
+    } else {
+        (target, head)
+    };
+
     let loop_target = authority_of_uri(&target).unwrap_or_else(|| target.clone());
     if is_same_endpoint(&loop_target, local_addr) {
         write_http_error(
@@ -247,11 +325,7 @@ async fn handle_http(
         return Ok(());
     }
 
-    if method.eq_ignore_ascii_case("CONNECT") {
-        forward_connect(client, &target, leftover, upstream, stats).await
-    } else {
-        forward_plain_http(client, &target, head, leftover, upstream, stats).await
-    }
+    forward_plain_http(client, &target, head, leftover, upstream, stats).await
 }
 
 async fn forward_connect(
@@ -269,13 +343,21 @@ async fn forward_connect(
         );
     }
 
-    match upstream.connect(target).await {
-        Ok(mut server) => {
+    match upstream.connect_tunnel(target, HANDSHAKE_TIMEOUT).await {
+        Ok((mut server, greeting)) => {
             client
                 .write_all(
                     b"HTTP/1.1 200 Connection Established\r\nProxy-Agent: upr-proxy-desktop\r\n\r\n",
                 )
                 .await?;
+
+            // El upstream pudo entregar datos del destino junto al `200`.
+            if !greeting.is_empty() {
+                client.write_all(&greeting).await?;
+                stats
+                    .bytes_down
+                    .fetch_add(greeting.len() as u64, Ordering::Relaxed);
+            }
 
             if !leftover.is_empty() {
                 server.write_all(&leftover).await?;
@@ -323,6 +405,7 @@ async fn forward_plain_http(
     match upstream.forward_plain(&head).await {
         Ok((mut server, response)) => {
             debug!(%authority, "petición HTTP reenviada");
+            let _ = server.set_nodelay(true);
             client.write_all(&response).await?;
             stats
                 .bytes_down
@@ -349,11 +432,56 @@ async fn forward_plain_http(
     Ok(())
 }
 
+enum Socks5Request {
+    Connect(String),
+    Rejected,
+}
+
 async fn handle_socks5(
     mut client: TcpStream,
     upstream: &UpstreamProxy,
     stats: &StatsInner,
 ) -> Result<(), HandlerError> {
+    let request = timeout(HANDSHAKE_TIMEOUT, socks5_handshake(&mut client))
+        .await
+        .map_err(|_| HandlerError::Protocol("tiempo agotado en el saludo SOCKS5".to_string()))??;
+
+    let Socks5Request::Connect(target) = request else {
+        return Ok(());
+    };
+
+    match upstream.connect_tunnel(&target, HANDSHAKE_TIMEOUT).await {
+        Ok((server, greeting)) => {
+            write_socks5_reply(&mut client, 0x00).await?;
+            if !greeting.is_empty() {
+                client.write_all(&greeting).await?;
+                stats
+                    .bytes_down
+                    .fetch_add(greeting.len() as u64, Ordering::Relaxed);
+            }
+            relay(client, server, stats).await?;
+        }
+        Err(error) => {
+            warn!(target, %error, "SOCKS5 no pudo abrir el túnel");
+            write_socks5_reply(&mut client, socks5_reply(&error)).await?;
+        }
+    }
+
+    Ok(())
+}
+
+/// Código de respuesta SOCKS5 para un error del upstream.
+fn socks5_reply(error: &UpstreamError) -> u8 {
+    match error {
+        UpstreamError::AuthRequired => 0x02,   // no permitido
+        UpstreamError::Connect { .. } => 0x04, // host inalcanzable
+        UpstreamError::Timeout(_) => 0x06,     // tiempo agotado
+        UpstreamError::Status { .. } => 0x02,  // rechazado por el proxy
+        UpstreamError::Protocol(_) | UpstreamError::Io(_) => 0x05, // conexión rechazada
+    }
+}
+
+async fn socks5_handshake(client: &mut TcpStream) -> Result<Socks5Request, HandlerError> {
     let mut greeting = [0u8; 2];
     client.read_exact(&mut greeting).await?;
 
@@ -367,7 +495,11 @@ async fn handle_socks5(
     let mut methods = vec![0u8; greeting[1] as usize];
     client.read_exact(&mut methods).await?;
 
-    // Sin autenticación local: el proxy solo escucha en 127.0.0.1.
+    // Sin autenticación local: el proxy solo escucha en la interfaz local.
+    if !methods.contains(&0x00) {
+        client.write_all(&[SOCKS5_VERSION, 0xFF]).await?;
+        return Ok(Socks5Request::Rejected);
+    }
     client.write_all(&[SOCKS5_VERSION, 0x00]).await?;
 
     let mut request = [0u8; 4];
@@ -377,8 +509,8 @@ async fn handle_socks5(
     let address_type = request[3];
 
     if command != SOCKS5_CMD_CONNECT {
-        write_socks5_reply(&mut client, 0x07).await?; // comando no soportado
-        return Ok(());
+        write_socks5_reply(client, 0x07).await?; // comando no soportado
+        return Ok(Socks5Request::Rejected);
     }
 
     let host = match address_type {
@@ -389,6 +521,10 @@ async fn handle_socks5(
         }
         0x03 => {
             let length = client.read_u8().await? as usize;
+            if length == 0 {
+                write_socks5_reply(client, 0x08).await?;
+                return Ok(Socks5Request::Rejected);
+            }
             let mut name = vec![0u8; length];
             client.read_exact(&mut name).await?;
             String::from_utf8(name)
@@ -400,7 +536,7 @@ async fn handle_socks5(
             std::net::Ipv6Addr::from(octets).to_string()
         }
         other => {
-            write_socks5_reply(&mut client, 0x08).await?; // tipo de dirección no soportado
+            write_socks5_reply(client, 0x08).await?; // tipo de dirección no soportado
             return Err(HandlerError::Protocol(format!(
                 "tipo de dirección SOCKS5 desconocido: {other}"
             )));
@@ -408,47 +544,86 @@ async fn handle_socks5(
     };
 
     let port = client.read_u16().await?;
-    let target = format!("{host}:{port}");
-
-    match upstream.connect(&target).await {
-        Ok(server) => {
-            write_socks5_reply(&mut client, 0x00).await?;
-            relay(client, server, stats).await?;
-        }
-        Err(error) => {
-            warn!(target, %error, "SOCKS5 no pudo abrir el túnel");
-            let reply = match error {
-                UpstreamError::AuthRequired => 0x02, // no permitido
-                _ => 0x05,                           // conexión rechazada
-            };
-            write_socks5_reply(&mut client, reply).await?;
-        }
-    }
-
-    Ok(())
+    Ok(Socks5Request::Connect(format!("{host}:{port}")))
 }
 
 /// Copia datos en ambas direcciones y cuenta los bytes.
+///
+/// Cierra cada mitad al recibir EOF para permitir el cierre ordenado y corta
+/// la conexión completa si pasa demasiado tiempo sin tráfico en ninguna
+/// dirección.
 async fn relay(client: TcpStream, server: TcpStream, stats: &StatsInner) -> io::Result<()> {
     let (mut client_read, mut client_write) = tokio::io::split(client);
     let (mut server_read, mut server_write) = tokio::io::split(server);
 
-    let up = async {
-        let moved = tokio::io::copy(&mut client_read, &mut server_write).await?;
-        stats.bytes_up.fetch_add(moved, Ordering::Relaxed);
-        server_write.shutdown().await
-    };
+    let mut up_buffer = vec![0u8; RELAY_BUFFER];
+    let mut down_buffer = vec![0u8; RELAY_BUFFER];
+    let mut client_open = true;
+    let mut server_open = true;
 
-    let down = async {
-        let moved = tokio::io::copy(&mut server_read, &mut client_write).await?;
-        stats.bytes_down.fetch_add(moved, Ordering::Relaxed);
-        client_write.shutdown().await
-    };
+    let idle = tokio::time::sleep(IDLE_TIMEOUT);
+    tokio::pin!(idle);
 
-    let (up, down) = tokio::join!(up, down);
-    up?;
-    down?;
-    Ok(())
+    loop {
+        if !client_open && !server_open {
+            return Ok(());
+        }
+
+        tokio::select! {
+            _ = &mut idle => {
+                return Err(io::Error::new(
+                    io::ErrorKind::TimedOut,
+                    "conexión inactiva durante demasiado tiempo",
+                ));
+            }
+            read = client_read.read(&mut up_buffer), if client_open => {
+                match read {
+                    Ok(0) => {
+                        client_open = false;
+                        let _ = server_write.shutdown().await;
+                    }
+                    Ok(n) => {
+                        server_write.write_all(&up_buffer[..n]).await?;
+                        stats.bytes_up.fetch_add(n as u64, Ordering::Relaxed);
+                        idle.as_mut().reset(tokio::time::Instant::now() + IDLE_TIMEOUT);
+                    }
+                    Err(error) if is_disconnect(&error) => {
+                        client_open = false;
+                        let _ = server_write.shutdown().await;
+                    }
+                    Err(error) => return Err(error),
+                }
+            }
+            read = server_read.read(&mut down_buffer), if server_open => {
+                match read {
+                    Ok(0) => {
+                        server_open = false;
+                        let _ = client_write.shutdown().await;
+                    }
+                    Ok(n) => {
+                        client_write.write_all(&down_buffer[..n]).await?;
+                        stats.bytes_down.fetch_add(n as u64, Ordering::Relaxed);
+                        idle.as_mut().reset(tokio::time::Instant::now() + IDLE_TIMEOUT);
+                    }
+                    Err(error) if is_disconnect(&error) => {
+                        server_open = false;
+                        let _ = client_write.shutdown().await;
+                    }
+                    Err(error) => return Err(error),
+                }
+            }
+        }
+    }
+}
+
+fn is_disconnect(error: &io::Error) -> bool {
+    matches!(
+        error.kind(),
+        io::ErrorKind::ConnectionReset
+            | io::ErrorKind::ConnectionAborted
+            | io::ErrorKind::BrokenPipe
+            | io::ErrorKind::NotConnected
+    )
 }
 
 async fn write_socks5_reply(client: &mut TcpStream, reply: u8) -> io::Result<()> {
@@ -467,6 +642,26 @@ async fn respond_upstream_error(client: &mut TcpStream, error: &UpstreamError) -
                 "Bad Gateway",
                 "upstream-auth",
                 "El proxy UPR rechazó las credenciales (407). Revisa usuario y contraseña.",
+            )
+            .await
+        }
+        UpstreamError::Timeout(_) => {
+            write_http_error(
+                client,
+                504,
+                "Gateway Timeout",
+                "upstream-timeout",
+                &error.to_string(),
+            )
+            .await
+        }
+        UpstreamError::Connect { .. } => {
+            write_http_error(
+                client,
+                502,
+                "Bad Gateway",
+                "upstream-unreachable",
+                &error.to_string(),
             )
             .await
         }
@@ -516,6 +711,56 @@ fn first_line(head: &[u8]) -> String {
         .to_string()
 }
 
+/// Valor de una cabecera HTTP, sin distinguir mayúsculas.
+fn header_value(head: &[u8], name: &[u8]) -> Option<String> {
+    for line in head.split(|b| *b == b'\n').skip(1) {
+        let line = line.strip_suffix(b"\r").unwrap_or(line);
+        if line.is_empty() {
+            break;
+        }
+        let Some(colon) = line.iter().position(|b| *b == b':') else {
+            continue;
+        };
+        let (key, value) = line.split_at(colon);
+        if key.trim_ascii().eq_ignore_ascii_case(name) {
+            return Some(String::from_utf8_lossy(&value[1..]).trim().to_string());
+        }
+    }
+    None
+}
+
+/// Sustituye la línea de petición por otra con URI absoluta.
+fn rewrite_request_line(head: &[u8], method: &str, target: &str) -> Vec<u8> {
+    let line_end = head
+        .iter()
+        .position(|b| *b == b'\r' || *b == b'\n')
+        .unwrap_or(head.len());
+    let original = String::from_utf8_lossy(&head[..line_end]);
+    let version = original
+        .split_whitespace()
+        .nth(2)
+        .unwrap_or("HTTP/1.1")
+        .to_string();
+
+    let mut skip = line_end;
+    if head.get(skip) == Some(&b'\r') {
+        skip += 1;
+    }
+    if head.get(skip) == Some(&b'\n') {
+        skip += 1;
+    }
+
+    let mut out = Vec::with_capacity(head.len() + target.len());
+    out.extend_from_slice(method.as_bytes());
+    out.push(b' ');
+    out.extend_from_slice(target.as_bytes());
+    out.push(b' ');
+    out.extend_from_slice(version.as_bytes());
+    out.extend_from_slice(b"\r\n");
+    out.extend_from_slice(&head[skip..]);
+    out
+}
+
 /// `http://ejemplo.com/ruta` -> `ejemplo.com:80`.
 fn authority_of_uri(uri: &str) -> Option<String> {
     let (scheme, rest) = uri.split_once("://")?;
@@ -535,18 +780,47 @@ fn authority_of_uri(uri: &str) -> Option<String> {
     }
 }
 
+/// ¿El destino apunta a este mismo proxy? Evita el bucle infinito cuando el
+/// sistema operativo apunta al proxy local y una petición vuelve a él.
 fn is_same_endpoint(target: &str, local_addr: SocketAddr) -> bool {
-    target == local_addr.to_string()
-        || target == format!("localhost:{}", local_addr.port())
-        || target == format!("127.0.0.1:{}", local_addr.port())
+    let Some((host, port)) = split_host_port(target) else {
+        return false;
+    };
+    if port != local_addr.port() {
+        return false;
+    }
+    if host.eq_ignore_ascii_case("localhost") {
+        return true;
+    }
+
+    let Ok(ip) = host.parse::<IpAddr>() else {
+        return false;
+    };
+
+    // Escuchando en `0.0.0.0` o `::`, cualquier dirección local es este proxy.
+    if local_addr.ip().is_unspecified() {
+        return is_loopback(ip) || ip == local_addr.ip();
+    }
+    if ip == local_addr.ip() {
+        return true;
+    }
+
+    // `::1` y `127.0.0.1` son el mismo equipo.
+    is_loopback(ip) && is_loopback(local_addr.ip())
+}
+
+fn is_loopback(ip: IpAddr) -> bool {
+    match ip {
+        IpAddr::V4(ip) => ip.is_loopback(),
+        IpAddr::V6(ip) => ip.is_loopback(),
+    }
 }
 
 /// Detección simple de IP literal en `host:puerto` (IPv4 o IPv6 entre corchetes).
 fn is_ip_literal(target: &str) -> bool {
-    let host = if let Some(rest) = target.strip_prefix('[') {
-        rest.split(']').next().unwrap_or_default()
-    } else {
-        target.rsplit_once(':').map_or(target, |(host, _)| host)
+    let host = match split_host_port(target) {
+        Some((host, _)) => host,
+        None => target,
     };
 
     host.parse::<std::net::IpAddr>().is_ok()
@@ -585,7 +859,9 @@ mod tests {
         let local = "127.0.0.1:8081".parse().unwrap();
         assert!(is_same_endpoint("127.0.0.1:8081", local));
         assert!(is_same_endpoint("localhost:8081", local));
+        assert!(is_same_endpoint("[::1]:8081", local));
         assert!(!is_same_endpoint("proxy.upr.edu.cu:8080", local));
+        assert!(!is_same_endpoint("127.0.0.1:8082", local));
     }
 
     #[test]
@@ -596,10 +872,53 @@ mod tests {
     }
 
     #[test]
+    fn detects_self_target_when_listening_on_every_interface() {
+        let local = "0.0.0.0:8081".parse().unwrap();
+        assert!(is_same_endpoint("127.0.0.1:8081", local));
+        assert!(is_same_endpoint("[::1]:8081", local));
+        assert!(!is_same_endpoint("proxy.upr.edu.cu:8081", local));
+    }
+
+    #[test]
+    fn maps_upstream_errors_to_socks5_replies() {
+        assert_eq!(socks5_reply(&UpstreamError::AuthRequired), 0x02);
+        assert_eq!(socks5_reply(&UpstreamError::Timeout("x")), 0x06);
+        assert_eq!(
+            socks5_reply(&UpstreamError::Connect {
+                host: "x".into(),
+                port: 1,
+                source: io::Error::other("x"),
+            }),
+            0x04
+        );
+    }
+
+    #[test]
     fn reads_request_line() {
         assert_eq!(
             first_line(b"CONNECT example.com:443 HTTP/1.1\r\nHost: x\r\n\r\n"),
             "CONNECT example.com:443 HTTP/1.1"
+        );
+    }
+
+    #[test]
+    fn reads_header_case_insensitively() {
+        let head = b"GET / HTTP/1.1\r\nHost: ejemplo.com:8080\r\nX: y\r\n\r\n";
+        assert_eq!(
+            header_value(head, b"host").as_deref(),
+            Some("ejemplo.com:8080")
+        );
+        assert_eq!(header_value(head, b"missing"), None);
+    }
+
+    #[test]
+    fn rewrites_origin_form_into_absolute_uri() {
+        let head = b"GET /ruta?q=1 HTTP/1.1\r\nHost: ejemplo.com\r\n\r\n";
+        let rewritten = rewrite_request_line(head, "GET", "http://ejemplo.com/ruta?q=1");
+        let text = String::from_utf8(rewritten).unwrap();
+        assert_eq!(
+            text,
+            "GET http://ejemplo.com/ruta?q=1 HTTP/1.1\r\nHost: ejemplo.com\r\n\r\n"
         );
     }
 }
