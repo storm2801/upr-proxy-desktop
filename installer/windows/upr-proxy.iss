@@ -1,5 +1,5 @@
 ; Instalador de UPR Proxy para Windows (Inno Setup 6).
-; Compilar con: ISCC.exe /DAppVersion=0.1.4 installer\windows\upr-proxy.iss
+; Compilar con: ISCC.exe /DAppVersion=0.1.5 installer\windows\upr-proxy.iss
 
 #ifndef AppVersion
   #define AppVersion "0.0.0"

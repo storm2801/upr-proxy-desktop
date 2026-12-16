@@ -3,7 +3,7 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Versionado semántico independiente del repositorio Android.
 
-## [Sin publicar]
+## [0.1.5] - 2026-12-16
 
 ### Corregido
 
