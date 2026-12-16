@@ -194,50 +194,85 @@ mod platform {
     }
 }
 
+/// Nombre del archivo `.desktop` de arranque automático.
+///
+/// `APP_ID` ya termina en `.desktop`, así que hay que evitar añadir el sufijo
+/// dos veces (`cu.upr.proxy.desktop.desktop`).
+#[cfg(any(target_os = "linux", test))]
+fn desktop_file_name() -> String {
+    if APP_ID.ends_with(".desktop") {
+        APP_ID.to_string()
+    } else {
+        format!("{APP_ID}.desktop")
+    }
+}
+
+/// Nombre con doble sufijo que escribían las versiones anteriores.
+#[cfg(any(target_os = "linux", test))]
+fn legacy_desktop_file_name() -> String {
+    format!("{APP_ID}.desktop")
+}
+
+/// Contenido del archivo de arranque automático.
+#[cfg(any(target_os = "linux", test))]
+fn desktop_entry(executable: &str) -> String {
+    format!(
+        "[Desktop Entry]\n\
+         Type=Application\n\
+         Version=1.0\n\
+         Name=UPR Proxy\n\
+         Comment=Proxy local de la Universidad de Pinar del Río\n\
+         Exec={exec} {HIDDEN_FLAG}\n\
+         TryExec={executable}\n\
+         Terminal=false\n\
+         StartupNotify=false\n\
+         X-GNOME-Autostart-enabled=true\n\
+         Categories=Network;\n",
+        exec = desktop_quote(executable),
+    )
+}
+
 #[cfg(target_os = "linux")]
 mod platform {
     use super::*;
 
-    fn desktop_path() -> Result<PathBuf, AutostartError> {
+    fn autostart_dir() -> Result<PathBuf, AutostartError> {
         let base = std::env::var_os("XDG_CONFIG_HOME")
             .map(PathBuf::from)
             .unwrap_or(home_dir()?.join(".config"));
-        Ok(base.join("autostart").join(format!("{APP_ID}.desktop")))
+        Ok(base.join("autostart"))
+    }
+
+    fn desktop_paths() -> Result<Vec<PathBuf>, AutostartError> {
+        let dir = autostart_dir()?;
+        let current = dir.join(desktop_file_name());
+        let legacy = dir.join(legacy_desktop_file_name());
+        if current == legacy {
+            Ok(vec![current])
+        } else {
+            Ok(vec![current, legacy])
+        }
     }
 
     pub fn is_enabled() -> Result<bool, AutostartError> {
-        Ok(desktop_path()?.is_file())
+        Ok(desktop_paths()?.iter().any(|path| path.is_file()))
     }
 
     pub fn enable() -> Result<(), AutostartError> {
-        let path = desktop_path()?;
-        let exe = executable()?;
-        let exe = exe.display().to_string();
-        let entry = format!(
-            "[Desktop Entry]\n\
-             Type=Application\n\
-             Version=1.0\n\
-             Name=UPR Proxy\n\
-             Comment=Proxy local de la Universidad de Pinar del Río\n\
-             Exec={exec} {HIDDEN_FLAG}\n\
-             TryExec={bare}\n\
-             Terminal=false\n\
-             StartupNotify=false\n\
-             X-GNOME-Autostart-enabled=true\n\
-             Categories=Network;\n",
-            exec = desktop_quote(&exe),
-            bare = exe
-        );
-        write_file(&path, &entry)
+        let path = autostart_dir()?.join(desktop_file_name());
+        let exe = executable()?.display().to_string();
+        write_file(&path, &desktop_entry(&exe))
     }
 
     pub fn disable() -> Result<(), AutostartError> {
-        let path = desktop_path()?;
-        match std::fs::remove_file(&path) {
-            Ok(()) => Ok(()),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
-            Err(source) => Err(AutostartError::Io { path, source }),
+        for path in desktop_paths()? {
+            match std::fs::remove_file(&path) {
+                Ok(()) => {}
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                Err(source) => return Err(AutostartError::Io { path, source }),
+            }
         }
+        Ok(())
     }
 }
 
@@ -347,6 +382,21 @@ mod tests {
             "\"/tmp/\\\"raro\\\"/100\\%\""
         );
         assert_eq!(desktop_quote("$HOME/`x`"), "\"\\$HOME/\\`x\\`\"");
+    }
+
+    #[test]
+    fn linux_desktop_file_name_has_single_suffix() {
+        assert_eq!(desktop_file_name(), "cu.upr.proxy.desktop");
+        assert_eq!(legacy_desktop_file_name(), "cu.upr.proxy.desktop.desktop");
+    }
+
+    #[test]
+    fn linux_desktop_entry_quotes_exec_but_not_tryexec() {
+        let entry = desktop_entry("/opt/UPR Proxy/upr-proxy-desktop");
+        assert!(entry.contains("Exec=\"/opt/UPR Proxy/upr-proxy-desktop\" --hidden\n"));
+        assert!(entry.contains("TryExec=/opt/UPR Proxy/upr-proxy-desktop\n"));
+        assert!(!entry.contains("TryExec=\""));
+        assert!(entry.ends_with("Categories=Network;\n"));
     }
 
     #[test]

@@ -3,6 +3,15 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Versionado semántico independiente del repositorio Android.
 
+## [Sin publicar]
+
+### Corregido
+
+- Linux: el arranque automático escribe
+  `~/.config/autostart/cu.upr.proxy.desktop` en vez de duplicar el sufijo
+  (`cu.upr.proxy.desktop.desktop`). Desactivarlo borra también el nombre
+  antiguo.
+
 ## [0.1.4] - 2026-12-16
 
 ### Cambiado
