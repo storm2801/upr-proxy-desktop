@@ -5,8 +5,8 @@ use std::time::Duration;
 use clap::Parser;
 use tracing_subscriber::EnvFilter;
 use upr_proxy_core::{
-    Config, Credentials, DEFAULT_UPSTREAM_HOST, DEFAULT_UPSTREAM_PORT, ProbeStatus, ProxyServer,
-    creds, network, portal, probe,
+    Config, Credentials, DEFAULT_UPSTREAM_HOST, DEFAULT_UPSTREAM_PORT, FALLBACK_HOST, ProbeStatus,
+    ProxyServer, autostart, creds, network, portal, probe,
 };
 
 /// Códigos de salida.
@@ -58,6 +58,21 @@ struct Args {
     /// Intenta iniciar sesión en el portal cautivo antes de arrancar.
     #[arg(long)]
     portal_login: bool,
+
+    /// Muestra o cambia el arranque automático al iniciar sesión y sale.
+    #[arg(long, value_enum, value_name = "accion")]
+    autostart: Option<AutostartAction>,
+
+    /// Diagnóstico paso a paso: red, DNS, TCP, proxy y credenciales.
+    #[arg(long)]
+    diagnose: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+enum AutostartAction {
+    On,
+    Off,
+    Status,
 }
 
 #[tokio::main]
@@ -69,6 +84,10 @@ async fn main() -> ExitCode {
         .init();
 
     let args = Args::parse();
+
+    if let Some(action) = args.autostart {
+        return run_autostart(action);
+    }
 
     if args.forget_credentials {
         return match creds::clear() {
@@ -129,6 +148,10 @@ async fn main() -> ExitCode {
         return run_test(&config).await;
     }
 
+    if args.diagnose {
+        return run_diagnose(&config).await;
+    }
+
     if args.portal_login {
         match network::is_on_upr_network() {
             Ok(true) => {}
@@ -176,6 +199,133 @@ async fn main() -> ExitCode {
 async fn run_test(config: &Config) -> ExitCode {
     let result = probe::check(config).await;
     println!("{}", result.message);
+
+    match result.status {
+        ProbeStatus::Ok => ExitCode::from(EXIT_OK),
+        ProbeStatus::AuthFailed => ExitCode::from(EXIT_AUTH),
+        ProbeStatus::Unreachable | ProbeStatus::Rejected => ExitCode::from(EXIT_UNREACHABLE),
+        ProbeStatus::Error => ExitCode::from(EXIT_FAILURE),
+    }
+}
+
+fn run_autostart(action: AutostartAction) -> ExitCode {
+    let result = match action {
+        AutostartAction::Status => autostart::is_enabled().map(|enabled| {
+            println!(
+                "Arranque automático: {}.",
+                if enabled { "activado" } else { "desactivado" }
+            );
+        }),
+        AutostartAction::On => autostart::enable().map(|()| {
+            println!("Arranque automático activado.");
+        }),
+        AutostartAction::Off => autostart::disable().map(|()| {
+            println!("Arranque automático desactivado.");
+        }),
+    };
+
+    match result {
+        Ok(()) => ExitCode::from(EXIT_OK),
+        Err(error) => {
+            eprintln!("No se pudo cambiar el arranque automático: {error}");
+            ExitCode::from(EXIT_FAILURE)
+        }
+    }
+}
+
+/// Diagnóstico pensado para el día de la validación en el campus.
+async fn run_diagnose(config: &Config) -> ExitCode {
+    println!("Diagnóstico de UPR Proxy\n");
+
+    println!(
+        "1. Red de la UPR (10.2.0.0/16): {}",
+        match network::is_on_upr_network() {
+            Ok(true) => "sí",
+            Ok(false) => "no",
+            Err(_) => "no se pudo comprobar",
+        }
+    );
+
+    println!(
+        "2. Credenciales: {}",
+        if config.credentials.is_some() {
+            "configuradas"
+        } else {
+            "no configuradas"
+        }
+    );
+
+    let mut hosts = vec![("principal", config.upstream_host.as_str())];
+    if config.upstream_host != FALLBACK_HOST {
+        hosts.push(("respaldo", FALLBACK_HOST));
+    }
+
+    let mut tcp_ok = false;
+    for (label, host) in hosts {
+        let lookup = tokio::time::timeout(
+            Duration::from_secs(5),
+            tokio::net::lookup_host((host, config.upstream_port)),
+        )
+        .await;
+
+        let addrs = match lookup {
+            Ok(Ok(addrs)) => addrs.map(|addr| addr.ip()).collect::<Vec<_>>(),
+            Ok(Err(error)) => {
+                println!("3. DNS {label} ({host}): error: {error}");
+                continue;
+            }
+            Err(_) => {
+                println!("3. DNS {label} ({host}): tiempo agotado");
+                continue;
+            }
+        };
+
+        if addrs.is_empty() {
+            println!("3. DNS {label} ({host}): sin direcciones");
+            continue;
+        }
+
+        let list = addrs
+            .iter()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>()
+            .join(", ");
+        println!("3. DNS {label} ({host}): {list}");
+
+        for ip in addrs.iter().take(3) {
+            let connected = tokio::time::timeout(
+                Duration::from_secs(4),
+                tokio::net::TcpStream::connect((*ip, config.upstream_port)),
+            )
+            .await
+            .map(|result| result.is_ok())
+            .unwrap_or(false);
+
+            println!(
+                "4. TCP {ip}:{}: {}",
+                config.upstream_port,
+                if connected {
+                    "abierto"
+                } else {
+                    "sin respuesta"
+                }
+            );
+            tcp_ok |= connected;
+        }
+    }
+
+    let result = probe::check(config).await;
+    println!("5. Proxy (CONNECT + Basic): {}", result.message);
+
+    if !tcp_ok {
+        println!(
+            "\nSugerencia: no hay ruta al proxy. Comprueba que estás en la WiFi de la UPR o conecta el cable."
+        );
+    } else if result.status == ProbeStatus::AuthFailed {
+        println!(
+            "\nSugerencia: la red llega al proxy, pero el usuario o la contraseña no son válidos."
+        );
+    }
 
     match result.status {
         ProbeStatus::Ok => ExitCode::from(EXIT_OK),

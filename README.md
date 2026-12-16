@@ -1,5 +1,10 @@
 # UPR Proxy Desktop
 
+[![CI](https://github.com/storm2801/upr-proxy-desktop/actions/workflows/ci.yml/badge.svg)](https://github.com/storm2801/upr-proxy-desktop/actions/workflows/ci.yml)
+[![Release](https://github.com/storm2801/upr-proxy-desktop/actions/workflows/release.yml/badge.svg)](https://github.com/storm2801/upr-proxy-desktop/actions/workflows/release.yml)
+![Versión](https://img.shields.io/badge/versi%C3%B3n-0.1.0-1E7D44)
+![Plataformas](https://img.shields.io/badge/plataformas-macOS%20%7C%20Linux%20%7C%20Windows-1E7D44)
+
 Proxy local para la red de la Universidad de Pinar del Río (UPR), escrito en Rust
 y multiplataforma: macOS, Linux y Windows.
 
@@ -17,7 +22,8 @@ Este repositorio es la versión de escritorio. La app Android vive en
 
 ## Estado
 
-`0.1.0` en desarrollo. Fase actual: aplicación de escritorio.
+`0.1.0`. Aplicación de escritorio completa; el actualizador firmado queda para
+la siguiente versión.
 
 - [x] Proxy local HTTP `CONNECT`
 - [x] Proxy local SOCKS5 en el mismo puerto
@@ -27,16 +33,41 @@ Este repositorio es la versión de escritorio. La app Android vive en
 - [x] Auto-login del portal cautivo
 - [x] Ventana gráfica con estado, métricas y accesos rápidos
 - [x] Activación y restauración del proxy del sistema
-- [ ] Bandeja del sistema y arranque automático
+- [x] Bandeja del sistema con menú rápido
+- [x] Arranque automático al iniciar sesión (macOS, GNOME, Windows)
+- [x] `.app` universal, ZIP y DMG con firma ad-hoc
 - [ ] Actualizador firmado
 
-## Uso
+## Instalación
 
-### Aplicación de escritorio
+### macOS
+
+Descarga `UPR-Proxy-0.1.0-macos.dmg` desde
+[Releases](https://github.com/storm2801/upr-proxy-desktop/releases), abre el DMG
+y arrastra **UPR Proxy** a Aplicaciones.
+
+La firma es **ad-hoc**, no notarizada: macOS puede bloquear el primer arranque.
+Haz clic derecho sobre la app y elige **Abrir**, o quita la cuarentena:
+
+```sh
+xattr -dr com.apple.quarantine "/Applications/UPR Proxy.app"
+```
+
+Requiere macOS 11 o superior. El binario es universal (Apple Silicon e Intel).
+
+### Linux y Windows
+
+Cada release incluye un paquete `tar.gz` para Linux y un `zip` para Windows con
+la app y la CLI. En Linux, el icono de bandeja usa D-Bus (KSNI); en GNOME puede
+requerir la extensión *AppIndicator*.
+
+### Desde el código
 
 ```sh
 cargo run -p upr-proxy-desktop
 ```
+
+## Uso
 
 Escribe el usuario y la contraseña, guarda las credenciales en el llavero y
 pulsa **Conectar**. La ventana muestra el estado, las conexiones activas, los
@@ -49,8 +80,30 @@ datos transferidos y el tiempo activo.
 - **Probar**: abre un túnel real contra el proxy UPR y clasifica el resultado.
 - **Portal**: login manual del portal cautivo.
 - **Intranet**: abre `http://intranet.upr.edu.cu/` en el navegador.
+- **Arrancar al iniciar sesión**: crea el elemento de inicio del sistema.
+- **Cerrar la ventana a la bandeja**: el botón de cerrar oculta la ventana en vez
+  de salir. El menú de la bandeja permite abrir, conectar, entrar al portal y
+  salir.
 
-### Línea de comandos
+La interfaz de escritorio comparte la identidad visual de la app móvil (logo,
+verde, tarjetas), pero usa un diseño de ventana: cabecera compacta, métricas en
+cuadrícula y configuración plegable.
+
+### Bandeja y arranque automático
+
+El menú de la bandeja muestra el estado y permite conectar o desconectar sin
+abrir la ventana. Al salir desde la bandeja, la app restaura el proxy del
+sistema antes de cerrarse.
+
+El arranque automático también se controla desde la CLI:
+
+```sh
+upr-proxy-cli --autostart status
+upr-proxy-cli --autostart on
+upr-proxy-cli --autostart off
+```
+
+## Línea de comandos
 
 ```sh
 cargo run -p upr-proxy-cli -- --user TU_USUARIO --password TU_CONTRASEÑA
@@ -81,13 +134,16 @@ Opciones:
 | `--save-credentials` | — | Guarda las credenciales en el llavero y sigue |
 | `--forget-credentials` | — | Borra las credenciales y sale |
 | `--test` | — | Prueba el proxy y sale (`0` ok, `3` credenciales, `4` sin red) |
+| `--diagnose` | — | Diagnóstico paso a paso de red, DNS, TCP y proxy |
 | `--portal-login` | — | Inicia sesión en el portal antes de arrancar |
+| `--autostart` | — | `on`, `off` o `status` del arranque automático |
 
 Sin `--user`/`--password`, la CLI lee las credenciales del llavero del sistema.
 
 ```sh
 upr-proxy-cli --save-credentials --user TU_USUARIO --password TU_CONTRASEÑA
 upr-proxy-cli --test
+upr-proxy-cli --diagnose
 ```
 
 Las peticiones HTTP planas van directas al proxy de la UPR (no dentro de un túnel
@@ -117,12 +173,23 @@ gsettings set org.gnome.system.proxy mode none
 
 ```sh
 cargo fmt --all --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
+cargo clippy --locked --workspace --all-targets -- -D warnings
+cargo test --locked --workspace
 ```
 
 Los tests no necesitan la red de la UPR: usan un proxy falso local que exige
 Basic auth y devuelve `407` cuando las credenciales fallan.
+
+Para empaquetar la app de macOS (universal, firma ad-hoc, ZIP y DMG):
+
+```sh
+scripts/bundle-macos.sh
+```
+
+Las versiones se publican con una etiqueta `desktop-v*`; el flujo
+`.github/workflows/release.yml` compila macOS, Linux y Windows y crea la release.
+El plan de validación en el campus está en
+[docs/VALIDACION-CAMPUS.md](docs/VALIDACION-CAMPUS.md).
 
 ## Licencia
 

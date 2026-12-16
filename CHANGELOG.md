@@ -5,7 +5,7 @@ Versionado semántico independiente del repositorio Android.
 
 ## [No publicado]
 
-## [0.1.0] - en desarrollo
+## [0.1.0] - 2026-12-16
 
 ### Añadido
 
@@ -37,6 +37,15 @@ Versionado semántico independiente del repositorio Android.
   tiempo activo.
 - Respaldo automático a `10.2.1.80` cuando `proxy.upr.edu.cu` no resuelve.
 - Dominios locales en la lista de exclusión del proxy del sistema.
+- Bandeja del sistema con menú para abrir, conectar, entrar al portal y salir.
+- Cerrar la ventana a la bandeja, sin cortar el proxy.
+- Arranque automático al iniciar sesión en macOS (LaunchAgent), Linux
+  (`~/.config/autostart`) y Windows (clave `Run`).
+- Flag `--autostart on|off|status` en la CLI.
+- Flag `--diagnose`: red, DNS, TCP, proxy y credenciales paso a paso.
+- Logo de la app Android en la ventana, el Dock y la bandeja.
+- Empaquetado de macOS: `.app` universal, icono `.icns`, firma ad-hoc, ZIP y DMG.
+- Flujo de publicación `release.yml` con etiquetas `desktop-v*`.
 
 ### Corregido
 

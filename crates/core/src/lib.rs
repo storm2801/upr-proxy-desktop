@@ -4,6 +4,7 @@
 //! proxy de la UPR (`proxy.upr.edu.cu:8080`) usando autenticación Basic.
 //! Acepta HTTP `CONNECT` y SOCKS5 en el mismo puerto.
 
+pub mod autostart;
 pub mod config;
 pub mod creds;
 pub mod network;

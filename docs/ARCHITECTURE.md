@@ -35,8 +35,9 @@ directas al proxy (con `Proxy-Authorization`), porque Squid suele rechazar
 | `crates/core::probe` | listo | Diagnóstico de conectividad |
 | `crates/core::network` | listo | Detección de la red UPR |
 | `crates/core::sysproxy` | listo | Activar/restaurar proxy del SO |
+| `crates/core::autostart` | listo | Arranque automático del sistema |
 | `apps/cli` | listo | Modo sin interfaz |
-| `apps/desktop` | listo | `eframe`, estado y métricas (bandeja pendiente) |
+| `apps/desktop` | listo | `eframe`, bandeja, estado y métricas |
 
 ## Decisiones
 
@@ -74,6 +75,32 @@ de credenciales.
 `RunningServer` publica contadores atómicos (conexiones, activas, bytes y tiempo
 activo) que la ventana lee cada segundo sin bloquear la interfaz.
 
+### Bandeja sin bloquear la interfaz
+
+`tray-icon` exige crear el icono en el hilo principal con el bucle de eventos ya
+en marcha, así que la app lo construye en el primer fotograma de `eframe`. Los
+eventos del menú se recogen cada 250 ms con `request_repaint_after`. Si el
+sistema no soporta bandeja, la ventana sigue funcionando igual.
+
+En macOS el icono va como plantilla: se genera una silueta negra desde el alfa
+del logo y el sistema la colorea. En Linux se usa el backend KSNI (D-Bus puro)
+para no exigir GTK ni `libappindicator` al compilar.
+
+### Salida segura
+
+La ventana se oculta en vez de cerrarse cuando la bandeja está disponible. La
+salida real (menú **Salir** o cierre forzado por el SO) pasa por `on_exit`, que
+detiene el proxy y restaura el proxy del sistema antes de terminar.
+
+## Empaquetado
+
+`scripts/bundle-macos.sh` compila `aarch64-apple-darwin` y `x86_64-apple-darwin`,
+los une con `lipo` y arma `UPR Proxy.app` con `Info.plist`, `AppIcon.icns`
+(generado con `make-icon.swift`) y firma ad-hoc. Produce ZIP y DMG.
+
+La etiqueta `desktop-v<versión>` dispara `release.yml`: macOS universal, Linux
+`tar.gz` y Windows `zip`, todo adjunto a la release de GitHub.
+
 ## Datos de la red UPR
 
 | Dato | Valor |
@@ -87,9 +114,10 @@ activo) que la ventana lee cada segundo sin bloquear la interfaz.
 
 ## Riesgos conocidos
 
-1. **Gatekeeper en macOS.** Un `.app` sin notarizar se bloquea. Mitigación:
-   firma ad-hoc en CI y documentar clic derecho → Abrir. Notarización después.
+1. **Gatekeeper en macOS.** Un `.app` sin notarizar se bloquea. Mitigación
+   aplicada: firma ad-hoc en CI y clic derecho → Abrir documentado. Notarización
+   después.
 2. **`networksetup` puede pedir admin.** Plan B: archivo PAC local apuntando a
    `127.0.0.1:8081`.
-3. **Red real no disponible en desarrollo.** Los tests usan un upstream falso;
-   la validación en campus queda pendiente.
+3. **Red real no disponible en desarrollo.** Los tests usan un upstream falso.
+   El plan de validación está en [VALIDACION-CAMPUS.md](VALIDACION-CAMPUS.md).

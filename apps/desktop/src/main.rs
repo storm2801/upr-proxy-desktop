@@ -1,13 +1,19 @@
+#[cfg(debug_assertions)]
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::Duration;
 
-use eframe::egui;
+use eframe::egui::{self, ViewportCommand};
 use upr_proxy_core::{
-    Config, Credentials, PortalOutcome, ProbeResult, ProxyServer, ProxyStats, RunningServer, creds,
-    network, portal, probe, sysproxy,
+    Config, Credentials, PortalOutcome, ProbeResult, ProxyServer, ProxyStats, RunningServer,
+    autostart, creds, network, portal, probe, sysproxy,
 };
+
+mod icon;
+mod tray;
+
+use tray::TrayAction;
 
 const DEFAULT_HOST: &str = "proxy.upr.edu.cu";
 const DEFAULT_PORT: &str = "8080";
@@ -39,6 +45,7 @@ fn main() -> eframe::Result {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([600.0, 760.0])
             .with_min_inner_size([460.0, 560.0])
+            .with_icon(icon::window_icon())
             .with_title("UPR Proxy"),
         ..Default::default()
     };
@@ -75,6 +82,12 @@ struct App {
     busy: Option<&'static str>,
     status: String,
     status_is_error: bool,
+    logo: egui::TextureHandle,
+    tray: Option<tray::Tray>,
+    tray_ready: bool,
+    autostart: bool,
+    close_to_tray: bool,
+    quitting: bool,
     #[cfg(debug_assertions)]
     screenshot_path: Option<PathBuf>,
     #[cfg(debug_assertions)]
@@ -100,6 +113,13 @@ impl App {
             style.visuals.widgets.active.bg_stroke = egui::Stroke::new(1.0, GREEN);
         });
 
+        let (rgba, width, height) = icon::logo_rgba();
+        let logo = cc.egui_ctx.load_texture(
+            "logo-upr",
+            egui::ColorImage::from_rgba_unmultiplied([width as usize, height as usize], &rgba),
+            egui::TextureOptions::LINEAR,
+        );
+
         let (tx, rx) = mpsc::channel();
         let (user, password) = match creds::load() {
             Ok(Some(saved)) => (saved.username, saved.password),
@@ -115,7 +135,7 @@ impl App {
             .build()
             .expect("no se pudo crear el runtime de tokio");
 
-        let mut app = Self {
+        let app = Self {
             runtime,
             tx,
             rx,
@@ -134,6 +154,12 @@ impl App {
             busy: None,
             status: "Pulsa Conectar para empezar.".to_string(),
             status_is_error: false,
+            logo,
+            tray: None,
+            tray_ready: false,
+            autostart: autostart::is_enabled().unwrap_or(false),
+            close_to_tray: true,
+            quitting: false,
             #[cfg(debug_assertions)]
             screenshot_path: std::env::var_os("UPR_PROXY_SCREENSHOT").map(PathBuf::from),
             #[cfg(debug_assertions)]
@@ -143,14 +169,18 @@ impl App {
         // Atajo de depuración para capturas: arranca contra un upstream local
         // sin tocar el proxy del sistema.
         #[cfg(debug_assertions)]
-        if std::env::var_os("UPR_PROXY_AUTOSTART").is_some() {
-            app.use_system_proxy = false;
-            app.upstream_host = "127.0.0.1".to_string();
-            app.upstream_port = "18080".to_string();
-            app.user = "alumno".to_string();
-            app.password = "s3cr3t".to_string();
-            app.start();
-        }
+        let app = {
+            let mut app = app;
+            if std::env::var_os("UPR_PROXY_AUTOSTART").is_some() {
+                app.use_system_proxy = false;
+                app.upstream_host = "127.0.0.1".to_string();
+                app.upstream_port = "18080".to_string();
+                app.user = "alumno".to_string();
+                app.password = "s3cr3t".to_string();
+                app.start();
+            }
+            app
+        };
 
         app
     }
@@ -355,11 +385,14 @@ impl App {
                 ui.set_width(ui.available_width());
                 ui.horizontal(|ui| {
                     egui::Frame::NONE
-                        .fill(GREEN_BRIGHT)
-                        .corner_radius(16)
-                        .inner_margin(egui::Margin::same(10))
+                        .fill(WHITE)
+                        .corner_radius(14)
+                        .inner_margin(egui::Margin::same(5))
                         .show(ui, |ui| {
-                            ui.label(egui::RichText::new("UPR").size(18.0).strong().color(WHITE));
+                            ui.add(egui::Image::new(egui::load::SizedTexture::new(
+                                self.logo.id(),
+                                egui::vec2(34.0, 34.0),
+                            )));
                         });
 
                     ui.add_space(12.0);
@@ -608,6 +641,9 @@ impl App {
                     );
 
                     ui.add_space(10.0);
+                    self.system_options(ui);
+
+                    ui.add_space(10.0);
                     let save = egui::Button::new(
                         egui::RichText::new("Guardar credenciales")
                             .size(13.0)
@@ -620,6 +656,96 @@ impl App {
                     }
                 }
             });
+    }
+
+    fn system_options(&mut self, ui: &mut egui::Ui) {
+        let mut autostart_on = self.autostart;
+        if ui
+            .checkbox(&mut autostart_on, "Arrancar al iniciar sesión")
+            .changed()
+        {
+            let result = if autostart_on {
+                autostart::enable()
+            } else {
+                autostart::disable()
+            };
+
+            match result {
+                Ok(()) => {
+                    self.autostart = autostart_on;
+                    self.status = if autostart_on {
+                        "Arranque automático activado.".to_string()
+                    } else {
+                        "Arranque automático desactivado.".to_string()
+                    };
+                    self.status_is_error = false;
+                }
+                Err(error) => {
+                    self.fail(format!(
+                        "No se pudo cambiar el arranque automático: {error}"
+                    ));
+                }
+            }
+        }
+
+        ui.checkbox(&mut self.close_to_tray, "Cerrar la ventana a la bandeja");
+    }
+
+    fn init_tray(&mut self) {
+        if self.tray_ready {
+            return;
+        }
+        self.tray_ready = true;
+        self.tray = tray::Tray::new();
+        match &self.tray {
+            Some(tray) => {
+                tray.set_running(self.server.is_some());
+                tracing::info!("icono de bandeja listo");
+            }
+            None => tracing::warn!("no se pudo crear el icono de bandeja"),
+        }
+    }
+
+    fn handle_tray(&mut self, ctx: &egui::Context) {
+        let actions: Vec<TrayAction> = self
+            .tray
+            .as_mut()
+            .map(|tray| tray.poll())
+            .unwrap_or_default();
+
+        for action in actions {
+            match action {
+                TrayAction::Open => {
+                    ctx.send_viewport_cmd(ViewportCommand::Visible(true));
+                    ctx.send_viewport_cmd(ViewportCommand::Focus);
+                }
+                TrayAction::Toggle => {
+                    if self.server.is_some() {
+                        self.stop();
+                    } else {
+                        self.start();
+                    }
+                }
+                TrayAction::Portal => self.portal_login(),
+                TrayAction::Quit => {
+                    self.quitting = true;
+                    self.shutdown();
+                    ctx.send_viewport_cmd(ViewportCommand::Close);
+                }
+            }
+        }
+
+        if let Some(tray) = &self.tray {
+            tray.set_running(self.server.is_some());
+        }
+    }
+
+    /// Detiene el proxy y restaura el sistema antes de cerrar.
+    fn shutdown(&mut self) {
+        if self.server.is_some() {
+            self.stop();
+        }
+        self.tray = None;
     }
 
     fn footer(&self, ui: &mut egui::Ui) {
@@ -644,6 +770,18 @@ impl eframe::App for App {
         self.drain_messages();
         if let Some(server) = &self.server {
             self.stats = server.stats();
+        }
+
+        self.init_tray();
+        self.handle_tray(ui.ctx());
+
+        if ui.ctx().input(|input| input.viewport().close_requested())
+            && !self.quitting
+            && self.close_to_tray
+            && self.tray.is_some()
+        {
+            ui.ctx().send_viewport_cmd(ViewportCommand::CancelClose);
+            ui.ctx().send_viewport_cmd(ViewportCommand::Visible(false));
         }
 
         egui::CentralPanel::default()
@@ -673,12 +811,18 @@ impl eframe::App for App {
 
         if self.busy.is_some() {
             ui.ctx().request_repaint_after(Duration::from_millis(120));
+        } else if self.tray.is_some() {
+            ui.ctx().request_repaint_after(Duration::from_millis(250));
         } else if self.server.is_some() {
             ui.ctx().request_repaint_after(Duration::from_millis(1000));
         }
 
         #[cfg(debug_assertions)]
         self.capture_screenshot(ui.ctx());
+    }
+
+    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        self.shutdown();
     }
 }
 
