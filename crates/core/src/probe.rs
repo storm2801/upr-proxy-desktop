@@ -14,7 +14,7 @@ pub const PROBE_TARGET: &str = "www.google.com:443";
 /// Tiempo límite por defecto de una prueba.
 pub const PROBE_TIMEOUT: Duration = Duration::from_secs(8);
 /// IP de respaldo del proxy cuando el nombre no resuelve.
-pub const FALLBACK_HOST: &str = "10.2.1.80";
+pub use crate::config::FALLBACK_HOST;
 
 /// Resultado detallado de una prueba.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

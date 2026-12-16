@@ -60,6 +60,9 @@ fn run(command: &str, args: &[&str]) -> Result<(), SysProxyError> {
 mod platform {
     use super::*;
 
+    /// Dominios que nunca deben pasar por el proxy local.
+    const BYPASS: [&str; 4] = ["localhost", "127.0.0.1", "*.local", "169.254/16"];
+
     /// Lista los servicios de red sin el aviso de cabecera y sin los
     /// deshabilitados (marcados con `*`).
     fn services() -> Result<Vec<String>, SysProxyError> {
@@ -80,6 +83,45 @@ mod platform {
             .collect())
     }
 
+    fn bypass_domains(service: &str) -> Result<Vec<String>, SysProxyError> {
+        let output = Command::new("networksetup")
+            .args(["-getproxybypassdomains", service])
+            .output()
+            .map_err(|source| SysProxyError::Command {
+                command: format!("networksetup -getproxybypassdomains {service}"),
+                source,
+            })?;
+
+        Ok(String::from_utf8_lossy(&output.stdout)
+            .lines()
+            .map(str::trim)
+            .filter(|line| !line.is_empty() && !line.starts_with("There aren't"))
+            .map(str::to_string)
+            .collect())
+    }
+
+    /// Añade los dominios locales a la lista existente sin borrar la del
+    /// usuario.
+    fn ensure_bypass(service: &str) -> Result<(), SysProxyError> {
+        let mut domains = bypass_domains(service)?;
+        let mut missing = false;
+
+        for domain in BYPASS {
+            if !domains.iter().any(|d| d.eq_ignore_ascii_case(domain)) {
+                domains.push(domain.to_string());
+                missing = true;
+            }
+        }
+
+        if !missing {
+            return Ok(());
+        }
+
+        let mut args = vec!["-setproxybypassdomains", service];
+        args.extend(domains.iter().map(String::as_str));
+        run("networksetup", &args)
+    }
+
     pub fn enable(listen: SocketAddr) -> Result<(), SysProxyError> {
         let host = listen.ip().to_string();
         let port = listen.port().to_string();
@@ -95,6 +137,10 @@ mod platform {
                 if let Err(error) = run("networksetup", args) {
                     errors.push(error.to_string());
                 }
+            }
+
+            if let Err(error) = ensure_bypass(&service) {
+                errors.push(error.to_string());
             }
         }
 

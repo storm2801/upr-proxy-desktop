@@ -18,8 +18,10 @@ aplicación  ->  127.0.0.1:8081  ->  proxy.upr.edu.cu:8080  ->  internet
               sin auth)
 ```
 
-El proxy local escucha solo en loopback. Traduce cualquier petición a un túnel
-explícito contra el upstream, añadiendo `Proxy-Authorization: Basic`.
+El proxy local escucha solo en loopback. Las peticiones HTTPS se abren como
+túneles `CONNECT` contra el upstream. Las peticiones HTTP planas se reenvían
+directas al proxy (con `Proxy-Authorization`), porque Squid suele rechazar
+`CONNECT` al puerto 80.
 
 ## Componentes
 
@@ -34,7 +36,7 @@ explícito contra el upstream, añadiendo `Proxy-Authorization: Basic`.
 | `crates/core::network` | listo | Detección de la red UPR |
 | `crates/core::sysproxy` | listo | Activar/restaurar proxy del SO |
 | `apps/cli` | listo | Modo sin interfaz |
-| `apps/desktop` | listo | `eframe`, ventana (bandeja pendiente) |
+| `apps/desktop` | listo | `eframe`, estado y métricas (bandeja pendiente) |
 
 ## Decisiones
 
@@ -62,6 +64,15 @@ y un mensaje claro. SOCKS5 responde `0x02` (no permitido).
 El servidor registra una advertencia si el destino es una IP literal, porque el
 Squid de la UPR puede rechazarlo. En el futuro el core podría resolver nombres
 con los DNS de la UPR y usar un mapa tipo `198.18.0.0/16` como en Android.
+
+### Respaldo por IP y métricas
+
+Si `proxy.upr.edu.cu` no resuelve o no acepta la conexión, el cliente reintenta
+contra `10.2.1.80` con el mismo puerto. Un `407` no se reintenta: es un problema
+de credenciales.
+
+`RunningServer` publica contadores atómicos (conexiones, activas, bytes y tiempo
+activo) que la ventana lee cada segundo sin bloquear la interfaz.
 
 ## Datos de la red UPR
 

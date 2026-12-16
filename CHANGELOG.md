@@ -30,3 +30,18 @@ Versionado semántico independiente del repositorio Android.
   prueba de conexión, login del portal y guardado en el llavero.
 - Activación y restauración del proxy del sistema en macOS, Linux (GNOME) y
   Windows.
+- Interfaz de escritorio con cabecera, tarjeta de estado, métricas de
+  conexiones, datos y tiempo activo, y configuración plegable.
+- Puerto local configurable desde la ventana.
+- Métricas del proxy: conexiones totales y activas, bytes de bajada y subida,
+  tiempo activo.
+- Respaldo automático a `10.2.1.80` cuando `proxy.upr.edu.cu` no resuelve.
+- Dominios locales en la lista de exclusión del proxy del sistema.
+
+### Corregido
+
+- El HTTP plano añade `Proxy-Authorization` y se envía directo al upstream.
+  Antes viajaba dentro de un `CONNECT` al puerto 80, que Squid suele rechazar.
+- La detección de bucle también cubre destinos en URI absoluta.
+- La lista de exclusión del proxy en macOS se conserva y se amplía, en vez de
+  reemplazarse.

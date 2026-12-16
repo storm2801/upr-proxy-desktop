@@ -17,7 +17,7 @@ Este repositorio es la versión de escritorio. La app Android vive en
 
 ## Estado
 
-`0.1.0` en desarrollo. Fase actual: núcleo de red y CLI.
+`0.1.0` en desarrollo. Fase actual: aplicación de escritorio.
 
 - [x] Proxy local HTTP `CONNECT`
 - [x] Proxy local SOCKS5 en el mismo puerto
@@ -25,8 +25,9 @@ Este repositorio es la versión de escritorio. La app Android vive en
 - [x] Error de credenciales tipado, nunca un falso "conectado"
 - [x] Credenciales en el llavero del sistema
 - [x] Auto-login del portal cautivo
-- [x] Ventana gráfica (bandeja del sistema pendiente)
+- [x] Ventana gráfica con estado, métricas y accesos rápidos
 - [x] Activación y restauración del proxy del sistema
+- [ ] Bandeja del sistema y arranque automático
 - [ ] Actualizador firmado
 
 ## Uso
@@ -38,8 +39,16 @@ cargo run -p upr-proxy-desktop
 ```
 
 Escribe el usuario y la contraseña, guarda las credenciales en el llavero y
-pulsa **Iniciar**. Con «Configurar el proxy del sistema al iniciar» la app
-apunta el proxy del SO a `127.0.0.1:8081` y lo restaura al detener.
+pulsa **Conectar**. La ventana muestra el estado, las conexiones activas, los
+datos transferidos y el tiempo activo.
+
+- **Configurar el proxy del sistema al conectar**: apunta HTTP y HTTPS del SO a
+  `127.0.0.1:8081` y lo restaura al detener.
+- **Iniciar sesión en el portal al conectar**: intenta el login cautivo antes de
+  usar el proxy.
+- **Probar**: abre un túnel real contra el proxy UPR y clasifica el resultado.
+- **Portal**: login manual del portal cautivo.
+- **Intranet**: abre `http://intranet.upr.edu.cu/` en el navegador.
 
 ### Línea de comandos
 
@@ -79,6 +88,29 @@ Sin `--user`/`--password`, la CLI lee las credenciales del llavero del sistema.
 ```sh
 upr-proxy-cli --save-credentials --user TU_USUARIO --password TU_CONTRASEÑA
 upr-proxy-cli --test
+```
+
+Las peticiones HTTP planas van directas al proxy de la UPR (no dentro de un túnel
+`CONNECT`), porque Squid suele rechazar túneles al puerto 80. Si el nombre
+`proxy.upr.edu.cu` no resuelve, se prueba la IP de respaldo `10.2.1.80`.
+
+## Proxy del sistema
+
+La casilla cambia la configuración de red de tu equipo. Si la app se cierra de
+golpe mientras el proxy está activo, el sistema queda apuntando a
+`127.0.0.1:8081` sin nadie escuchando y pierdes internet. Recupera la red así:
+
+macOS:
+
+```sh
+networksetup -setwebproxystate "Wi-Fi" off
+networksetup -setsecurewebproxystate "Wi-Fi" off
+```
+
+GNOME:
+
+```sh
+gsettings set org.gnome.system.proxy mode none
 ```
 
 ## Desarrollo

@@ -9,6 +9,8 @@ pub const DEFAULT_LISTEN_PORT: u16 = 8081;
 pub const DEFAULT_UPSTREAM_HOST: &str = "proxy.upr.edu.cu";
 /// Puerto del proxy de la UPR.
 pub const DEFAULT_UPSTREAM_PORT: u16 = 8080;
+/// IP de respaldo del proxy cuando el nombre no resuelve.
+pub const FALLBACK_HOST: &str = "10.2.1.80";
 
 /// Credenciales del proxy de la UPR.
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]

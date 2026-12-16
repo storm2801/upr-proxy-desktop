@@ -1,6 +1,8 @@
 use std::io;
 use std::net::SocketAddr;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, Instant};
 
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
@@ -26,6 +28,37 @@ pub enum ServerError {
     },
 }
 
+/// Contadores del proxy, útiles para la interfaz.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct ProxyStats {
+    /// Conexiones aceptadas desde que arrancó el proxy.
+    pub connections: u64,
+    /// Conexiones abiertas ahora mismo.
+    pub active: u64,
+    /// Bytes enviados del cliente al proxy de la UPR.
+    pub bytes_up: u64,
+    /// Bytes recibidos del proxy de la UPR hacia el cliente.
+    pub bytes_down: u64,
+    /// Tiempo desde que arrancó el proxy.
+    pub uptime: Duration,
+}
+
+#[derive(Debug, Default)]
+struct StatsInner {
+    connections: AtomicU64,
+    active: AtomicU64,
+    bytes_up: AtomicU64,
+    bytes_down: AtomicU64,
+}
+
+struct ActiveGuard<'a>(&'a StatsInner);
+
+impl Drop for ActiveGuard<'_> {
+    fn drop(&mut self) {
+        self.0.active.fetch_sub(1, Ordering::Relaxed);
+    }
+}
+
 /// Proxy local de UPR Proxy Desktop.
 ///
 /// Acepta HTTP `CONNECT` y SOCKS5 en el mismo puerto y encadena cada
@@ -37,6 +70,8 @@ pub struct ProxyServer {
 /// Proxy local ya escuchando.
 pub struct RunningServer {
     local_addr: SocketAddr,
+    stats: Arc<StatsInner>,
+    started: Instant,
     shutdown_tx: Option<oneshot::Sender<()>>,
     join: Option<JoinHandle<()>>,
 }
@@ -66,6 +101,8 @@ impl ProxyServer {
             self.config.credentials.clone(),
         ));
 
+        let stats = Arc::new(StatsInner::default());
+        let task_stats = Arc::clone(&stats);
         let (shutdown_tx, mut shutdown_rx) = oneshot::channel();
 
         let join = tokio::spawn(async move {
@@ -79,8 +116,9 @@ impl ProxyServer {
                         match accepted {
                             Ok((stream, peer)) => {
                                 let upstream = Arc::clone(&upstream);
+                                let stats = Arc::clone(&task_stats);
                                 tokio::spawn(async move {
-                                    handle_connection(stream, peer, local_addr, upstream).await;
+                                    handle_connection(stream, peer, local_addr, upstream, stats).await;
                                 });
                             }
                             Err(error) => warn!(%error, "falló accept()"),
@@ -95,6 +133,8 @@ impl ProxyServer {
 
         Ok(RunningServer {
             local_addr,
+            stats,
+            started: Instant::now(),
             shutdown_tx: Some(shutdown_tx),
             join: Some(join),
         })
@@ -104,6 +144,17 @@ impl ProxyServer {
 impl RunningServer {
     pub fn local_addr(&self) -> SocketAddr {
         self.local_addr
+    }
+
+    /// Copia actual de los contadores.
+    pub fn stats(&self) -> ProxyStats {
+        ProxyStats {
+            connections: self.stats.connections.load(Ordering::Relaxed),
+            active: self.stats.active.load(Ordering::Relaxed),
+            bytes_up: self.stats.bytes_up.load(Ordering::Relaxed),
+            bytes_down: self.stats.bytes_down.load(Ordering::Relaxed),
+            uptime: self.started.elapsed(),
+        }
     }
 
     /// Detiene el proxy y espera a que el bucle termine.
@@ -138,6 +189,7 @@ async fn handle_connection(
     peer: SocketAddr,
     local_addr: SocketAddr,
     upstream: Arc<UpstreamProxy>,
+    stats: Arc<StatsInner>,
 ) {
     let mut first = [0u8; 1];
     match stream.peek(&mut first).await {
@@ -145,10 +197,14 @@ async fn handle_connection(
         Ok(_) => {}
     }
 
+    stats.connections.fetch_add(1, Ordering::Relaxed);
+    stats.active.fetch_add(1, Ordering::Relaxed);
+    let _active = ActiveGuard(&stats);
+
     let result = if first[0] == SOCKS5_VERSION {
-        handle_socks5(stream, &upstream).await
+        handle_socks5(stream, &upstream, &stats).await
     } else {
-        handle_http(stream, local_addr, &upstream).await
+        handle_http(stream, local_addr, &upstream, &stats).await
     };
 
     if let Err(error) = result {
@@ -160,6 +216,7 @@ async fn handle_http(
     mut client: TcpStream,
     local_addr: SocketAddr,
     upstream: &UpstreamProxy,
+    stats: &StatsInner,
 ) -> Result<(), HandlerError> {
     let (head, leftover) = read_head(&mut client).await?;
     let request_line = first_line(&head);
@@ -176,7 +233,9 @@ async fn handle_http(
         .ok_or_else(|| HandlerError::Protocol(format!("petición sin destino: {request_line:?}")))?
         .to_string();
 
-    if is_same_endpoint(&target, local_addr) {
+    // En HTTP plano el destino llega como URI absoluta.
+    let loop_target = authority_of_uri(&target).unwrap_or_else(|| target.clone());
+    if is_same_endpoint(&loop_target, local_addr) {
         write_http_error(
             &mut client,
             400,
@@ -189,9 +248,9 @@ async fn handle_http(
     }
 
     if method.eq_ignore_ascii_case("CONNECT") {
-        forward_connect(client, &target, leftover, upstream).await
+        forward_connect(client, &target, leftover, upstream, stats).await
     } else {
-        forward_plain_http(client, &target, head, leftover, upstream).await
+        forward_plain_http(client, &target, head, leftover, upstream, stats).await
     }
 }
 
@@ -200,6 +259,7 @@ async fn forward_connect(
     target: &str,
     leftover: Vec<u8>,
     upstream: &UpstreamProxy,
+    stats: &StatsInner,
 ) -> Result<(), HandlerError> {
     if is_ip_literal(target) {
         // Squid de la UPR rechaza destinos con IP literal sobre CONNECT.
@@ -219,9 +279,12 @@ async fn forward_connect(
 
             if !leftover.is_empty() {
                 server.write_all(&leftover).await?;
+                stats
+                    .bytes_up
+                    .fetch_add(leftover.len() as u64, Ordering::Relaxed);
             }
 
-            tokio::io::copy_bidirectional(&mut client, &mut server).await?;
+            relay(client, server, stats).await?;
         }
         Err(error) => {
             warn!(target, %error, "no se pudo abrir el túnel");
@@ -238,6 +301,7 @@ async fn forward_plain_http(
     head: Vec<u8>,
     leftover: Vec<u8>,
     upstream: &UpstreamProxy,
+    stats: &StatsInner,
 ) -> Result<(), HandlerError> {
     let authority = match authority_of_uri(target) {
         Some(authority) => authority,
@@ -254,13 +318,27 @@ async fn forward_plain_http(
         }
     };
 
-    match upstream.connect(&authority).await {
-        Ok(mut server) => {
-            server.write_all(&head).await?;
+    // El proxy de la UPR exige sus credenciales también en HTTP plano. La
+    // petición viaja directa al proxy, no dentro de un túnel CONNECT.
+    match upstream.forward_plain(&head).await {
+        Ok((mut server, response)) => {
+            debug!(%authority, "petición HTTP reenviada");
+            client.write_all(&response).await?;
+            stats
+                .bytes_down
+                .fetch_add(response.len() as u64, Ordering::Relaxed);
+            stats
+                .bytes_up
+                .fetch_add(head.len() as u64, Ordering::Relaxed);
+
             if !leftover.is_empty() {
                 server.write_all(&leftover).await?;
+                stats
+                    .bytes_up
+                    .fetch_add(leftover.len() as u64, Ordering::Relaxed);
             }
-            tokio::io::copy_bidirectional(&mut client, &mut server).await?;
+
+            relay(client, server, stats).await?;
         }
         Err(error) => {
             warn!(target, %error, "no se pudo reenviar la petición");
@@ -274,6 +352,7 @@ async fn forward_plain_http(
 async fn handle_socks5(
     mut client: TcpStream,
     upstream: &UpstreamProxy,
+    stats: &StatsInner,
 ) -> Result<(), HandlerError> {
     let mut greeting = [0u8; 2];
     client.read_exact(&mut greeting).await?;
@@ -332,9 +411,9 @@ async fn handle_socks5(
     let target = format!("{host}:{port}");
 
     match upstream.connect(&target).await {
-        Ok(mut server) => {
+        Ok(server) => {
             write_socks5_reply(&mut client, 0x00).await?;
-            tokio::io::copy_bidirectional(&mut client, &mut server).await?;
+            relay(client, server, stats).await?;
         }
         Err(error) => {
             warn!(target, %error, "SOCKS5 no pudo abrir el túnel");
@@ -346,6 +425,29 @@ async fn handle_socks5(
         }
     }
 
+    Ok(())
+}
+
+/// Copia datos en ambas direcciones y cuenta los bytes.
+async fn relay(client: TcpStream, server: TcpStream, stats: &StatsInner) -> io::Result<()> {
+    let (mut client_read, mut client_write) = tokio::io::split(client);
+    let (mut server_read, mut server_write) = tokio::io::split(server);
+
+    let up = async {
+        let moved = tokio::io::copy(&mut client_read, &mut server_write).await?;
+        stats.bytes_up.fetch_add(moved, Ordering::Relaxed);
+        server_write.shutdown().await
+    };
+
+    let down = async {
+        let moved = tokio::io::copy(&mut server_read, &mut client_write).await?;
+        stats.bytes_down.fetch_add(moved, Ordering::Relaxed);
+        client_write.shutdown().await
+    };
+
+    let (up, down) = tokio::join!(up, down);
+    up?;
+    down?;
     Ok(())
 }
 
@@ -484,6 +586,13 @@ mod tests {
         assert!(is_same_endpoint("127.0.0.1:8081", local));
         assert!(is_same_endpoint("localhost:8081", local));
         assert!(!is_same_endpoint("proxy.upr.edu.cu:8080", local));
+    }
+
+    #[test]
+    fn detects_self_target_in_absolute_uri() {
+        let local = "127.0.0.1:8081".parse().unwrap();
+        let target = authority_of_uri("http://127.0.0.1:8081/x").unwrap();
+        assert!(is_same_endpoint(&target, local));
     }
 
     #[test]

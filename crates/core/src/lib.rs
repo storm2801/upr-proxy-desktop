@@ -17,10 +17,11 @@ mod wire;
 
 pub use config::{
     Config, Credentials, DEFAULT_LISTEN_PORT, DEFAULT_UPSTREAM_HOST, DEFAULT_UPSTREAM_PORT,
+    FALLBACK_HOST,
 };
 pub use creds::CredError;
 pub use portal::{PortalOutcome, ensure_access};
 pub use probe::{ProbeResult, ProbeStatus};
-pub use server::{ProxyServer, RunningServer, ServerError};
+pub use server::{ProxyServer, ProxyStats, RunningServer, ServerError};
 pub use sysproxy::SysProxyError;
 pub use upstream::{UpstreamError, UpstreamProxy};

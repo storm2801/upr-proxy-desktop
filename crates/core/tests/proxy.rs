@@ -12,7 +12,10 @@ const PASSWORD: &str = "s3cr3t";
 const EXPECTED_AUTH: &str = "Basic YWx1bW5vOnMzY3IzdA==";
 const IO_TIMEOUT: Duration = Duration::from_secs(5);
 
-/// Proxy de prueba que exige Basic auth y hace eco de los datos del túnel.
+/// Proxy de prueba que exige Basic auth.
+///
+/// - `CONNECT` abre un túnel de eco.
+/// - Peticiones HTTP planas reciben una respuesta fija.
 async fn fake_upstream() -> SocketAddr {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
@@ -30,6 +33,21 @@ async fn fake_upstream() -> SocketAddr {
                             b"HTTP/1.1 407 Proxy Authentication Required\r\n\
                               Proxy-Authenticate: Basic realm=\"upr\"\r\n\
                               Content-Length: 0\r\n\r\n",
+                        )
+                        .await;
+                    return;
+                }
+
+                let head_text = String::from_utf8_lossy(&head);
+                let is_connect = head_text.starts_with("CONNECT");
+
+                if !is_connect {
+                    let _ = stream
+                        .write_all(
+                            b"HTTP/1.1 200 OK\r\n\
+                              Content-Type: text/plain\r\n\
+                              Content-Length: 6\r\n\r\n\
+                              proxy!",
                         )
                         .await;
                     return;
@@ -237,18 +255,82 @@ async fn plain_http_is_forwarded_to_upstream() {
     let upstream = fake_upstream().await;
     let (local, server) = start_server(upstream, Some(Credentials::new(USER, PASSWORD))).await;
 
+    let request =
+        b"GET http://example.com/ HTTP/1.1\r\nHost: example.com\r\nConnection: close\r\n\r\n";
+    let mut client = TcpStream::connect(local).await.unwrap();
+    client.write_all(request).await.unwrap();
+    // Cierra el lado de escritura para que el relay termine.
+    client.shutdown().await.unwrap();
+
+    let mut response = Vec::new();
+    timeout(IO_TIMEOUT, client.read_to_end(&mut response))
+        .await
+        .unwrap()
+        .unwrap();
+    let text = String::from_utf8_lossy(&response);
+
+    assert!(text.starts_with("HTTP/1.1 200 OK"), "respuesta: {text}");
+    assert!(text.ends_with("proxy!"), "respuesta: {text}");
+
+    let stats = server.stats();
+    assert_eq!(stats.connections, 1);
+    assert!(stats.bytes_down >= 6);
+
+    // El contador de activas baja cuando el relay termina.
+    for _ in 0..50 {
+        if server.stats().active == 0 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert_eq!(server.stats().active, 0);
+
+    server.shutdown().await;
+}
+
+#[tokio::test]
+async fn plain_http_with_bad_credentials_reports_auth_error() {
+    let upstream = fake_upstream().await;
+    let (local, server) = start_server(upstream, Some(Credentials::new(USER, "mala"))).await;
+
     let request = b"GET http://example.com/ HTTP/1.1\r\nHost: example.com\r\n\r\n";
     let mut client = TcpStream::connect(local).await.unwrap();
     client.write_all(request).await.unwrap();
 
-    let mut echoed = vec![0u8; request.len()];
-    timeout(IO_TIMEOUT, client.read_exact(&mut echoed))
+    let (head, _) = timeout(IO_TIMEOUT, read_head(&mut client))
         .await
         .unwrap()
         .unwrap();
-    assert_eq!(echoed, request);
+    let head = String::from_utf8_lossy(&head);
+
+    assert!(head.starts_with("HTTP/1.1 502"), "respuesta: {head}");
+    assert!(
+        head.contains("X-Upr-Proxy-Error: upstream-auth"),
+        "respuesta: {head}"
+    );
 
     server.shutdown().await;
+}
+
+#[tokio::test]
+async fn upstream_uses_fallback_when_primary_fails() {
+    let upstream = fake_upstream().await;
+    let proxy =
+        upr_proxy_core::UpstreamProxy::new("127.0.0.1", 1, Some(Credentials::new(USER, PASSWORD)))
+            .with_fallback("127.0.0.1", upstream.port());
+
+    let mut stream = timeout(IO_TIMEOUT, proxy.connect("example.com:443"))
+        .await
+        .unwrap()
+        .unwrap();
+
+    stream.write_all(b"ping").await.unwrap();
+    let mut echoed = [0u8; 4];
+    timeout(IO_TIMEOUT, stream.read_exact(&mut echoed))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(&echoed, b"ping");
 }
 
 #[tokio::test]
