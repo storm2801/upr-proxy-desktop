@@ -26,3 +26,7 @@ Versionado semántico independiente del repositorio Android.
 - Prueba de conexión tipada con respaldo a `10.2.1.80`.
 - Flags de CLI: `--test`, `--portal-login`, `--save-credentials`,
   `--forget-credentials`.
+- Aplicación de escritorio con `eframe`: credenciales, iniciar/detener,
+  prueba de conexión, login del portal y guardado en el llavero.
+- Activación y restauración del proxy del sistema en macOS, Linux (GNOME) y
+  Windows.

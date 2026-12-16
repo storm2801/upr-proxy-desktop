@@ -32,9 +32,9 @@ explícito contra el upstream, añadiendo `Proxy-Authorization: Basic`.
 | `crates/core::portal` | listo | Auto-login del portal cautivo |
 | `crates/core::probe` | listo | Diagnóstico de conectividad |
 | `crates/core::network` | listo | Detección de la red UPR |
-| `crates/core::sysproxy` | pendiente | Activar/restaurar proxy del SO |
+| `crates/core::sysproxy` | listo | Activar/restaurar proxy del SO |
 | `apps/cli` | listo | Modo sin interfaz |
-| `apps/desktop` | pendiente | `eframe` + bandeja |
+| `apps/desktop` | listo | `eframe`, ventana (bandeja pendiente) |
 
 ## Decisiones
 

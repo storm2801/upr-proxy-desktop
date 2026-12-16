@@ -10,6 +10,7 @@ pub mod network;
 pub mod portal;
 pub mod probe;
 pub mod server;
+pub mod sysproxy;
 pub mod upstream;
 
 mod wire;
@@ -21,4 +22,5 @@ pub use creds::CredError;
 pub use portal::{PortalOutcome, ensure_access};
 pub use probe::{ProbeResult, ProbeStatus};
 pub use server::{ProxyServer, RunningServer, ServerError};
+pub use sysproxy::SysProxyError;
 pub use upstream::{UpstreamError, UpstreamProxy};

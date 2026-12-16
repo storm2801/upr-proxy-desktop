@@ -25,11 +25,23 @@ Este repositorio es la versión de escritorio. La app Android vive en
 - [x] Error de credenciales tipado, nunca un falso "conectado"
 - [x] Credenciales en el llavero del sistema
 - [x] Auto-login del portal cautivo
-- [ ] Ventana gráfica y bandeja del sistema
-- [ ] Activación y restauración del proxy del sistema
+- [x] Ventana gráfica (bandeja del sistema pendiente)
+- [x] Activación y restauración del proxy del sistema
 - [ ] Actualizador firmado
 
 ## Uso
+
+### Aplicación de escritorio
+
+```sh
+cargo run -p upr-proxy-desktop
+```
+
+Escribe el usuario y la contraseña, guarda las credenciales en el llavero y
+pulsa **Iniciar**. Con «Configurar el proxy del sistema al iniciar» la app
+apunta el proxy del SO a `127.0.0.1:8081` y lo restaura al detener.
+
+### Línea de comandos
 
 ```sh
 cargo run -p upr-proxy-cli -- --user TU_USUARIO --password TU_CONTRASEÑA
