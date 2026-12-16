@@ -59,16 +59,20 @@ fn executable() -> Result<PathBuf, AutostartError> {
 
 #[cfg(any(target_os = "macos", target_os = "linux", test))]
 fn write_file(path: &PathBuf, contents: &str) -> Result<(), AutostartError> {
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).map_err(|source| AutostartError::Io {
-            path: parent.to_path_buf(),
-            source,
-        })?;
-    }
-    std::fs::write(path, contents).map_err(|source| AutostartError::Io {
-        path: path.clone(),
-        source,
-    })
+    path.parent()
+        .map(|parent| {
+            std::fs::create_dir_all(parent).map_err(|source| AutostartError::Io {
+                path: parent.to_path_buf(),
+                source,
+            })
+        })
+        .transpose()
+        .and_then(|_| {
+            std::fs::write(path, contents).map_err(|source| AutostartError::Io {
+                path: path.clone(),
+                source,
+            })
+        })
 }
 
 #[cfg(any(target_os = "macos", target_os = "linux"))]
@@ -94,16 +98,14 @@ fn escape_xml(text: &str) -> String {
 /// `$`, `\` y el código de campo `%`.
 #[cfg(any(target_os = "linux", test))]
 fn desktop_quote(argument: &str) -> String {
-    let mut out = String::with_capacity(argument.len() + 4);
-    out.push('"');
-    for ch in argument.chars() {
-        if matches!(ch, '"' | '`' | '$' | '\\' | '%') {
-            out.push('\\');
-        }
-        out.push(ch);
-    }
-    out.push('"');
-    out
+    let body = argument.chars().flat_map(|ch| {
+        let escape = matches!(ch, '"' | '`' | '$' | '\\' | '%').then_some('\\');
+        escape.into_iter().chain(std::iter::once(ch))
+    });
+    std::iter::once('"')
+        .chain(body)
+        .chain(std::iter::once('"'))
+        .collect()
 }
 
 #[cfg(any(target_os = "macos", target_os = "windows"))]
@@ -194,50 +196,93 @@ mod platform {
     }
 }
 
+#[cfg(any(target_os = "linux", test))]
+fn desktop_file_name() -> String {
+    format!(
+        "{}.desktop",
+        APP_ID.strip_suffix(".desktop").unwrap_or(APP_ID)
+    )
+}
+
+#[cfg(any(target_os = "linux", test))]
+fn legacy_desktop_file_name() -> String {
+    format!("{APP_ID}.desktop")
+}
+
+#[cfg(any(target_os = "linux", test))]
+fn desktop_entry(executable: &str) -> String {
+    [
+        "[Desktop Entry]".to_string(),
+        "Type=Application".to_string(),
+        "Version=1.0".to_string(),
+        "Name=UPR Proxy".to_string(),
+        "Comment=Proxy local de la Universidad de Pinar del Río".to_string(),
+        format!("Exec={} {HIDDEN_FLAG}", desktop_quote(executable)),
+        format!("TryExec={}", desktop_quote(executable)),
+        "Terminal=false".to_string(),
+        "StartupNotify=false".to_string(),
+        "X-GNOME-Autostart-enabled=true".to_string(),
+        "Categories=Network;".to_string(),
+        String::new(),
+    ]
+    .join("\n")
+}
+
 #[cfg(target_os = "linux")]
 mod platform {
     use super::*;
 
-    fn desktop_path() -> Result<PathBuf, AutostartError> {
-        let base = std::env::var_os("XDG_CONFIG_HOME")
+    fn autostart_dir() -> Result<PathBuf, AutostartError> {
+        std::env::var_os("XDG_CONFIG_HOME")
             .map(PathBuf::from)
-            .unwrap_or(home_dir()?.join(".config"));
-        Ok(base.join("autostart").join(format!("{APP_ID}.desktop")))
+            .or_else(|| home_dir().ok().map(|home| home.join(".config")))
+            .ok_or(AutostartError::NoHome)
+            .map(|base| base.join("autostart"))
+    }
+
+    fn desktop_path() -> Result<PathBuf, AutostartError> {
+        autostart_dir().map(|dir| dir.join(desktop_file_name()))
+    }
+
+    fn desktop_paths() -> Result<Vec<PathBuf>, AutostartError> {
+        autostart_dir().map(|dir| {
+            [desktop_file_name(), legacy_desktop_file_name()]
+                .into_iter()
+                .map(|name| dir.join(name))
+                .fold(Vec::new(), |mut paths, path| {
+                    if !paths.contains(&path) {
+                        paths.push(path);
+                    }
+                    paths
+                })
+        })
     }
 
     pub fn is_enabled() -> Result<bool, AutostartError> {
-        Ok(desktop_path()?.is_file())
+        desktop_paths().map(|paths| paths.iter().any(|path| path.is_file()))
     }
 
     pub fn enable() -> Result<(), AutostartError> {
-        let path = desktop_path()?;
-        let exe = executable()?;
-        let exe = exe.display().to_string();
-        let entry = format!(
-            "[Desktop Entry]\n\
-             Type=Application\n\
-             Version=1.0\n\
-             Name=UPR Proxy\n\
-             Comment=Proxy local de la Universidad de Pinar del Río\n\
-             Exec={exec} {HIDDEN_FLAG}\n\
-             TryExec={bare}\n\
-             Terminal=false\n\
-             StartupNotify=false\n\
-             X-GNOME-Autostart-enabled=true\n\
-             Categories=Network;\n",
-            exec = desktop_quote(&exe),
-            bare = exe
-        );
-        write_file(&path, &entry)
+        desktop_path().and_then(|path| {
+            executable()
+                .map(|exe| desktop_entry(&exe.display().to_string()))
+                .and_then(|entry| write_file(&path, &entry))
+        })
     }
 
     pub fn disable() -> Result<(), AutostartError> {
-        let path = desktop_path()?;
-        match std::fs::remove_file(&path) {
-            Ok(()) => Ok(()),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
-            Err(source) => Err(AutostartError::Io { path, source }),
-        }
+        desktop_paths().and_then(|paths| {
+            paths.into_iter().try_fold((), |_, path| {
+                std::fs::remove_file(&path).or_else(|error| {
+                    (error.kind() == std::io::ErrorKind::NotFound)
+                        .then_some(())
+                        .ok_or(AutostartError::Io {
+                            path,
+                            source: error,
+                        })
+                })
+            })
+        })
     }
 }
 
@@ -355,5 +400,18 @@ mod tests {
             escape_xml("/App & <UPR> \"Proxy\""),
             "/App &amp; &lt;UPR&gt; &quot;Proxy&quot;"
         );
+    }
+
+    #[test]
+    fn linux_desktop_file_name_has_single_suffix() {
+        assert_eq!(desktop_file_name(), "cu.upr.proxy.desktop");
+    }
+
+    #[test]
+    fn linux_desktop_entry_quotes_exec_and_tryexec() {
+        let entry = desktop_entry("/opt/UPR Proxy/upr-proxy-desktop");
+        assert!(entry.contains("Exec=\"/opt/UPR Proxy/upr-proxy-desktop\" --hidden\n"));
+        assert!(entry.contains("TryExec=\"/opt/UPR Proxy/upr-proxy-desktop\"\n"));
+        assert!(entry.ends_with("Categories=Network;\n"));
     }
 }
