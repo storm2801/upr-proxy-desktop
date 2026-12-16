@@ -1,0 +1,27 @@
+[workspace]
+resolver = "3"
+members = ["crates/core", "apps/cli"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+license = "MIT"
+authors = ["storm2801"]
+repository = "https://github.com/storm2801/upr-proxy-desktop"
+
+[workspace.dependencies]
+base64 = "0.22"
+clap = { version = "4.5", features = ["derive", "env"] }
+serde = { version = "1", features = ["derive"] }
+thiserror = "2"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "time", "signal", "sync"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+upr-proxy-core = { path = "crates/core" }
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+
+[workspace.lints.clippy]
+all = "warn"

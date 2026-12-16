@@ -1,0 +1,83 @@
+# Arquitectura
+
+## Problema
+
+La red de la UPR obliga a salir por `proxy.upr.edu.cu:8080` con autenticación
+Basic del portal. Muchas herramientas (git, cargo, npm, algunas apps) no manejan
+bien proxies autenticados, y menos cuando el proxy del sistema cambia según el
+lugar.
+
+Además el Squid de la UPR rechaza destinos con IP literal en `CONNECT`: hay que
+enviar siempre el nombre de host.
+
+## Solución
+
+```
+aplicación  ->  127.0.0.1:8081  ->  proxy.upr.edu.cu:8080  ->  internet
+             (proxy local,        (Basic auth del portal)     (solo red UPR)
+              sin auth)
+```
+
+El proxy local escucha solo en loopback. Traduce cualquier petición a un túnel
+explícito contra el upstream, añadiendo `Proxy-Authorization: Basic`.
+
+## Componentes
+
+| Componente | Estado | Responsabilidad |
+| --- | --- | --- |
+| `crates/core::config` | listo | Configuración y valores por defecto |
+| `crates/core::upstream` | listo | `CONNECT` + Basic auth, errores tipados |
+| `crates/core::server` | listo | Servidor local HTTP `CONNECT` + SOCKS5 |
+| `crates/core::creds` | pendiente | Llavero del sistema (`keyring`) |
+| `crates/core::portal` | pendiente | Auto-login del portal cautivo |
+| `crates/core::sysproxy` | pendiente | Activar/restaurar proxy del SO |
+| `crates/core::probe` | pendiente | Diagnóstico de conectividad |
+| `apps/cli` | listo | Modo sin interfaz |
+| `apps/desktop` | pendiente | `eframe` + bandeja |
+
+## Decisiones
+
+### Un puerto para HTTP y SOCKS5
+
+Se distingue por el primer byte: `0x05` es SOCKS5, una letra ASCII es HTTP. Así
+una sola dirección sirve para `HTTP_PROXY` y `ALL_PROXY`.
+
+### Nunca usar el proxy del sistema para el upstream
+
+Cuando la app activa el proxy del SO apuntando a `127.0.0.1:8081`, cualquier
+conexión HTTP que respete esa configuración vuelve al propio proxy. El cliente
+del upstream usa sockets TCP directos (`tokio::net::TcpStream`) y no consulta
+`HTTP_PROXY`. El servidor además rechaza destinos que apunten a su propia
+dirección.
+
+### Errores tipados, nunca un falso conectado
+
+`UpstreamError::AuthRequired` se produce solo ante un `407` real del upstream.
+El proxy local responde `502` con la cabecera `X-Upr-Proxy-Error: upstream-auth`
+y un mensaje claro. SOCKS5 responde `0x02` (no permitido).
+
+### Sin IP literal en `CONNECT`
+
+El servidor registra una advertencia si el destino es una IP literal, porque el
+Squid de la UPR puede rechazarlo. En el futuro el core podría resolver nombres
+con los DNS de la UPR y usar un mapa tipo `198.18.0.0/16` como en Android.
+
+## Datos de la red UPR
+
+| Dato | Valor |
+| --- | --- |
+| Proxy | `proxy.upr.edu.cu:8080` |
+| Respaldo | `10.2.1.80` |
+| DNS | `10.2.144.1`, `10.2.1.8` |
+| Portal | `https://upr-wifi.upr.edu.cu:8003/index.php?zone=upr_wifi&redirurl=http%3A%2F%2Fintranet.upr.edu.cu%2F` |
+| MTU | `1280` |
+| Rango de red | `10.2.0.0/16` |
+
+## Riesgos conocidos
+
+1. **Gatekeeper en macOS.** Un `.app` sin notarizar se bloquea. Mitigación:
+   firma ad-hoc en CI y documentar clic derecho → Abrir. Notarización después.
+2. **`networksetup` puede pedir admin.** Plan B: archivo PAC local apuntando a
+   `127.0.0.1:8081`.
+3. **Red real no disponible en desarrollo.** Los tests usan un upstream falso;
+   la validación en campus queda pendiente.
