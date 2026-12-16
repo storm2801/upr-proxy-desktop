@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/storm2801/upr-proxy-desktop/actions/workflows/ci.yml/badge.svg)](https://github.com/storm2801/upr-proxy-desktop/actions/workflows/ci.yml)
 [![Release](https://github.com/storm2801/upr-proxy-desktop/actions/workflows/release.yml/badge.svg)](https://github.com/storm2801/upr-proxy-desktop/actions/workflows/release.yml)
-![Versión](https://img.shields.io/badge/versi%C3%B3n-0.1.0-1E7D44)
+![Versión](https://img.shields.io/badge/versi%C3%B3n-0.1.1-1E7D44)
 ![Plataformas](https://img.shields.io/badge/plataformas-macOS%20%7C%20Linux%20%7C%20Windows-1E7D44)
 
 Proxy local para la red de la Universidad de Pinar del Río (UPR), escrito en Rust
@@ -22,7 +22,7 @@ Este repositorio es la versión de escritorio. La app Android vive en
 
 ## Estado
 
-`0.1.0`. Aplicación de escritorio completa; el actualizador firmado queda para
+`0.1.1`. Aplicación de escritorio completa; el actualizador firmado queda para
 la siguiente versión.
 
 - [x] Proxy local HTTP `CONNECT`
@@ -42,7 +42,7 @@ la siguiente versión.
 
 ### macOS
 
-Descarga `UPR-Proxy-0.1.0-macos.dmg` desde
+Descarga `UPR-Proxy-0.1.1-macos.dmg` desde
 [Releases](https://github.com/storm2801/upr-proxy-desktop/releases), abre el DMG
 y arrastra **UPR Proxy** a Aplicaciones.
 
@@ -74,6 +74,8 @@ Escribe el usuario y la contraseña, guarda las credenciales en el llavero y
 pulsa **Conectar**. La ventana muestra el estado, las conexiones activas, los
 datos transferidos y el tiempo activo.
 
+![Interfaz de UPR Proxy](docs/captura.png)
+
 - **Configurar el proxy del sistema al conectar**: apunta HTTP y HTTPS del SO a
   `127.0.0.1:8081` y lo restaura al detener.
 - **Iniciar sesión en el portal al conectar**: intenta el login cautivo antes de
@@ -87,8 +89,9 @@ datos transferidos y el tiempo activo.
   salir.
 
 La interfaz de escritorio comparte la identidad visual de la app móvil (logo,
-verde, tarjetas), pero usa un diseño de ventana: cabecera compacta, métricas en
-cuadrícula y configuración plegable.
+verde, tarjetas), pero usa un diseño de ventana: cabecera con degradado, dos
+columnas que se centran al maximizar, tipografía Inter, métricas en cuadrícula e
+interruptores para las preferencias del sistema.
 
 ### Bandeja y arranque automático
 
@@ -195,3 +198,6 @@ El plan de validación en el campus está en
 ## Licencia
 
 MIT. Ver [LICENSE](LICENSE).
+
+La tipografía Inter se incluye bajo la SIL Open Font License 1.1; el texto de la
+licencia está en `apps/desktop/assets/fonts/OFL.txt`.

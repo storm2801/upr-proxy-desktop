@@ -5,6 +5,26 @@ Versionado semántico independiente del repositorio Android.
 
 ## [No publicado]
 
+## [0.1.1] - 2026-12-16
+
+### Cambiado
+
+- Interfaz rediseñada: cabecera con degradado y píldora de estado, dos columnas
+  centradas con ancho máximo (se ve bien maximizada), tarjetas con sombra suave
+  y espaciado uniforme.
+- Tipografía Inter con pesos reales (regular, medium, semibold, bold) incluida
+  en el binario. Antes todo el texto usaba la única variante fina de egui.
+- Preferencias del sistema en su propia tarjeta, con interruptores animados y
+  descripción de cada opción.
+- Con el proxy activo, los campos de cuenta y servidor quedan en solo lectura y
+  muestran un aviso; detener el proxy los vuelve a habilitar.
+- Icono de la app con fondo verde degradado y el logo en blanco.
+
+### Añadido
+
+- Tamaño de ventana inicial de 960×780 y ancho de contenido máximo de 1080 px.
+- Captura de la interfaz en el README.
+
 ## [0.1.0] - 2026-12-16
 
 ### Añadido

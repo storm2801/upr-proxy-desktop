@@ -1,7 +1,7 @@
 // Genera el icono maestro 1024×1024 para la app de macOS.
 //
-// Recorta el logo sobre un cuadrado de esquinas redondeadas con el margen que
-// usan las apps de macOS, en vez de dejar un cuadrado blanco pegado al borde.
+// Fondo verde con degradado, esquinas redondeadas y el logo de la app en
+// blanco, para que se lea bien en el Dock y en el Finder.
 //
 // Uso: swift make-icon.swift entrada.png salida.png
 
@@ -34,6 +34,18 @@ guard let bitmap = NSBitmapImageRep(
     exit(1)
 }
 
+/// Devuelve el logo pintado de blanco, conservando su transparencia.
+func whiteLogo(from image: NSImage, size: NSSize) -> NSImage {
+    let result = NSImage(size: size)
+    result.lockFocus()
+    let rect = NSRect(origin: .zero, size: size)
+    image.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1.0)
+    NSColor.white.setFill()
+    rect.fill(using: .sourceIn)
+    result.unlockFocus()
+    return result
+}
+
 NSGraphicsContext.saveGraphicsState()
 NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
 
@@ -46,7 +58,17 @@ let inset: CGFloat = 96
 let content = full.insetBy(dx: inset, dy: inset)
 let rounded = NSBezierPath(roundedRect: content, xRadius: 190, yRadius: 190)
 rounded.addClip()
-source.draw(in: content, from: .zero, operation: .sourceOver, fraction: 1.0)
+
+let gradient = NSGradient(
+    starting: NSColor(calibratedRed: 0.10, green: 0.42, blue: 0.26, alpha: 1.0),
+    ending: NSColor(calibratedRed: 0.05, green: 0.23, blue: 0.14, alpha: 1.0)
+)
+gradient?.draw(in: rounded, angle: -90)
+
+let logoSize = NSSize(width: content.width, height: content.height)
+let logo = whiteLogo(from: source, size: logoSize)
+let logoRect = content.insetBy(dx: content.width * 0.17, dy: content.height * 0.17)
+logo.draw(in: logoRect, from: .zero, operation: .sourceOver, fraction: 1.0)
 
 NSGraphicsContext.restoreGraphicsState()
 
