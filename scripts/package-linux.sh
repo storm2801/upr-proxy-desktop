@@ -18,6 +18,7 @@ BUILD="$ROOT/build/linux"
 ICON_SMALL="$ROOT/apps/desktop/assets/app-icon-256.png"
 
 echo "==> Versión $VERSION"
+mkdir -p "$DIST"
 echo "==> Compilando"
 cargo build --release --locked -p upr-proxy-desktop -p upr-proxy-cli
 
