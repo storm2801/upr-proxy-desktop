@@ -20,7 +20,7 @@ env:
 jobs:
   macos:
     name: macOS · app universal
-    runs-on: macos-latest
+    runs-on: macos-15
     timeout-minutes: 40
     steps:
       - name: Descargar el código
