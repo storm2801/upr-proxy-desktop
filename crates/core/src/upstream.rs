@@ -78,8 +78,17 @@ impl UpstreamProxy {
 
     /// Abre un túnel hasta `target` (`host:puerto`) a través del proxy de la UPR.
     pub async fn connect(&self, target: &str) -> Result<TcpStream, UpstreamError> {
+        self.connect_with_timeout(target, HANDSHAKE_TIMEOUT).await
+    }
+
+    /// Igual que [`UpstreamProxy::connect`] con un tiempo límite propio.
+    pub async fn connect_with_timeout(
+        &self,
+        target: &str,
+        handshake_timeout: Duration,
+    ) -> Result<TcpStream, UpstreamError> {
         let mut stream = timeout(
-            HANDSHAKE_TIMEOUT,
+            handshake_timeout,
             TcpStream::connect((self.host.as_str(), self.port)),
         )
         .await
@@ -102,11 +111,11 @@ impl UpstreamProxy {
 
         debug!(target, upstream = %self.host, "abriendo túnel CONNECT");
 
-        timeout(HANDSHAKE_TIMEOUT, stream.write_all(request.as_bytes()))
+        timeout(handshake_timeout, stream.write_all(request.as_bytes()))
             .await
             .map_err(|_| UpstreamError::Timeout("enviando el CONNECT al proxy UPR"))??;
 
-        let (head, _rest) = timeout(HANDSHAKE_TIMEOUT, read_head(&mut stream))
+        let (head, _rest) = timeout(handshake_timeout, read_head(&mut stream))
             .await
             .map_err(|_| UpstreamError::Timeout("leyendo la respuesta CONNECT del proxy UPR"))??;
 

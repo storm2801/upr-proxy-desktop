@@ -28,10 +28,11 @@ explícito contra el upstream, añadiendo `Proxy-Authorization: Basic`.
 | `crates/core::config` | listo | Configuración y valores por defecto |
 | `crates/core::upstream` | listo | `CONNECT` + Basic auth, errores tipados |
 | `crates/core::server` | listo | Servidor local HTTP `CONNECT` + SOCKS5 |
-| `crates/core::creds` | pendiente | Llavero del sistema (`keyring`) |
-| `crates/core::portal` | pendiente | Auto-login del portal cautivo |
+| `crates/core::creds` | listo | Llavero del sistema (`keyring`) |
+| `crates/core::portal` | listo | Auto-login del portal cautivo |
+| `crates/core::probe` | listo | Diagnóstico de conectividad |
+| `crates/core::network` | listo | Detección de la red UPR |
 | `crates/core::sysproxy` | pendiente | Activar/restaurar proxy del SO |
-| `crates/core::probe` | pendiente | Diagnóstico de conectividad |
 | `apps/cli` | listo | Modo sin interfaz |
 | `apps/desktop` | pendiente | `eframe` + bandeja |
 

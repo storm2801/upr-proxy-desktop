@@ -23,8 +23,8 @@ Este repositorio es la versión de escritorio. La app Android vive en
 - [x] Proxy local SOCKS5 en el mismo puerto
 - [x] Autenticación Basic contra el proxy de la UPR
 - [x] Error de credenciales tipado, nunca un falso "conectado"
-- [ ] Credenciales en el llavero del sistema
-- [ ] Auto-login del portal cautivo
+- [x] Credenciales en el llavero del sistema
+- [x] Auto-login del portal cautivo
 - [ ] Ventana gráfica y bandeja del sistema
 - [ ] Activación y restauración del proxy del sistema
 - [ ] Actualizador firmado
@@ -57,6 +57,17 @@ Opciones:
 | `--upstream-port` | `8080` | Puerto del proxy de la UPR |
 | `--user` | — | Usuario del portal |
 | `--password` | — | Contraseña del portal |
+| `--save-credentials` | — | Guarda las credenciales en el llavero y sigue |
+| `--forget-credentials` | — | Borra las credenciales y sale |
+| `--test` | — | Prueba el proxy y sale (`0` ok, `3` credenciales, `4` sin red) |
+| `--portal-login` | — | Inicia sesión en el portal antes de arrancar |
+
+Sin `--user`/`--password`, la CLI lee las credenciales del llavero del sistema.
+
+```sh
+upr-proxy-cli --save-credentials --user TU_USUARIO --password TU_CONTRASEÑA
+upr-proxy-cli --test
+```
 
 ## Desarrollo
 

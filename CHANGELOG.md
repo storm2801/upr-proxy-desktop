@@ -20,3 +20,9 @@ Versionado semántico independiente del repositorio Android.
 - Detección de bucle: rechaza peticiones dirigidas al propio proxy local.
 - CLI `upr-proxy-cli`.
 - Tests de integración contra un proxy upstream falso.
+- Credenciales en el llavero del sistema con `keyring`.
+- Detección de la red UPR por dirección `10.2.0.0/16`.
+- Auto-login del portal cautivo portado de la app Android.
+- Prueba de conexión tipada con respaldo a `10.2.1.80`.
+- Flags de CLI: `--test`, `--portal-login`, `--save-credentials`,
+  `--forget-credentials`.

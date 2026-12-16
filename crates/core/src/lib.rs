@@ -5,6 +5,10 @@
 //! Acepta HTTP `CONNECT` y SOCKS5 en el mismo puerto.
 
 pub mod config;
+pub mod creds;
+pub mod network;
+pub mod portal;
+pub mod probe;
 pub mod server;
 pub mod upstream;
 
@@ -13,5 +17,8 @@ mod wire;
 pub use config::{
     Config, Credentials, DEFAULT_LISTEN_PORT, DEFAULT_UPSTREAM_HOST, DEFAULT_UPSTREAM_PORT,
 };
+pub use creds::CredError;
+pub use portal::{PortalOutcome, ensure_access};
+pub use probe::{ProbeResult, ProbeStatus};
 pub use server::{ProxyServer, RunningServer, ServerError};
 pub use upstream::{UpstreamError, UpstreamProxy};
