@@ -260,6 +260,8 @@ if command -v hdiutil >/dev/null 2>&1; then
         LEEME_NOTA="Firmado y notarizado por Apple: se instala con doble clic, sin avisos de Gatekeeper."
     else
         LEEME_NOTA="Firma ad-hoc sin notarizar (requiere certificado Apple Developer ID).
+Instalación gratis sin avisos: ejecuta scripts/install-macos.sh del repositorio
+o descarga el ZIP con gh/curl y borra la cuarentena con xattr -cr.
 Si macOS muestra «Apple could not verify...»: pulsa Done, abre Ajustes del
 Sistema > Privacidad y seguridad y pulsa «Abrir de todos modos».
 También puedes instalar desde Terminal:

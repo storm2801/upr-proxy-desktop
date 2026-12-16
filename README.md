@@ -43,7 +43,38 @@ la siguiente versión.
 
 ### macOS
 
-Descarga `UPR-Proxy-0.1.3-macos.dmg` desde
+**Instalación gratis, sin cuenta Apple Developer y sin avisos de Gatekeeper.**
+Con el repositorio clonado:
+
+```sh
+scripts/install-macos.sh
+```
+
+El script descarga el ZIP oficial de la release, verifica su SHA-256, extrae
+`UPR Proxy.app`, borra la cuarentena y la copia a `/Aplicaciones` (o a
+`~/Aplicaciones` si no hay permisos). Después la registra en Launchpad/Spotlight
+y la abre. No necesita firma de pago: evita el aviso porque el archivo no se
+descarga desde el navegador.
+
+Si el repo es privado, `install-macos.sh` usa `gh` autenticado
+(`gh auth login`). También puedes descargar e instalar a mano sin cuarentena:
+
+```sh
+gh release download desktop-v0.1.3 --repo storm2801/upr-proxy-desktop \
+  --pattern UPR-Proxy-0.1.3-macos.zip --pattern SHA256SUMS.txt
+shasum -a 256 -c SHA256SUMS.txt --ignore-missing
+ditto -x -k UPR-Proxy-0.1.3-macos.zip /tmp/upr-unzip
+xattr -cr "/tmp/upr-unzip/UPR Proxy.app"
+ditto "/tmp/upr-unzip/UPR Proxy.app" "/Applications/UPR Proxy.app"
+```
+
+Cuando el repo sea público, también vale sin `gh`:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/storm2801/upr-proxy-desktop/main/scripts/install-macos.sh | bash
+```
+
+**Instalador DMG/PKG.** Descarga `UPR-Proxy-0.1.3-macos.dmg` desde
 [Releases](https://github.com/storm2801/upr-proxy-desktop/releases), ábrelo y
 ejecuta el `.pkg` que contiene. El instalador copia la app a `/Aplicaciones` y
 la registra en Launchpad y Spotlight; no hace falta arrastrar nada.
@@ -70,6 +101,11 @@ La versión instalada en `/Aplicaciones` funciona sin ese aviso. Las releases
 firmadas con Developer ID y notarizadas por Apple se generan automáticamente
 cuando el repositorio tiene configurados los secretos de firma (ver
 [Empaquetado y firma](#empaquetado-y-firma)).
+
+Otras apps de GitHub no piden cuenta de pago porque suelen distribuirse por
+Homebrew, con `curl`, compiladas desde el código fuente o firmadas por un
+desarrollador con cuenta Apple Developer; la nuestra se puede instalar gratis
+con `scripts/install-macos.sh`.
 
 Requiere macOS 11 o superior. El binario es universal (Apple Silicon e Intel).
 Cada release incluye `SHA256SUMS.txt` para verificar las descargas.

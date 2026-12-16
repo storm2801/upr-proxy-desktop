@@ -7,6 +7,10 @@ Versionado semántico independiente del repositorio Android.
 
 ### Añadido
 
+- `scripts/install-macos.sh`: instalador gratuito para macOS sin cuenta Apple
+  Developer. Descarga el ZIP de la release (con `gh` o `curl`), verifica
+  SHA-256, quita la cuarentena, copia la app a `/Aplicaciones` o
+  `~/Aplicaciones`, la registra en Launchpad/Spotlight y la abre.
 - Firma Developer ID y notarización/grapado automáticos de app, PKG y DMG en
   `scripts/bundle-macos.sh` y en el workflow de release cuando existen los
   secretos `MACOS_CERTIFICATES_P12`, `MACOS_CERTIFICATES_PASSWORD`,
