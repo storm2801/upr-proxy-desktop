@@ -50,10 +50,15 @@ trap 'rm -rf "$TMP"' EXIT
 if [[ "$LOCAL" -eq 1 || -n "${UPR_PROXY_LOCAL_ZIP:-}" ]]; then
     ZIP_PATH="${UPR_PROXY_LOCAL_ZIP:-}"
     if [[ -z "$ZIP_PATH" ]]; then
-        ZIP_PATH="$(ls -t "$ROOT"/dist/UPR-Proxy-*-macos.zip 2>/dev/null | head -1 || true)"
+        ZIP_PATH="$(ls -t \
+            "$ROOT"/dist/UPR-Proxy-*-macos.zip \
+            "$PWD"/dist/UPR-Proxy-*-macos.zip \
+            "$PWD"/UPR-Proxy-*-macos.zip \
+            "$(dirname "$0")"/UPR-Proxy-*-macos.zip \
+            2>/dev/null | head -1 || true)"
     fi
     if [[ ! -f "$ZIP_PATH" ]]; then
-        echo "no hay ZIP local en $ROOT/dist" >&2
+        echo "no hay ZIP local (dist/UPR-Proxy-*-macos.zip o UPR-Proxy-*-macos.zip en el directorio actual)" >&2
         exit 1
     fi
     SUM_FILE="$(dirname "$ZIP_PATH")/SHA256SUMS.txt"
