@@ -10,8 +10,8 @@ use std::time::Duration;
 
 use eframe::egui::{self, ViewportCommand};
 use upr_proxy_core::{
-    Config, Credentials, PortalOutcome, Prefs, ProbeResult, ProbeStatus, ProxyServer, ProxyStats,
-    RunningServer, autostart, creds, network, portal, probe, sysproxy,
+    Config, Credentials, DEFAULT_LISTEN_PORT, PortalOutcome, Prefs, ProbeResult, ProbeStatus,
+    ProxyServer, ProxyStats, RunningServer, autostart, creds, network, portal, probe, sysproxy,
 };
 
 mod icon;
@@ -295,7 +295,6 @@ struct App {
     show_password: bool,
     upstream_host: String,
     upstream_port: String,
-    local_port: String,
     server: Option<RunningServer>,
     stats: ProxyStats,
     use_system_proxy: bool,
@@ -371,7 +370,6 @@ impl App {
             show_password: false,
             upstream_host: prefs.upstream_host,
             upstream_port: prefs.upstream_port.to_string(),
-            local_port: prefs.local_port.to_string(),
             server: None,
             stats: ProxyStats::default(),
             use_system_proxy: prefs.use_system_proxy,
@@ -434,11 +432,6 @@ impl App {
             .parse::<u16>()
             .map_err(|_| "El puerto del proxy UPR no es válido.".to_string())?;
 
-        let local_port = match self.local_port.trim().parse::<u16>() {
-            Ok(0) | Err(_) => return Err("El puerto local no es válido.".to_string()),
-            Ok(port) => port,
-        };
-
         let upstream_host = self.upstream_host.trim();
         if upstream_host.is_empty() {
             return Err("Falta el host del proxy UPR.".to_string());
@@ -451,7 +444,7 @@ impl App {
         };
 
         Ok(Config {
-            listen: (std::net::Ipv4Addr::LOCALHOST, local_port).into(),
+            listen: (std::net::Ipv4Addr::LOCALHOST, DEFAULT_LISTEN_PORT).into(),
             upstream_host: upstream_host.to_string(),
             upstream_port,
             credentials,
@@ -621,7 +614,7 @@ impl App {
         let prefs = Prefs {
             upstream_host: self.upstream_host.trim().to_string(),
             upstream_port: self.upstream_port.trim().parse().unwrap_or(0),
-            local_port: self.local_port.trim().parse().unwrap_or(0),
+            local_port: DEFAULT_LISTEN_PORT,
             use_system_proxy: self.use_system_proxy,
             portal_on_start: self.portal_on_start,
             close_to_tray: self.close_to_tray,
@@ -1199,11 +1192,11 @@ impl App {
         let running = self.server.is_some();
 
         card(ui, |ui| {
-            card_header(ui, Icon::Globe, "Red", "Servidor de la UPR y puerto local");
+            card_header(ui, Icon::Globe, "Red", "Servidor de la UPR");
 
             if running {
                 ui.add_space(12.0);
-                locked_note(ui, "Detén el proxy para cambiar el servidor o los puertos.");
+                locked_note(ui, "Detén el proxy para cambiar el servidor.");
             }
 
             ui.add_space(16.0);
@@ -1233,22 +1226,6 @@ impl App {
                         false,
                     );
                 });
-
-                ui.add_space(10.0);
-                field_label(ui, "Puerto local del proxy");
-                text_input(ui, [110.0, 42.0], &mut self.local_port, "8081", false);
-                ui.add_space(6.0);
-
-                let local = self.local_port.trim();
-                ui.label(
-                    egui::RichText::new(if local.is_empty() {
-                        "El proxy local escucha en 127.0.0.1.".to_string()
-                    } else {
-                        format!("El proxy local escucha en 127.0.0.1:{local}.")
-                    })
-                    .font(medium(10.5))
-                    .color(GRAY_LIGHT),
-                );
             });
         });
     }
@@ -1467,7 +1444,6 @@ impl App {
         }
 
         let lines = logging::snapshot();
-        let path = logging::log_path();
         let log_height = (ctx.content_rect().height() * 0.42).clamp(200.0, 440.0);
         let copied = self
             .log_copied_at
@@ -1509,20 +1485,13 @@ impl App {
                 });
             });
             ui.add_space(6.0);
-
-            if let Some(path) = &path {
-                ui.label(
-                    egui::RichText::new(format!("Archivo: {}", path.display()))
-                        .font(medium(10.5))
-                        .color(GRAY_LIGHT),
-                );
-            } else {
-                ui.label(
-                    egui::RichText::new("Solo se muestra el registro de esta sesión.")
-                        .font(medium(10.5))
-                        .color(GRAY_LIGHT),
-                );
-            }
+            ui.label(
+                egui::RichText::new(
+                    "Solo se muestra el registro de esta sesión; no se guarda en disco.",
+                )
+                .font(medium(10.5))
+                .color(GRAY_LIGHT),
+            );
 
             ui.add_space(8.0);
             ui.horizontal(|ui| {
@@ -1534,18 +1503,6 @@ impl App {
                     ctx.copy_text(lines.join("\n"));
                     self.log_copied_at = Some(std::time::Instant::now());
                     ctx.request_repaint_after(Duration::from_millis(1700));
-                }
-
-                let folder_enabled = path.is_some();
-                if soft_button(ui, 140.0, 34.0, "Abrir carpeta", folder_enabled)
-                    .on_hover_text("Abre la carpeta donde se guarda el archivo de registro")
-                    .clicked()
-                {
-                    if let Some(directory) = path.as_ref().and_then(|path| path.parent()) {
-                        if let Err(error) = open_path(directory) {
-                            self.fail(error);
-                        }
-                    }
                 }
 
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -1610,14 +1567,8 @@ impl App {
         ui.add_space(22.0);
         ui.vertical_centered(|ui| {
             ui.label(
-                egui::RichText::new("Idea y desarrollo: @storm2801")
-                    .font(medium(10.5))
-                    .color(GRAY),
-            );
-            ui.add_space(2.0);
-            ui.label(
                 egui::RichText::new(format!(
-                    "UPR Proxy para escritorio · {} · versión {}",
+                    "UPR Proxy Desktop · {} · versión {}",
                     PLATFORM,
                     env!("CARGO_PKG_VERSION")
                 ))
@@ -1778,21 +1729,6 @@ fn format_uptime(uptime: Duration) -> String {
     } else {
         format!("{hours:02}:{minutes:02}:{seconds:02}")
     }
-}
-
-fn open_path(path: &std::path::Path) -> Result<(), String> {
-    #[cfg(target_os = "macos")]
-    let mut command = Command::new("open");
-    #[cfg(target_os = "windows")]
-    let mut command = Command::new("explorer");
-    #[cfg(all(unix, not(target_os = "macos")))]
-    let mut command = Command::new("xdg-open");
-
-    command
-        .arg(path)
-        .spawn()
-        .map(|_| ())
-        .map_err(|error| format!("No se pudo abrir la carpeta del registro: {error}"))
 }
 
 fn open_url(url: &str) -> Result<(), String> {

@@ -1,25 +1,16 @@
-//! Registro en consola, en un archivo del sistema y en memoria para la ventana.
+//! Registro en consola y en memoria para la ventana.
 //!
 //! La ventana no siempre tiene consola a la vista (doble clic en Finder, menú
-//! Inicio en Windows), así que el registro se duplica en un archivo dentro del
-//! directorio de datos del usuario y en un búfer circular que la interfaz puede
-//! mostrar sin salir de la app. Al pasar de 1 MB se reinicia al arrancar, para
-//! no crecer sin límite.
+//! Inicio en Windows), así que el registro se duplica en un búfer circular que
+//! la interfaz puede mostrar sin salir de la app. No se escribe ningún archivo
+//! de registro: cada ejecución empieza limpia y nada se acumula en disco.
 
 use std::collections::VecDeque;
-use std::fs::{File, OpenOptions};
 use std::io::{self, Write};
-use std::path::Path;
-use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use tracing_subscriber::EnvFilter;
 use tracing_subscriber::fmt::MakeWriter;
-
-/// Tamaño a partir del cual el archivo de registro se reinicia al arrancar.
-const MAX_LOG_BYTES: u64 = 1024 * 1024;
-
-/// Directorio y nombre del archivo de registro.
-pub const LOG_FILE: &str = "upr-proxy-desktop.log";
 
 /// Líneas recientes que se conservan en memoria para el visor de la app.
 const MAX_BUFFER_LINES: usize = 600;
@@ -73,93 +64,42 @@ pub fn snapshot() -> Vec<String> {
 
 /// Instala el registro. Se llama una sola vez, al principio de `main`.
 pub fn init() {
-    let file = open_log_file();
-    if file.is_none() {
-        eprintln!("Aviso: no se pudo abrir el archivo de registro; solo consola.");
-    }
-
     let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
 
     let _ = tracing_subscriber::fmt()
         .with_env_filter(filter)
-        // El archivo y el visor son texto plano: nada de códigos de color.
+        // El visor es texto plano: nada de códigos de color.
         .with_ansi(false)
-        .with_writer(Tee::new(file))
+        .with_writer(MemoryWriter)
         .try_init();
 }
 
-/// Ruta del archivo de registro, si el sistema expone un directorio.
-pub fn log_path() -> Option<std::path::PathBuf> {
-    Some(upr_proxy_core::log_dir()?.join(LOG_FILE))
-}
+/// Escribe a la vez en la salida de error y en el búfer en memoria.
+#[derive(Clone, Copy)]
+struct MemoryWriter;
 
-fn open_log_file() -> Option<File> {
-    let path = log_path()?;
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).ok()?;
-    }
-    reset_if_too_big(&path);
-
-    OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(&path)
-        .ok()
-}
-
-fn reset_if_too_big(path: &Path) {
-    let too_big = std::fs::metadata(path)
-        .map(|meta| meta.len() > MAX_LOG_BYTES)
-        .unwrap_or(false);
-
-    if too_big {
-        let _ = std::fs::remove_file(path);
-    }
-}
-
-/// Escribe a la vez en la salida de error, en el archivo y en el búfer.
-#[derive(Clone)]
-struct Tee {
-    file: Option<Arc<Mutex<File>>>,
-    buffer: Arc<Mutex<LogBuffer>>,
-}
-
-impl Tee {
-    fn new(file: Option<File>) -> Self {
-        Self {
-            file: file.map(|file| Arc::new(Mutex::new(file))),
-            buffer: Arc::clone(buffer()),
-        }
-    }
-}
-
-impl<'a> MakeWriter<'a> for Tee {
-    type Writer = TeeWriter<'a>;
+impl<'a> MakeWriter<'a> for MemoryWriter {
+    type Writer = MemoryWriterGuard<'a>;
 
     fn make_writer(&'a self) -> Self::Writer {
-        TeeWriter {
+        MemoryWriterGuard {
             stderr: io::stderr(),
-            file: self
-                .file
-                .as_ref()
-                .map(|file| file.lock().unwrap_or_else(|poison| poison.into_inner())),
-            buffer: &self.buffer,
+            buffer: buffer(),
         }
     }
 }
 
-struct TeeWriter<'a> {
+struct MemoryWriterGuard<'a> {
     stderr: io::Stderr,
-    file: Option<MutexGuard<'a, File>>,
     buffer: &'a Arc<Mutex<LogBuffer>>,
 }
 
-impl Write for TeeWriter<'_> {
-    fn write(&mut self, buffer: &[u8]) -> io::Result<usize> {
-        // La consola es opcional: si no existe, el registro sigue en el archivo.
-        let _ = self.stderr.write_all(buffer);
+impl Write for MemoryWriterGuard<'_> {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        // La consola es opcional: si no existe, el registro sigue en memoria.
+        let _ = self.stderr.write_all(bytes);
 
-        if let Ok(text) = std::str::from_utf8(buffer) {
+        if let Ok(text) = std::str::from_utf8(bytes) {
             let mut guard = self
                 .buffer
                 .lock()
@@ -167,20 +107,11 @@ impl Write for TeeWriter<'_> {
             guard.push_chunk(text);
         }
 
-        match self.file.as_mut() {
-            Some(file) => {
-                file.write_all(buffer)?;
-                Ok(buffer.len())
-            }
-            None => Ok(buffer.len()),
-        }
+        Ok(bytes.len())
     }
 
     fn flush(&mut self) -> io::Result<()> {
         let _ = self.stderr.flush();
-        if let Some(file) = self.file.as_mut() {
-            file.flush()?;
-        }
         Ok(())
     }
 }

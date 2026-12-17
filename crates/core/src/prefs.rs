@@ -110,19 +110,9 @@ pub fn config_dir() -> Option<PathBuf> {
     platform_config_dir()
 }
 
-/// Directorio de registros, distinto del de configuración en macOS y Linux.
-pub fn log_dir() -> Option<PathBuf> {
-    platform_log_dir()
-}
-
 #[cfg(target_os = "macos")]
 fn platform_config_dir() -> Option<PathBuf> {
     Some(home()?.join("Library/Application Support/UPR Proxy"))
-}
-
-#[cfg(target_os = "macos")]
-fn platform_log_dir() -> Option<PathBuf> {
-    Some(home()?.join("Library/Logs/UPR Proxy"))
 }
 
 #[cfg(all(unix, not(target_os = "macos")))]
@@ -130,29 +120,13 @@ fn platform_config_dir() -> Option<PathBuf> {
     Some(xdg_dir("XDG_CONFIG_HOME", ".config")?.join("upr-proxy"))
 }
 
-#[cfg(all(unix, not(target_os = "macos")))]
-fn platform_log_dir() -> Option<PathBuf> {
-    Some(xdg_dir("XDG_STATE_HOME", ".local/state")?.join("upr-proxy"))
-}
-
 #[cfg(target_os = "windows")]
 fn platform_config_dir() -> Option<PathBuf> {
     Some(PathBuf::from(std::env::var_os("APPDATA")?).join("UPR Proxy"))
 }
 
-#[cfg(target_os = "windows")]
-fn platform_log_dir() -> Option<PathBuf> {
-    let base = std::env::var_os("LOCALAPPDATA").or_else(|| std::env::var_os("APPDATA"))?;
-    Some(PathBuf::from(base).join("UPR Proxy").join("logs"))
-}
-
 #[cfg(not(any(unix, target_os = "windows")))]
 fn platform_config_dir() -> Option<PathBuf> {
-    None
-}
-
-#[cfg(not(any(unix, target_os = "windows")))]
-fn platform_log_dir() -> Option<PathBuf> {
     None
 }
 
