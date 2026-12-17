@@ -19,6 +19,8 @@ use crate::upstream::{UpstreamError, UpstreamProxy};
 use crate::wire::{read_head, split_host_port};
 
 #[cfg(target_os = "linux")]
+use crate::telegram::proxy_host;
+#[cfg(target_os = "linux")]
 use crate::wire::{InitialRecord, read_initial_record, tls_sni};
 
 const SOCKS5_VERSION: u8 = 0x05;
@@ -454,7 +456,8 @@ async fn handle_connection(
 /// Atiende una conexión capturada por iptables.
 ///
 /// Si el cliente habla TLS, el nombre del SNI se envía al proxy de la UPR.
-/// Si no, los bytes siguen hacia el destino original sin pasar por el proxy.
+/// El tráfico MTProto de Telegram va por el mismo proxy usando el alias del
+/// data center. El resto sigue hacia el destino original sin pasar por él.
 #[cfg(target_os = "linux")]
 async fn handle_transparent_tls(
     mut client: TcpStream,
@@ -472,14 +475,43 @@ async fn handle_transparent_tls(
     match initial {
         InitialRecord::Raw(raw) => {
             let target = original_dst(&client)?;
-            debug!(%target, "reenvío directo no-TLS");
 
-            let mut server = connect_passthrough(target).await?;
-            server.write_all(&raw).await?;
-            stats
-                .bytes_up
-                .fetch_add(raw.len() as u64, Ordering::Relaxed);
-            relay(client, server, stats).await?;
+            if let Some(host) = proxy_host(target.ip()) {
+                let proxy_target = format!("{host}:{}", target.port());
+                match upstream
+                    .connect_tunnel(&proxy_target, HANDSHAKE_TIMEOUT)
+                    .await
+                {
+                    Ok((mut server, greeting)) => {
+                        debug!(%target, %proxy_target, "reenvío no-TLS por proxy UPR");
+
+                        if !greeting.is_empty() {
+                            client.write_all(&greeting).await?;
+                            stats
+                                .bytes_down
+                                .fetch_add(greeting.len() as u64, Ordering::Relaxed);
+                        }
+
+                        server.write_all(&raw).await?;
+                        stats
+                            .bytes_up
+                            .fetch_add(raw.len() as u64, Ordering::Relaxed);
+                        relay(client, server, stats).await?;
+                    }
+                    Err(error) => {
+                        warn!(%target, %proxy_target, %error, "no se pudo abrir el túnel no-TLS");
+                    }
+                }
+            } else {
+                debug!(%target, "reenvío directo no-TLS");
+
+                let mut server = connect_passthrough(target).await?;
+                server.write_all(&raw).await?;
+                stats
+                    .bytes_up
+                    .fetch_add(raw.len() as u64, Ordering::Relaxed);
+                relay(client, server, stats).await?;
+            }
         }
         InitialRecord::Tls { hello, leftover } => {
             let Some(host) = tls_sni(&hello) else {
