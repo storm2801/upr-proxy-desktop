@@ -28,6 +28,7 @@ const SOCKS5_CMD_CONNECT: u8 = 0x01;
 /// Tiempo máximo para que el cliente complete el saludo inicial.
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(20);
 /// Tiempo máximo por destino `CONNECT` del tráfico MTProto.
+#[cfg(target_os = "linux")]
 const TELEGRAM_CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 /// Una conexión sin tráfico en ninguna dirección se cierra.
 const IDLE_TIMEOUT: Duration = Duration::from_secs(15 * 60);
