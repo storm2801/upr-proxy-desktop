@@ -11,7 +11,7 @@
 #   scripts/install-macos.sh --no-open    # no abre la app al terminar
 #
 # Variables opcionales:
-#   UPR_PROXY_TAG          etiqueta concreta (p. ej. desktop-v0.1.6)
+#   UPR_PROXY_TAG          etiqueta concreta (p. ej. desktop-v0.1.7)
 #   UPR_PROXY_LOCAL_ZIP    ruta a un UPR-Proxy-*-macos.zip concreto
 #   UPR_PROXY_INSTALL_DIR  directorio de instalación alternativo
 #   GH_TOKEN               token para descargar de un repo privado sin gh

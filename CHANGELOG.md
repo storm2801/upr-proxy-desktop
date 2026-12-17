@@ -3,6 +3,27 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Versionado semántico independiente del repositorio Android.
 
+## [0.1.7] - 2026-12-17
+
+### Añadido
+
+- Botón «Registro» en la tarjeta de Conexión: abre un panel con los mensajes de
+  la sesión actual, con botones para copiarlos y abrir la carpeta del archivo
+  de registro. El registro ya no incluye códigos de color ANSI y conserva las
+  últimas líneas en memoria para verlas sin salir de la app.
+- El registro detalla el flujo de conexión: solicitud, resultado de la prueba
+  del proxy, intento de portal, inicio del proxy local, cambio del proxy del
+  sistema, errores y desconexión. Nunca escribe la contraseña.
+
+### Cambiado
+
+- Al conectar con el portal activo en la red de la UPR, la espera inicial es
+  más corta (3 s) y el login del portal ya no repite la prueba previa del
+  proxy. La verificación tras el login usa comprobaciones de 3 s para no agotar
+  el tiempo límite en un solo intento.
+- Si el proxy no es alcanzable fuera de la red de la UPR, el mensaje recuerda
+  comprobar que el equipo está conectado a la red del campus (10.2.x.x).
+
 ## [0.1.6] - 2026-12-16
 
 ### Cambiado
