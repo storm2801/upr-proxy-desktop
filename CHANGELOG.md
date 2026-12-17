@@ -3,7 +3,7 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Versionado semántico independiente del repositorio Android.
 
-## [Sin publicar]
+## [0.1.6] - 2026-12-16
 
 ### Cambiado
 
@@ -14,6 +14,9 @@ Versionado semántico independiente del repositorio Android.
 - La ventana se adapta desde 460 px de ancho: una columna en ventanas estrechas
   y dos columnas centradas a partir de 900 px, con ancho máximo de 1180 px en
   pantallas grandes.
+- Iconos vectoriales propios en las tarjetas y en los botones, panel de estado
+  con fondo y borde según el tono (verde, ámbar o rojo) y cabecera con degradado
+  diagonal, brillo y anillos decorativos.
 - `docs/captura.png` actualizada con la nueva interfaz.
 
 ## [0.1.5] - 2026-12-16
