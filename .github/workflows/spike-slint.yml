@@ -34,6 +34,9 @@ jobs:
         with:
           targets: i686-pc-windows-msvc
 
+      - name: Añadir target i686
+        run: rustup target add i686-pc-windows-msvc
+
       - name: Caché de compilación
         uses: Swatinem/rust-cache@v2
         with:
