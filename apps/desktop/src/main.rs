@@ -306,10 +306,15 @@ fn main() -> Result<(), slint::PlatformError> {
         let log_copied_at = log_copied_at.clone();
         let sync_all = sync_all.clone();
         window.on_copy_logs(move || {
-            let text = logging::snapshot().join("\n");
-            if copy_text(&text).is_ok() {
-                *log_copied_at.borrow_mut() = Some(Instant::now());
-                sync_all();
+            let lines = logging::snapshot();
+            let text = lines.join("\n");
+            match copy_text(&text) {
+                Ok(()) => {
+                    tracing::info!(lineas = lines.len(), "registro copiado al portapapeles");
+                    *log_copied_at.borrow_mut() = Some(Instant::now());
+                    sync_all();
+                }
+                Err(error) => tracing::warn!(%error, "no se pudo copiar el registro"),
             }
         });
     }
