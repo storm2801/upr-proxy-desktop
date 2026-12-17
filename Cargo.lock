@@ -4373,6 +4373,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8ecb6da28b8a351d773b68d5825ac39017e680750f980f3a1a85cd8dd28a47c1"
 
 [[package]]
+name = "upr-proxy-app"
+version = "0.1.8"
+dependencies = [
+ "tokio",
+ "tracing",
+ "upr-proxy-core",
+]
+
+[[package]]
 name = "upr-proxy-cli"
 version = "0.1.8"
 dependencies = [
@@ -4409,6 +4418,7 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "tray-icon",
+ "upr-proxy-app",
  "upr-proxy-core",
  "winresource",
 ]

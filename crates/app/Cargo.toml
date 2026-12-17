@@ -1,0 +1,17 @@
+[package]
+name = "upr-proxy-app"
+description = "Lógica de aplicación de UPR Proxy Desktop, independiente de la interfaz"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+tokio.workspace = true
+tracing.workspace = true
+upr-proxy-core.workspace = true
