@@ -1,0 +1,877 @@
+// Interfaz de UPR Proxy Desktop.
+//
+// La ventana solo presenta estado y dispara callbacks; toda la lógica vive en
+// `upr-proxy-app` y se conecta desde `src/main.rs`.
+
+import { AboutSlint, ScrollView } from "std-widgets.slint";
+
+export global P {
+    out property <color> bg: #f1f5f2;
+    out property <color> surface: #ffffff;
+    out property <color> surface-soft: #f7faf8;
+    out property <color> text: #10231a;
+    out property <color> muted: #64766c;
+    out property <color> border: #dce6e0;
+    out property <color> green: #157347;
+    out property <color> green-dark: #0b3d24;
+    out property <color> green-soft: #e4f3ea;
+    out property <color> red: #b42318;
+    out property <color> red-soft: #fdecea;
+    out property <color> amber: #b54708;
+    out property <color> amber-soft: #fef3e2;
+}
+
+export global UiState {
+    in-out property <bool> running: false;
+    in-out property <bool> busy: false;
+    in-out property <string> tone: "idle";
+    in-out property <string> title: "Sin conexión";
+    in-out property <string> status: "Pulsa Conectar para empezar.";
+    in-out property <bool> status-error: false;
+    in-out property <bool> system-proxy-on: false;
+
+    in-out property <string> user: "";
+    in-out property <string> password: "";
+    in-out property <bool> show-password: false;
+    in-out property <string> upstream-host: "proxy.upr.edu.cu";
+    in-out property <string> upstream-port: "8080";
+
+    in-out property <bool> use-system-proxy: true;
+    in-out property <bool> portal-on-start: true;
+    in-out property <bool> close-to-tray: true;
+    in-out property <bool> autostart: false;
+
+    in-out property <int> requests: 0;
+    in-out property <string> bytes: "0 B";
+    in-out property <string> uptime: "00:00:00";
+
+    in-out property <bool> logs-open: false;
+    in-out property <bool> about-open: false;
+    in-out property <string> logs-copied: "Copiar";
+
+    in-out property <[string]> log-lines: [];
+    in-out property <string> version: "";
+    in-out property <string> platform: "";
+}
+
+component AppButton inherits Rectangle {
+    in property <string> label;
+    in property <string> kind: "soft";
+    in property <bool> enabled: true;
+    callback clicked();
+
+    height: 42px;
+    border-radius: 11px;
+    background: !enabled
+        ? #cfd9d3
+        : (kind == "primary" ? P.green
+        : kind == "danger" ? P.red
+        : P.surface);
+    border-width: kind == "primary" || kind == "danger" ? 0px : 1px;
+    border-color: P.border;
+    opacity: enabled ? 1.0 : 0.65;
+
+    Text {
+        text: root.label;
+        color: kind == "primary" || kind == "danger" ? #ffffff : P.text;
+        font-size: 13px;
+        font-weight: 600;
+        horizontal-alignment: TextHorizontalAlignment.center;
+        vertical-alignment: TextVerticalAlignment.center;
+    }
+
+    TouchArea {
+        clicked => {
+            if (root.enabled) {
+                root.clicked();
+            }
+        }
+        mouse-cursor: pointer;
+    }
+
+    animate background { duration: 160ms; easing: ease-out; }
+    animate opacity { duration: 160ms; easing: ease-out; }
+}
+
+component ToggleRow inherits Rectangle {
+    in property <string> label;
+    in property <string> hint;
+    in-out property <bool> checked: false;
+    callback toggled(bool);
+
+    height: 48px;
+    background: transparent;
+
+    HorizontalLayout {
+        spacing: 12px;
+
+        VerticalLayout {
+            alignment: center;
+            spacing: 1px;
+
+            Text {
+                text: root.label;
+                color: P.text;
+                font-size: 13px;
+                font-weight: 600;
+            }
+            Text {
+                text: root.hint;
+                color: P.muted;
+                font-size: 11px;
+                wrap: word-wrap;
+            }
+        }
+
+        Rectangle { horizontal-stretch: 1; }
+
+        track := Rectangle {
+            width: 42px;
+            height: 24px;
+            border-radius: 12px;
+            background: root.checked ? P.green : #c3d0c8;
+            animate background { duration: 180ms; easing: ease-out; }
+
+            knob := Rectangle {
+                width: 18px;
+                height: 18px;
+                border-radius: 9px;
+                y: 3px;
+                x: root.checked ? parent.width - self.width - 3px : 3px;
+                background: #ffffff;
+                drop-shadow-blur: 2px;
+                drop-shadow-offset-y: 1px;
+                drop-shadow-color: #00000033;
+                animate x { duration: 180ms; easing: ease-in-out; }
+            }
+        }
+    }
+
+    TouchArea {
+        clicked => {
+            root.checked = !root.checked;
+            root.toggled(root.checked);
+        }
+        mouse-cursor: pointer;
+    }
+}
+
+component CheckRow inherits Rectangle {
+    in property <string> label;
+    in-out property <bool> checked: false;
+    callback toggled(bool);
+
+    height: 34px;
+    background: transparent;
+
+    HorizontalLayout {
+        spacing: 8px;
+
+        box := Rectangle {
+            width: 18px;
+            height: 18px;
+            border-radius: 5px;
+            background: root.checked ? P.green : P.surface;
+            border-width: 1.5px;
+            border-color: root.checked ? P.green : #b8c7bf;
+            animate background { duration: 140ms; easing: ease-out; }
+            animate border-color { duration: 140ms; easing: ease-out; }
+
+            Text {
+                text: "✓";
+                color: #ffffff;
+                font-size: 12px;
+                font-weight: 700;
+                horizontal-alignment: TextHorizontalAlignment.center;
+                vertical-alignment: TextVerticalAlignment.center;
+                opacity: root.checked ? 1.0 : 0.0;
+                animate opacity { duration: 140ms; easing: ease-out; }
+            }
+        }
+
+        Text {
+            text: root.label;
+            color: P.text;
+            font-size: 12px;
+            vertical-alignment: TextVerticalAlignment.center;
+        }
+    }
+
+    TouchArea {
+        clicked => {
+            root.checked = !root.checked;
+            root.toggled(root.checked);
+        }
+        mouse-cursor: pointer;
+    }
+}
+
+component TextField inherits Rectangle {
+    in property <string> placeholder;
+    in property <bool> masked: false;
+    in-out property <string> value;
+    in property <bool> enabled: true;
+
+    height: 40px;
+    border-radius: 10px;
+    background: enabled ? P.surface : P.surface-soft;
+    border-width: 1px;
+    border-color: input.has-focus ? P.green : P.border;
+    animate border-color { duration: 140ms; easing: ease-out; }
+
+    input := TextInput {
+        x: 12px;
+        y: 0px;
+        width: parent.width - 24px;
+        height: parent.height;
+        text <=> root.value;
+        enabled: root.enabled;
+        input-type: root.masked ? InputType.password : InputType.text;
+        color: P.text;
+        font-size: 13px;
+        vertical-alignment: TextVerticalAlignment.center;
+    }
+
+    if value.is-empty && !input.has-focus : Text {
+        x: 12px;
+        y: 0px;
+        width: parent.width - 24px;
+        height: parent.height;
+        text: root.placeholder;
+        color: P.muted;
+        font-size: 13px;
+        vertical-alignment: TextVerticalAlignment.center;
+    }
+}
+
+component MetricTile inherits Rectangle {
+    in property <string> label;
+    in property <string> value;
+
+    height: 74px;
+    border-radius: 14px;
+    background: P.surface;
+    border-width: 1px;
+    border-color: P.border;
+
+    VerticalLayout {
+        padding: 14px;
+        alignment: center;
+        spacing: 2px;
+
+        Text {
+            text: root.label;
+            color: P.muted;
+            font-size: 11px;
+            font-weight: 600;
+        }
+        Text {
+            text: root.value;
+            color: P.text;
+            font-size: 20px;
+            font-weight: 700;
+        }
+    }
+}
+
+component Card inherits Rectangle {
+    height: card-layout.preferred-height;
+    border-radius: 18px;
+    background: P.surface;
+    border-width: 1px;
+    border-color: P.border;
+    clip: true;
+
+    card-layout := VerticalLayout {
+        padding: 18px;
+        spacing: 12px;
+        @children
+    }
+}
+
+export component AppWindow inherits Window {
+    title: "UPR Proxy " + UiState.version;
+    width: 1040px;
+    height: 820px;
+    background: P.bg;
+    icon: @image-url("../assets/app-icon.png");
+
+    callback connect();
+    callback disconnect();
+    callback probe();
+    callback portal-login();
+    callback open-intranet();
+    callback save-credentials();
+    callback save-prefs();
+    callback set-autostart(bool);
+    callback copy-logs();
+    callback tray-open();
+    callback tray-toggle();
+    callback tray-portal();
+    callback tray-quit();
+
+    // Contenido principal
+    main := ScrollView {
+        width: 100%;
+        height: 100%;
+
+        VerticalLayout {
+            padding: 22px;
+            spacing: 16px;
+
+            // Hero
+            Rectangle {
+                height: 196px;
+                border-radius: 20px;
+                background: @linear-gradient(135deg, #0b3320 0%, #1e7a4b 100%);
+                clip: true;
+
+                glow := Rectangle {
+                    x: parent.width - 220px;
+                    y: -90px;
+                    width: 340px;
+                    height: 340px;
+                    border-radius: 170px;
+                    background: #ffffff0d;
+                    opacity: UiState.running ? 0.9 : 0.35;
+                    animate opacity { duration: 700ms; easing: ease-in-out; }
+                }
+
+                HorizontalLayout {
+                    padding: 24px;
+                    spacing: 18px;
+
+                    Rectangle {
+                        width: 58px;
+                        height: 58px;
+                        border-radius: 16px;
+                        background: #ffffff;
+
+                        Image {
+                            source: @image-url("../assets/logo.png");
+                            width: 36px;
+                            height: 36px;
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                            image-fit: contain;
+                        }
+                    }
+
+                    VerticalLayout {
+                        alignment: center;
+                        spacing: 4px;
+
+                        Text {
+                            text: "UPR Proxy Desktop";
+                            color: #ffffff;
+                            font-size: 22px;
+                            font-weight: 700;
+                        }
+                        Text {
+                            text: "Acceso a la red de la UPR desde tu equipo";
+                            color: #d6eadf;
+                            font-size: 13px;
+                        }
+
+                        Rectangle { height: 6px; background: transparent; }
+
+                        HorizontalLayout {
+                            spacing: 8px;
+
+                            Text {
+                                text: UiState.title;
+                                color: UiState.tone == "running" ? #9be7bb
+                                    : UiState.tone == "error" ? #ffb4aa
+                                    : UiState.tone == "warning" ? #fbd08a
+                                    : UiState.tone == "busy" ? #cfe9ff
+                                    : #d6eadf;
+                                font-size: 12px;
+                                font-weight: 600;
+                                vertical-alignment: TextVerticalAlignment.center;
+                                animate color { duration: 240ms; easing: ease-out; }
+                            }
+
+                            pulse := Rectangle {
+                                width: 9px;
+                                height: 9px;
+                                border-radius: 5px;
+                                background: UiState.tone == "running" ? #4ade80
+                                    : UiState.tone == "error" ? #f87171
+                                    : UiState.tone == "warning" ? #fbbf24
+                                    : UiState.tone == "busy" ? #93c5fd
+                                    : #9fb8aa;
+                                animate background { duration: 240ms; easing: ease-out; }
+                                animate opacity { duration: 600ms; easing: ease-in-out; }
+                            }
+                        }
+                    }
+
+                    Rectangle { horizontal-stretch: 1; }
+
+                    VerticalLayout {
+                        alignment: center;
+                        spacing: 10px;
+
+                        AppButton {
+                            label: UiState.running ? "Desconectar" : "Conectar";
+                            kind: UiState.running ? "danger" : "primary";
+                            enabled: !UiState.busy;
+                            width: 168px;
+                            clicked => {
+                                if (UiState.running) {
+                                    root.disconnect();
+                                } else {
+                                    root.connect();
+                                }
+                            }
+                        }
+                        Text {
+                            text: UiState.busy ? "Procesando…" : " ";
+                            color: #d6eadf;
+                            font-size: 11px;
+                            horizontal-alignment: TextHorizontalAlignment.center;
+                        }
+                    }
+                }
+            }
+
+            // Mensaje de estado
+            Rectangle {
+                height: status-text.preferred-height + 26px;
+                border-radius: 13px;
+                background: UiState.status-error ? P.red-soft : P.surface;
+                border-width: 1px;
+                border-color: UiState.status-error ? P.red.transparentize(0.72) : P.border;
+
+                status-text := Text {
+                    x: 16px;
+                    y: 13px;
+                    width: parent.width - 32px;
+                    text: UiState.status;
+                    color: UiState.status-error ? P.red : P.text;
+                    font-size: 12.5px;
+                    wrap: word-wrap;
+                }
+
+                animate background { duration: 200ms; easing: ease-out; }
+            }
+
+            // Métricas
+            HorizontalLayout {
+                spacing: 12px;
+
+                MetricTile { label: "Solicitudes"; value: UiState.requests + ""; horizontal-stretch: 1; }
+                MetricTile { label: "Tráfico"; value: UiState.bytes; horizontal-stretch: 1; }
+                MetricTile { label: "Tiempo activo"; value: UiState.uptime; horizontal-stretch: 1; }
+                MetricTile {
+                    label: "Proxy del sistema";
+                    value: UiState.system-proxy-on ? "Activo" : (UiState.running ? "Inactivo" : "—");
+                    horizontal-stretch: 1;
+                }
+            }
+
+            // Dos columnas
+            HorizontalLayout {
+                spacing: 16px;
+
+                // Columna izquierda
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: 16px;
+
+                    Card {
+                        Text {
+                            text: "Cuenta";
+                            color: P.text;
+                            font-size: 15px;
+                            font-weight: 700;
+                        }
+                        Text {
+                            text: "Credenciales del portal y del proxy de la UPR.";
+                            color: P.muted;
+                            font-size: 11.5px;
+                        }
+
+                        Text { text: "Usuario"; color: P.muted; font-size: 11px; font-weight: 600; }
+                        TextField {
+                            placeholder: "usuario";
+                            value <=> UiState.user;
+                        }
+
+                        Text { text: "Contraseña"; color: P.muted; font-size: 11px; font-weight: 600; }
+                        TextField {
+                            placeholder: "contraseña";
+                            masked: !UiState.show-password;
+                            value <=> UiState.password;
+                        }
+
+                        HorizontalLayout {
+                            spacing: 10px;
+
+                            CheckRow {
+                                label: "Mostrar contraseña";
+                                checked <=> UiState.show-password;
+                            }
+                            Rectangle { horizontal-stretch: 1; }
+                            AppButton {
+                                label: "Guardar credenciales";
+                                width: 170px;
+                                height: 34px;
+                                clicked => { root.save-credentials(); }
+                            }
+                        }
+                    }
+
+                    Card {
+                        Text {
+                            text: "Red";
+                            color: P.text;
+                            font-size: 15px;
+                            font-weight: 700;
+                        }
+
+                        if UiState.running : Rectangle {
+                            height: 38px;
+                            border-radius: 10px;
+                            background: P.surface-soft;
+                            border-width: 1px;
+                            border-color: P.border;
+                            Text {
+                                text: "Detén el proxy para cambiar el servidor.";
+                                color: P.muted;
+                                font-size: 12px;
+                                horizontal-alignment: TextHorizontalAlignment.center;
+                                vertical-alignment: TextVerticalAlignment.center;
+                            }
+                        }
+
+                        HorizontalLayout {
+                            spacing: 12px;
+
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                spacing: 6px;
+                                Text { text: "Servidor de la UPR"; color: P.muted; font-size: 11px; font-weight: 600; }
+                                TextField {
+                                    placeholder: "proxy.upr.edu.cu";
+                                    value <=> UiState.upstream-host;
+                                    enabled: !UiState.running;
+                                }
+                            }
+
+                            VerticalLayout {
+                                width: 110px;
+                                spacing: 6px;
+                                Text { text: "Puerto"; color: P.muted; font-size: 11px; font-weight: 600; }
+                                TextField {
+                                    placeholder: "8080";
+                                    value <=> UiState.upstream-port;
+                                    enabled: !UiState.running;
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Columna derecha
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: 16px;
+
+                    Card {
+                        Text {
+                            text: "Acciones rápidas";
+                            color: P.text;
+                            font-size: 15px;
+                            font-weight: 700;
+                        }
+
+                        HorizontalLayout {
+                            spacing: 10px;
+                            AppButton {
+                                label: "Probar";
+                                enabled: !UiState.busy;
+                                horizontal-stretch: 1;
+                                clicked => { root.probe(); }
+                            }
+                            AppButton {
+                                label: "Portal";
+                                enabled: !UiState.busy;
+                                horizontal-stretch: 1;
+                                clicked => { root.portal-login(); }
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: 10px;
+                            AppButton {
+                                label: "Intranet";
+                                horizontal-stretch: 1;
+                                clicked => { root.open-intranet(); }
+                            }
+                            AppButton {
+                                label: UiState.logs-open ? "Cerrar registro" : "Registro";
+                                horizontal-stretch: 1;
+                                clicked => { UiState.logs-open = !UiState.logs-open; }
+                            }
+                        }
+                    }
+
+                    Card {
+                        Text {
+                            text: "Sistema";
+                            color: P.text;
+                            font-size: 15px;
+                            font-weight: 700;
+                        }
+                        Rectangle { height: 4px; background: transparent; }
+
+                        ToggleRow {
+                            label: "Usar proxy del sistema";
+                            hint: "El sistema operativo envía el tráfico por el proxy local.";
+                            checked: UiState.use-system-proxy;
+                            toggled(v) => {
+                                UiState.use-system-proxy = v;
+                                root.save-prefs();
+                            }
+                        }
+                        ToggleRow {
+                            label: "Portal al conectar";
+                            hint: "Si el proxy no responde en la red UPR, inicia sesión en el portal.";
+                            checked: UiState.portal-on-start;
+                            toggled(v) => {
+                                UiState.portal-on-start = v;
+                                root.save-prefs();
+                            }
+                        }
+                        ToggleRow {
+                            label: "Cerrar a la bandeja";
+                            hint: "Al cerrar la ventana, la app sigue en la bandeja.";
+                            checked: UiState.close-to-tray;
+                            toggled(v) => {
+                                UiState.close-to-tray = v;
+                                root.save-prefs();
+                            }
+                        }
+                        ToggleRow {
+                            label: "Arranque automático";
+                            hint: "Inicia la app oculta con el proxy conectado al encender.";
+                            checked: UiState.autostart;
+                            toggled(v) => { root.set-autostart(v); }
+                        }
+                    }
+                }
+            }
+
+            // Pie
+            HorizontalLayout {
+                padding-top: 4px;
+                padding-bottom: 6px;
+                spacing: 8px;
+
+                Text {
+                    text: "UPR Proxy Desktop · " + UiState.platform + " · versión " + UiState.version;
+                    color: P.muted;
+                    font-size: 10.5px;
+                    horizontal-alignment: TextHorizontalAlignment.center;
+                }
+                Rectangle { horizontal-stretch: 1; }
+                TouchArea {
+                    about-link := Text {
+                        text: "Acerca de";
+                        color: P.muted;
+                        font-size: 10.5px;
+                        vertical-alignment: TextVerticalAlignment.center;
+                    }
+                    clicked => { UiState.about-open = true; }
+                    mouse-cursor: pointer;
+                }
+            }
+        }
+    }
+
+    // Overlay del registro
+    if UiState.logs-open : Rectangle {
+        width: 100%;
+        height: 100%;
+        background: #06120c66;
+
+        TouchArea {
+            clicked => { UiState.logs-open = false; }
+        }
+
+        Rectangle {
+            width: min(parent.width - 80px, 820px);
+            height: min(parent.height - 90px, 560px);
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            border-radius: 18px;
+            background: P.surface;
+            border-width: 1px;
+            border-color: P.border;
+            clip: true;
+
+            VerticalLayout {
+                padding: 18px;
+                spacing: 10px;
+
+                HorizontalLayout {
+                    spacing: 10px;
+
+                    VerticalLayout {
+                        spacing: 1px;
+                        Text {
+                            text: "Registro de la sesión";
+                            color: P.text;
+                            font-size: 16px;
+                            font-weight: 700;
+                        }
+                        Text {
+                            text: "Solo se muestra el registro de esta sesión; no se guarda en disco.";
+                            color: P.muted;
+                            font-size: 11px;
+                        }
+                    }
+                    Rectangle { horizontal-stretch: 1; }
+                    AppButton {
+                        label: UiState.logs-copied;
+                        width: 96px;
+                        height: 34px;
+                        clicked => { root.copy-logs(); }
+                    }
+                    AppButton {
+                        label: "Cerrar";
+                        kind: "primary";
+                        width: 96px;
+                        height: 34px;
+                        clicked => { UiState.logs-open = false; }
+                    }
+                }
+
+                Rectangle { height: 1px; background: P.border; }
+
+                ScrollView {
+                    vertical-stretch: 1;
+
+                    VerticalLayout {
+                        alignment: start;
+                        padding: 10px;
+                        spacing: 2px;
+
+                        for line in UiState.log-lines : Text {
+                            text: line;
+                            color: P.text;
+                            font-size: 11px;
+                            font-family: "monospace";
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Overlay «Acerca de»
+    if UiState.about-open : Rectangle {
+        width: 100%;
+        height: 100%;
+        background: #06120c66;
+
+        TouchArea {
+            clicked => { UiState.about-open = false; }
+        }
+
+        Rectangle {
+            width: 430px;
+            height: about-content.preferred-height + 40px;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            border-radius: 18px;
+            background: P.surface;
+            border-width: 1px;
+            border-color: P.border;
+
+            about-content := VerticalLayout {
+                padding: 20px;
+                spacing: 10px;
+                alignment: start;
+
+                Text {
+                    text: "UPR Proxy Desktop";
+                    color: P.text;
+                    font-size: 18px;
+                    font-weight: 700;
+                }
+                Text {
+                    text: "Versión " + UiState.version + " · " + UiState.platform;
+                    color: P.muted;
+                    font-size: 12px;
+                }
+                Text {
+                    text: "Proxy local y acceso al portal de la red de la UPR.";
+                    color: P.muted;
+                    font-size: 12px;
+                    wrap: word-wrap;
+                }
+                Rectangle { height: 4px; background: transparent; }
+
+                AboutSlint {
+                    width: 100%;
+                }
+
+                Rectangle { height: 4px; background: transparent; }
+
+                AppButton {
+                    label: "Cerrar";
+                    kind: "primary";
+                    width: 100%;
+                    clicked => { UiState.about-open = false; }
+                }
+            }
+        }
+    }
+
+    // Pulso del indicador mientras hay conexión.
+    Timer {
+        interval: 900ms;
+        running: UiState.running;
+        triggered => {
+            pulse.opacity = pulse.opacity > 0.6 ? 0.35 : 1.0;
+        }
+    }
+}
+
+export component AppTray inherits SystemTrayIcon {
+    icon: @image-url("icons/tray.svg");
+    tooltip: "UPR Proxy Desktop";
+    title: "UPR Proxy " + UiState.version;
+
+    in-out property <bool> running: false;
+
+    callback open();
+    callback toggle();
+    callback portal();
+    callback quit();
+
+    clicked => { root.open(); }
+
+    Menu {
+        MenuItem {
+            title: "Abrir UPR Proxy";
+            activated => { root.open(); }
+        }
+        MenuSeparator { }
+        MenuItem {
+            title: root.running ? "Desconectar" : "Conectar";
+            activated => { root.toggle(); }
+        }
+        MenuItem {
+            title: "Iniciar sesión en el portal";
+            activated => { root.portal(); }
+        }
+        MenuSeparator { }
+        MenuItem {
+            title: "Salir";
+            activated => { root.quit(); }
+        }
+    }
+}

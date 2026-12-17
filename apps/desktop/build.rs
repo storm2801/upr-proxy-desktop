@@ -1,6 +1,9 @@
-//! Incrusta el icono de la aplicación en el ejecutable de Windows.
+//! Incrusta el icono de la aplicación en el ejecutable de Windows y compila la
+//! interfaz Slint.
 
 fn main() {
+    slint_build::compile("ui/app.slint").expect("no se pudo compilar la interfaz Slint");
+
     #[cfg(windows)]
     {
         let mut resource = winresource::WindowsResource::new();
@@ -14,6 +17,6 @@ fn main() {
         resource.set("LegalCopyright", "UPR Proxy · idea y desarrollo @storm2801");
         resource
             .compile()
-            .expect("no se pudo incrustar el icono en el ejecutable");
+            .expect("no se pudo incrustar el icono del ejecutable");
     }
 }

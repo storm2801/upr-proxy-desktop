@@ -3,6 +3,26 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Versionado semántico independiente del repositorio Android.
 
+## [0.3.0-beta.1] - 2026-12-17
+
+### Añadido
+
+- Nueva interfaz con Slint: estados con animación, indicador de conexión con
+  pulso, tarjetas de cuenta, red, acciones rápidas y sistema, y panel de
+  registro superpuesto.
+- Diálogo «Acerca de» con la atribución de Slint (`AboutSlint`).
+
+### Cambiado
+
+- La lógica de aplicación se extrajo a `crates/app` (`upr-proxy-app`),
+  independiente de la interfaz.
+- La bandeja del sistema usa `SystemTrayIcon` de Slint.
+- El marco de ventana es nativo en macOS, Linux y Windows.
+
+### Eliminado
+
+- egui/eframe, `tray-icon` e `image` como dependencias del escritorio.
+
 ## [0.1.8] - 2026-12-17
 
 ### Cambiado
