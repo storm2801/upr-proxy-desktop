@@ -2,11 +2,13 @@
 
 [![CI](https://github.com/storm2801/upr-proxy-desktop/actions/workflows/ci.yml/badge.svg)](https://github.com/storm2801/upr-proxy-desktop/actions/workflows/ci.yml)
 [![Release](https://github.com/storm2801/upr-proxy-desktop/actions/workflows/release.yml/badge.svg)](https://github.com/storm2801/upr-proxy-desktop/actions/workflows/release.yml)
-![Versión](https://img.shields.io/badge/versi%C3%B3n-0.1.8-1E7D44)
+![Versión](https://img.shields.io/badge/versi%C3%B3n-0.3.0--beta.1-1E7D44)
+![Hecho con Slint](https://img.shields.io/badge/hecho%20con-Slint-2379F4)
 ![Plataformas](https://img.shields.io/badge/plataformas-macOS%20%7C%20Linux%20%7C%20Windows-1E7D44)
 
 Proxy local para la red de la Universidad de Pinar del Río (UPR), escrito en Rust
-y multiplataforma: macOS, Linux y Windows.
+y multiplataforma: macOS, Linux y Windows. La interfaz está hecha con
+[Slint](https://slint.dev).
 
 El proxy de la UPR pide autenticación Basic y solo permite salir por
 `proxy.upr.edu.cu:8080`. Esta aplicación levanta un proxy local sin
@@ -22,8 +24,8 @@ Este repositorio es la versión de escritorio. La app Android vive en
 
 ## Estado
 
-`0.1.8`. Aplicación de escritorio completa; el actualizador firmado queda para
-la siguiente versión.
+`0.3.0-beta.1`. Aplicación de escritorio completa con interfaz Slint en beta; el
+actualizador firmado queda para la siguiente versión.
 
 - [x] Proxy local HTTP `CONNECT`
 - [x] Proxy local SOCKS5 en el mismo puerto
