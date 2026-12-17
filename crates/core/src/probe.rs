@@ -6,7 +6,7 @@
 
 use std::time::Duration;
 
-use crate::config::{Config, Credentials, DEFAULT_UPSTREAM_HOST};
+use crate::config::{Config, Credentials, is_upr_proxy_host};
 use crate::upstream::{UpstreamError, UpstreamProxy};
 
 /// Host de prueba. Un `CONNECT` aceptado demuestra que el proxy funciona.
@@ -54,8 +54,8 @@ pub async fn check(config: &Config) -> ProbeResult {
     .await
 }
 
-/// Prueba un upstream explícito. Si el host es `proxy.upr.edu.cu` y falla por
-/// red (nunca por credenciales), reintenta contra la IP de respaldo.
+/// Prueba un upstream explícito. Si el host es de la UPR y falla por red
+/// (nunca por credenciales), reintenta contra la IP de respaldo.
 pub async fn check_with(
     host: &str,
     port: u16,
@@ -73,7 +73,7 @@ pub async fn check_with(
             status: ProbeStatus::AuthFailed,
             message: format!("El proxy rechazó el usuario o la contraseña ({error})."),
         },
-        Err(error) if host == DEFAULT_UPSTREAM_HOST => {
+        Err(error) if is_upr_proxy_host(host) => {
             // Un fallo de red no descarta el 407: si el respaldo responde 407,
             // las credenciales son el problema real.
             match probe_once(FALLBACK_HOST, port, credentials, timeout).await {

@@ -1039,6 +1039,7 @@ impl App {
                     if server.clicked() {
                         if let Some(addr) = &server_addr {
                             ui.ctx().copy_text(format!("http://{addr}"));
+                            tracing::info!(%addr, "dirección local copiada al portapapeles");
                             self.copied_at = Some(std::time::Instant::now());
                             ui.ctx().request_repaint_after(Duration::from_millis(1700));
                         }
@@ -1501,6 +1502,7 @@ impl App {
                     .clicked()
                 {
                     ctx.copy_text(lines.join("\n"));
+                    tracing::info!(lineas = lines.len(), "registro copiado al portapapeles");
                     self.log_copied_at = Some(std::time::Instant::now());
                     ctx.request_repaint_after(Duration::from_millis(1700));
                 }
@@ -1555,7 +1557,8 @@ impl App {
                                             ))
                                             .color(color),
                                     )
-                                    .wrap(),
+                                    .wrap()
+                                    .selectable(true),
                                 );
                             }
                         });

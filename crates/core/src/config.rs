@@ -12,6 +12,15 @@ pub const DEFAULT_UPSTREAM_PORT: u16 = 8080;
 /// IP de respaldo del proxy cuando el nombre no resuelve.
 pub const FALLBACK_HOST: &str = "10.2.1.80";
 
+/// ¿Es un host del proxy de la UPR con respaldo por IP conocido?
+///
+/// El nombre canónico y el alias `upstream-proxy` fallen en DNS con frecuencia
+/// dentro de la red de la UPR. Ambos deben usar la IP de respaldo.
+pub fn is_upr_proxy_host(host: &str) -> bool {
+    let host = host.trim().to_ascii_lowercase();
+    host == DEFAULT_UPSTREAM_HOST || host.ends_with(".upr.edu.cu")
+}
+
 /// Credenciales del proxy de la UPR.
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Credentials {
@@ -59,5 +68,24 @@ impl Default for Config {
             upstream_port: DEFAULT_UPSTREAM_PORT,
             credentials: None,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn upr_proxy_hosts_include_the_canonical_name_and_alias() {
+        assert!(is_upr_proxy_host(DEFAULT_UPSTREAM_HOST));
+        assert!(is_upr_proxy_host("upstream-proxy.upr.edu.cu"));
+        assert!(is_upr_proxy_host("  PROXY.UPR.EDU.CU  "));
+    }
+
+    #[test]
+    fn other_hosts_are_not_treated_as_upr() {
+        assert!(!is_upr_proxy_host("127.0.0.1"));
+        assert!(!is_upr_proxy_host("example.com"));
+        assert!(!is_upr_proxy_host("proxy.upr.edu.cu.evil.test"));
     }
 }

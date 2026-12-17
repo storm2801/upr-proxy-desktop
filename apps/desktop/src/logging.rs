@@ -64,7 +64,14 @@ pub fn snapshot() -> Vec<String> {
 
 /// Instala el registro. Se llama una sola vez, al principio de `main`.
 pub fn init() {
-    let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
+    // La ayuda de la app documenta `UPR_PROXY_LOG`; `RUST_LOG` sigue valiendo
+    // por compatibilidad con la convención de tracing.
+    let filter = std::env::var("UPR_PROXY_LOG")
+        .ok()
+        .filter(|value| !value.trim().is_empty())
+        .and_then(|value| EnvFilter::try_new(value).ok())
+        .or_else(|| EnvFilter::try_from_default_env().ok())
+        .unwrap_or_else(|| EnvFilter::new("info"));
 
     let _ = tracing_subscriber::fmt()
         .with_env_filter(filter)
