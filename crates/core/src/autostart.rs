@@ -204,7 +204,7 @@ fn desktop_file_name() -> String {
     )
 }
 
-#[cfg(any(target_os = "linux", test))]
+#[cfg(target_os = "linux")]
 fn legacy_desktop_file_name() -> String {
     format!("{APP_ID}.desktop")
 }
