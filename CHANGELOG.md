@@ -3,7 +3,7 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Versionado semántico independiente del repositorio Android.
 
-## [0.3.0-beta.1] - 2026-12-17
+## [0.3.0] - 2026-12-17
 
 ### Añadido
 
@@ -11,6 +11,12 @@ Versionado semántico independiente del repositorio Android.
   pulso, tarjetas de cuenta, red, acciones rápidas y sistema, y panel de
   registro superpuesto.
 - Diálogo «Acerca de» con la atribución de Slint (`AboutSlint`).
+- Captura transparente de TLS en Linux: redirige TCP/443 al proxy local,
+  extrae el SNI del `ClientHello` y abre un `CONNECT` al proxy de la UPR sin
+  descifrar TLS. Incluye interruptor en Sistema, limpieza de reglas al
+  desconectar o cerrar de golpe y recuperación manual documentada.
+- Instalador combinado de Windows x64/x86 y ZIP portables para ambas
+  arquitecturas (`x86_64-pc-windows-msvc` e `i686-pc-windows-msvc`).
 
 ### Cambiado
 
@@ -25,6 +31,11 @@ Versionado semántico independiente del repositorio Android.
   ayuda); `RUST_LOG` sigue funcionando.
 - Al copiar el registro se avisa en la interfaz y se anota en el propio
   registro.
+
+### Corregido
+
+- La captura transparente de Linux compila sin avisos en Windows y macOS y
+  desactivarla no bloquea la interfaz esperando al vigilante de `pkexec`.
 
 ### Eliminado
 

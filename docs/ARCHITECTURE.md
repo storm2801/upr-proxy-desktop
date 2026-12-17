@@ -31,6 +31,7 @@ directas al proxy (con `Proxy-Authorization`), porque Squid suele rechazar
 | `crates/core::prefs` | listo | Preferencias no secretas persistentes |
 | `crates/core::upstream` | listo | `CONNECT` + Basic auth, errores tipados |
 | `crates/core::server` | listo | Servidor local HTTP `CONNECT` + SOCKS5 |
+| `crates/core::transparent` | listo | Captura transparente de TLS/443 en Linux |
 | `crates/core::creds` | listo | Llavero del sistema (`keyring`) |
 | `crates/core::portal` | listo | Auto-login del portal cautivo |
 | `crates/core::probe` | listo | Diagnóstico de conectividad |
@@ -84,6 +85,21 @@ credenciales.
 
 `RunningServer` publica contadores atómicos (conexiones, activas, bytes y tiempo
 activo) que la ventana lee cada segundo sin bloquear la interfaz.
+
+### Captura transparente TLS (Linux)
+
+En Linux, la preferencia `transparent_proxy` (activada por defecto) añade un
+segundo oyente en el puerto `18443`. La app instala con `pkexec` cadenas propias
+en `iptables` e `ip6tables` que redirigen TCP/443 hacia ese oyente y rechazan
+UDP/443 para que las apps prefieran TCP. El servidor lee el `ClientHello`, saca
+el SNI con `wire::tls_sni` y abre un `CONNECT` al proxy de la UPR con ese
+nombre; después reenvía los bytes tal cual, sin descifrar TLS.
+
+Un vigilante lanzado con `pkexec` retira las reglas cuando la app termina,
+incluso si muere de golpe. Al desconectar se quitan también desde la app sin
+bloquear la interfaz, y el enganche de pánico y `AppCore::drop` limpian como
+último seguro. En Windows y macOS el módulo compila como no-op y la opción no
+aparece en la interfaz.
 
 ### Bandeja del sistema
 

@@ -13,8 +13,8 @@ mismo commit o PR en el que cambie tu estado.
 
 | Área / rama | Responsable | Alcance | Estado | Próximo paso |
 | --- | --- | --- | --- | --- |
-| `spike/slint` | `storm2801` y agentes | Migración de la UI a Slint (`apps/desktop/ui/app.slint`, `apps/desktop/src/main.rs`), `crates/app`, empaquetado y CI | Fase 3 en curso: falta validación externa en Windows 10/11 x64 y x86 | Recoger resultados del probador, corregir fallos y solo entonces fusionar en `main` para `0.3.0` |
-| `main` | `storm2801` | Rama estable e integración de PRs | Incluye PR #1 (autostart Linux), #2 (fallback UPR y registro) y #3 (portapapeles Wayland); sigue en `0.1.8` | Mantener estable; recibir PRs pequeños y revisados |
+| `spike/slint` / `release/slint-0.3.0` | `storm2801` y agentes | Migración de la UI a Slint (`apps/desktop/ui/app.slint`, `apps/desktop/src/main.rs`), `crates/app`, empaquetado y CI | Integración cerrada: PR #4 de `m4rc3lex` (captura TLS transparente Linux) portado a Slint y corregido para Windows/macOS; versión `0.3.0` lista y CI completa en curso | Fusionar en `main`, publicar `desktop-v0.3.0` y validar la release en Windows 10/11 x64 y x86 |
+| `main` | `storm2801` | Rama estable e integración de PRs | Incluye PR #1 (autostart Linux), #2 (fallback UPR y registro), #3 (portapapeles Wayland) y #4 (captura TLS transparente Linux); recibe Slint `0.3.0` desde la rama de release | Mantener estable; recibir PRs pequeños y revisados |
 | `linux/*` | `m4rc3lex` | Validación y arreglos de Linux (autostart, red/registro, Wayland) | PRs #1, #2 y #3 fusionados; sin trabajo abierto conocido | Abrir una rama nueva por cada corrección y PR a `main` |
 | Paquete Windows | Probador externo | ZIP de prueba y lista `docs/VALIDACION-WINDOWS.md` | Pendiente de resultados en Windows 10/11 x64 y x86 | Reportar hallazgos con capturas, versión y pasos |
 | Pruebas en red del campus | `storm2801` | Validación real con proxy UPR y llavero | Núcleo y app verificados con credenciales reales; la VPN de ruta completa impide llegar a `10.2.1.80` sin forzar la interfaz del campus | No cambiar VPN, rutas ni preferencias del equipo; usar el protocolo de pruebas seguro |

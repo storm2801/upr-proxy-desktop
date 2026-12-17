@@ -5572,7 +5572,7 @@ checksum = "6d49784317cd0d1ee7ec5c716dd598ec5b4483ea832a2dced265471cc0f690ae"
 
 [[package]]
 name = "upr-proxy-app"
-version = "0.3.0-beta.1"
+version = "0.3.0"
 dependencies = [
  "tokio",
  "tracing",
@@ -5581,7 +5581,7 @@ dependencies = [
 
 [[package]]
 name = "upr-proxy-cli"
-version = "0.3.0-beta.1"
+version = "0.3.0"
 dependencies = [
  "clap",
  "tokio",
@@ -5592,7 +5592,7 @@ dependencies = [
 
 [[package]]
 name = "upr-proxy-core"
-version = "0.3.0-beta.1"
+version = "0.3.0"
 dependencies = [
  "base64 0.22.1",
  "if-addrs",
@@ -5609,7 +5609,7 @@ dependencies = [
 
 [[package]]
 name = "upr-proxy-desktop"
-version = "0.3.0-beta.1"
+version = "0.3.0"
 dependencies = [
  "slint",
  "slint-build",
