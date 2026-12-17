@@ -8,11 +8,13 @@ use tokio::net::TcpStream;
 use tokio::time::timeout;
 use tracing::debug;
 
-use crate::config::{Credentials, DEFAULT_UPSTREAM_HOST, FALLBACK_HOST};
+use crate::config::{Credentials, FALLBACK_HOST, is_upr_proxy_host};
 use crate::wire::{read_head, split_host_port};
 
 /// Tiempo máximo total para abrir y validar un túnel con el proxy de la UPR.
-const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(10);
+const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(12);
+/// Tiempo máximo por candidato (DNS/conexión/handshake).
+const ATTEMPT_TIMEOUT: Duration = Duration::from_secs(7);
 /// Tiempo máximo para conectar el socket a un candidato del proxy.
 const DIAL_TIMEOUT: Duration = Duration::from_secs(5);
 
@@ -61,9 +63,9 @@ pub struct UpstreamProxy {
 impl UpstreamProxy {
     pub fn new(host: impl Into<String>, port: u16, credentials: Option<Credentials>) -> Self {
         let host = host.into();
-        // Solo el nombre oficial tiene respaldo por IP. Un host propio
+        // Los nombres de la UPR tienen respaldo por IP. Un host propio
         // (pruebas, proxy alternativo) se usa tal cual.
-        let fallback = (host == DEFAULT_UPSTREAM_HOST).then(|| (FALLBACK_HOST.to_string(), port));
+        let fallback = is_upr_proxy_host(&host).then(|| (FALLBACK_HOST.to_string(), port));
 
         Self {
             host,
@@ -92,15 +94,15 @@ impl UpstreamProxy {
         self.credentials.as_ref().map(credentials_header)
     }
 
-    /// Candidatos en orden: el host configurado y, si existe, la IP de respaldo.
+    /// Candidatos en orden. Para el proxy oficial de la UPR se prueba primero
+    /// la IP de respaldo: en la red de la UPR suele ser más estable que DNS.
     fn candidates(&self) -> Vec<(String, u16)> {
-        let mut list = vec![(self.host.clone(), self.port)];
-        if let Some((host, port)) = &self.fallback {
-            if host != &self.host || *port != self.port {
-                list.push((host.clone(), *port));
+        match &self.fallback {
+            Some((host, port)) if host != &self.host || *port != self.port => {
+                vec![(host.clone(), *port), (self.host.clone(), self.port)]
             }
+            _ => vec![(self.host.clone(), self.port)],
         }
-        list
     }
 
     /// Abre un túnel hasta `target` (`host:puerto`) a través del proxy de la UPR.
@@ -128,15 +130,16 @@ impl UpstreamProxy {
         target: &str,
         handshake_timeout: Duration,
     ) -> Result<(TcpStream, Vec<u8>), UpstreamError> {
-        let deadline = Instant::now() + handshake_timeout;
         let mut first_error = None;
 
         for (host, port) in self.candidates() {
+            let deadline = Instant::now() + handshake_timeout.min(ATTEMPT_TIMEOUT);
             match self.attempt(&host, port, target, deadline).await {
                 Ok(tunnel) => return Ok(tunnel),
                 Err(error) => {
                     // Un 407 no se arregla probando la IP de respaldo.
                     let fatal = matches!(error, UpstreamError::AuthRequired);
+                    debug!(upstream = %host, %fatal, error = %error, "candidato upstream falló");
                     if first_error.is_none() {
                         first_error = Some(error);
                     }
@@ -209,16 +212,17 @@ impl UpstreamProxy {
         head: &[u8],
         handshake_timeout: Duration,
     ) -> Result<(TcpStream, Vec<u8>), UpstreamError> {
-        let deadline = Instant::now() + handshake_timeout;
         let authorization = self.authorization_header();
         let request = inject_proxy_authorization(head, authorization.as_deref());
         let mut first_error = None;
 
         for (host, port) in self.candidates() {
+            let deadline = Instant::now() + handshake_timeout.min(ATTEMPT_TIMEOUT);
             match self.forward_attempt(&host, port, &request, deadline).await {
                 Ok(result) => return Ok(result),
                 Err(error) => {
                     let fatal = matches!(error, UpstreamError::AuthRequired);
+                    debug!(upstream = %host, %fatal, error = %error, "candidato upstream falló");
                     if first_error.is_none() {
                         first_error = Some(error);
                     }
@@ -371,6 +375,7 @@ fn parse_status_line(line: &str) -> Result<(u16, String), UpstreamError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::config::DEFAULT_UPSTREAM_HOST;
 
     #[test]
     fn encodes_basic_credentials() {
@@ -396,8 +401,19 @@ mod tests {
         let candidates = proxy.candidates();
 
         assert_eq!(candidates.len(), 2);
-        assert_eq!(candidates[1].0, FALLBACK_HOST);
-        assert_eq!(candidates[1].1, 8080);
+        assert_eq!(candidates[0].0, FALLBACK_HOST);
+        assert_eq!(candidates[0].1, 8080);
+        assert_eq!(candidates[1].0, DEFAULT_UPSTREAM_HOST);
+    }
+
+    #[test]
+    fn alias_host_gets_ip_fallback() {
+        let proxy = UpstreamProxy::new("upstream-proxy.upr.edu.cu", 8080, None);
+        let candidates = proxy.candidates();
+
+        assert_eq!(candidates.len(), 2);
+        assert_eq!(candidates[0].0, FALLBACK_HOST);
+        assert_eq!(candidates[1].0, "upstream-proxy.upr.edu.cu");
     }
 
     #[test]
