@@ -76,9 +76,11 @@ con los DNS de la UPR y usar un mapa tipo `198.18.0.0/16` como en Android.
 
 ### Respaldo por IP y métricas
 
-Si `proxy.upr.edu.cu` no resuelve o no acepta la conexión, el cliente reintenta
-contra `10.2.1.80` con el mismo puerto. Un `407` no se reintenta: es un problema
-de credenciales.
+Para cualquier host de la UPR (`proxy.upr.edu.cu`, `upstream-proxy.upr.edu.cu` o
+cualquier subdominio de `upr.edu.cu`), el cliente prueba primero `10.2.1.80` con
+el mismo puerto y, si falla la red, el nombre configurado. Cada candidato tiene
+su propio tiempo límite. Un `407` no se reintenta: es un problema de
+credenciales.
 
 `RunningServer` publica contadores atómicos (conexiones, activas, bytes y tiempo
 activo) que la ventana lee cada segundo sin bloquear la interfaz.

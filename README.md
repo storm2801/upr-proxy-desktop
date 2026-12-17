@@ -227,8 +227,9 @@ upr-proxy-cli --diagnose
 ```
 
 Las peticiones HTTP planas van directas al proxy de la UPR (no dentro de un túnel
-`CONNECT`), porque Squid suele rechazar túneles al puerto 80. Si el nombre
-`proxy.upr.edu.cu` no resuelve, se prueba la IP de respaldo `10.2.1.80`.
+`CONNECT`), porque Squid suele rechazar túneles al puerto 80. Para hosts de la
+UPR (como `proxy.upr.edu.cu` o `upstream-proxy.upr.edu.cu`) se prueba primero la
+IP de respaldo `10.2.1.80` y, si falla, el nombre configurado.
 
 ## Proxy del sistema
 

@@ -18,6 +18,13 @@ Versionado semántico independiente del repositorio Android.
   independiente de la interfaz.
 - La bandeja del sistema usa `SystemTrayIcon` de Slint.
 - El marco de ventana es nativo en macOS, Linux y Windows.
+- El respaldo por IP `10.2.1.80` se usa con cualquier host de la UPR (también
+  `upstream-proxy.upr.edu.cu`) y se prueba primero; cada candidato tiene su
+  propio tiempo límite.
+- `UPR_PROXY_LOG` controla el nivel de registro de la app (como ya indicaba la
+  ayuda); `RUST_LOG` sigue funcionando.
+- Al copiar el registro se avisa en la interfaz y se anota en el propio
+  registro.
 
 ### Eliminado
 
