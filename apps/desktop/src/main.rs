@@ -221,6 +221,41 @@ fn main() -> eframe::Result {
     )
 }
 
+/// Copia texto al portapapeles.
+///
+/// En Wayland, el `arboard` de egui escribe en el portapapeles de X11 aunque la
+/// sesión sea Wayland, así que otras apps no ven nada. `wl-copy` publica el
+/// texto en el portapapeles del compositor cuando hay una sesión Wayland.
+fn copy_to_clipboard(ctx: &egui::Context, text: String) {
+    ctx.copy_text(text.clone());
+
+    #[cfg(target_os = "linux")]
+    if std::env::var_os("WAYLAND_DISPLAY").is_some() {
+        copy_to_wayland_clipboard(&text);
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn copy_to_wayland_clipboard(text: &str) {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+
+    let Ok(mut child) = Command::new("wl-copy")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+    else {
+        tracing::warn!("wl-copy no está disponible; el portapapeles Wayland no se actualizó");
+        return;
+    };
+
+    if let Some(mut stdin) = child.stdin.take() {
+        let _ = stdin.write_all(text.as_bytes());
+    }
+    let _ = child.wait();
+}
+
 /// Si la app se cierra de golpe, el proxy del sistema no puede quedarse puesto:
 /// dejaría al equipo sin red. El enganche de pánico lo restaura.
 fn install_panic_hook() {
@@ -1038,7 +1073,7 @@ impl App {
                     );
                     if server.clicked() {
                         if let Some(addr) = &server_addr {
-                            ui.ctx().copy_text(format!("http://{addr}"));
+                            copy_to_clipboard(ui.ctx(), format!("http://{addr}"));
                             tracing::info!(%addr, "dirección local copiada al portapapeles");
                             self.copied_at = Some(std::time::Instant::now());
                             ui.ctx().request_repaint_after(Duration::from_millis(1700));
@@ -1501,7 +1536,7 @@ impl App {
                     .on_hover_text("Copia todo el registro al portapapeles")
                     .clicked()
                 {
-                    ctx.copy_text(lines.join("\n"));
+                    copy_to_clipboard(ctx, lines.join("\n"));
                     tracing::info!(lineas = lines.len(), "registro copiado al portapapeles");
                     self.log_copied_at = Some(std::time::Instant::now());
                     ctx.request_repaint_after(Duration::from_millis(1700));
