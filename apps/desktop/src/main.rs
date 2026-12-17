@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::Duration;
 
-use eframe::egui::{self, FontFamily, ViewportCommand};
+use eframe::egui::{self, ViewportCommand};
 use upr_proxy_core::{
     Config, Credentials, PortalOutcome, Prefs, ProbeResult, ProbeStatus, ProxyServer, ProxyStats,
     RunningServer, autostart, creds, network, portal, probe, sysproxy,
@@ -16,9 +16,20 @@ use upr_proxy_core::{
 
 mod icon;
 mod logging;
+mod theme;
 mod tray;
+mod widgets;
 
+use theme::{
+    AMBER, AMBER_DARK, AMBER_SOFT, BG, Breakpoint, GRAY, GRAY_LIGHT, GREEN, GREEN_BRIGHT,
+    GREEN_DARK, GREEN_MINT, GREEN_SOFT, HERO_LEFT, HERO_OVERLAP, HERO_RIGHT, MAX_CONTENT, PLATFORM,
+    RED, TEXT, WHITE, bold, medium, semibold,
+};
 use tray::TrayAction;
+use widgets::{
+    PrimaryTone, card, card_header, chip, divider, field_label, locked_note, metric_tile,
+    paint_gradient, primary_button, section_label, soft_button, status_dot, text_input, toggle_row,
+};
 
 const INTRANET_URL: &str = "http://intranet.upr.edu.cu/";
 
@@ -36,33 +47,6 @@ Variables de entorno:
   UPR_PROXY_HIDDEN=1       Equivale a --hidden
   UPR_PROXY_LOG=debug      Nivel de registro (error, warn, info, debug, trace)
 ";
-
-/// Ancho máximo del contenido. En ventanas maximizadas las tarjetas se quedan
-/// centradas en vez de estirarse de borde a borde.
-const MAX_CONTENT: f32 = 1080.0;
-const PAGE_PAD: f32 = 24.0;
-const CARD_GAP: f32 = 18.0;
-/// A partir de este ancho las dos columnas caben con holgura.
-const TWO_COLUMNS_MIN: f32 = 880.0;
-
-// Paleta basada en la app móvil de UPR Proxy.
-const HERO_LEFT: egui::Color32 = egui::Color32::from_rgb(0x0D, 0x3A, 0x22);
-const HERO_RIGHT: egui::Color32 = egui::Color32::from_rgb(0x24, 0x7A, 0x4B);
-const GREEN_DARK: egui::Color32 = egui::Color32::from_rgb(0x12, 0x4A, 0x2D);
-const GREEN: egui::Color32 = egui::Color32::from_rgb(0x1B, 0x7D, 0x47);
-const GREEN_BRIGHT: egui::Color32 = egui::Color32::from_rgb(0x24, 0xA5, 0x5D);
-const GREEN_SOFT: egui::Color32 = egui::Color32::from_rgb(0xEC, 0xF6, 0xF0);
-const GREEN_MINT: egui::Color32 = egui::Color32::from_rgb(0xBF, 0xE6, 0xCE);
-const BORDER: egui::Color32 = egui::Color32::from_rgb(0xE1, 0xEB, 0xE5);
-const BORDER_STRONG: egui::Color32 = egui::Color32::from_rgb(0xD3, 0xE2, 0xD9);
-const BG: egui::Color32 = egui::Color32::from_rgb(0xF4, 0xF7, 0xF5);
-const WHITE: egui::Color32 = egui::Color32::WHITE;
-const TEXT: egui::Color32 = egui::Color32::from_rgb(0x17, 0x25, 0x1D);
-const GRAY: egui::Color32 = egui::Color32::from_rgb(0x5C, 0x6E, 0x64);
-const GRAY_LIGHT: egui::Color32 = egui::Color32::from_rgb(0x89, 0x9A, 0x90);
-const RED: egui::Color32 = egui::Color32::from_rgb(0xC9, 0x3D, 0x2E);
-const AMBER: egui::Color32 = egui::Color32::from_rgb(0xD9, 0x92, 0x23);
-const AMBER_DARK: egui::Color32 = egui::Color32::from_rgb(0x8A, 0x5D, 0x14);
 
 /// Estado que se muestra en la cabecera y en la tarjeta de estado.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -84,6 +68,17 @@ impl Tone {
             Tone::Running => "Conectado",
             Tone::Warning => "Activo con avisos",
             Tone::Error => "Sin conexión",
+        }
+    }
+
+    /// Variante corta para ventanas estrechas.
+    fn short_title(self) -> &'static str {
+        match self {
+            Tone::Idle => "Inactivo",
+            Tone::Busy => "Conectando",
+            Tone::Running => "Conectado",
+            Tone::Warning => "Avisos",
+            Tone::Error => "Error",
         }
     }
 
@@ -181,7 +176,7 @@ fn main() -> eframe::Result {
     install_panic_hook();
 
     #[allow(unused_mut)]
-    let mut inner_size = egui::vec2(960.0, 780.0);
+    let mut inner_size = egui::vec2(1040.0, 820.0);
 
     // Solo en depuración: permite capturar la ventana a otros tamaños.
     #[cfg(debug_assertions)]
@@ -192,7 +187,7 @@ fn main() -> eframe::Result {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size(inner_size)
-            .with_min_inner_size([520.0, 600.0])
+            .with_min_inner_size([460.0, 620.0])
             .with_icon(icon::window_icon())
             .with_visible(!args.hidden)
             .with_title(format!("UPR Proxy {}", env!("CARGO_PKG_VERSION"))),
@@ -289,6 +284,8 @@ struct App {
     busy: Option<&'static str>,
     status: String,
     status_is_error: bool,
+    /// Momento del último «copiado» de la dirección local, para el aviso breve.
+    copied_at: Option<std::time::Instant>,
     logo: egui::TextureHandle,
     tray: Option<tray::Tray>,
     tray_ready: bool,
@@ -300,39 +297,14 @@ struct App {
     #[cfg(debug_assertions)]
     screenshot_path: Option<PathBuf>,
     #[cfg(debug_assertions)]
+    screenshot_start: std::time::Instant,
+    #[cfg(debug_assertions)]
     screenshot_taken: bool,
 }
 
 impl App {
     fn new(cc: &eframe::CreationContext<'_>, args: Args) -> Self {
-        cc.egui_ctx.set_theme(egui::ThemePreference::Light);
-        install_fonts(&cc.egui_ctx);
-        cc.egui_ctx.all_styles_mut(|style| {
-            style.spacing.item_spacing = egui::vec2(8.0, 8.0);
-            style.spacing.button_padding = egui::vec2(14.0, 8.0);
-            style.visuals.panel_fill = BG;
-            style.visuals.window_fill = BG;
-            style.visuals.override_text_color = Some(TEXT);
-            style.visuals.extreme_bg_color = egui::Color32::from_rgb(0xF6, 0xFA, 0xF7);
-            style.visuals.faint_bg_color = egui::Color32::from_rgb(0xF6, 0xFA, 0xF7);
-            style.visuals.selection.bg_fill = GREEN_MINT;
-            style.visuals.selection.stroke = egui::Stroke::new(1.0, GREEN);
-            style.visuals.widgets.noninteractive.bg_stroke = egui::Stroke::new(1.0, BORDER);
-            style.visuals.widgets.inactive.corner_radius = egui::CornerRadius::same(10);
-            style.visuals.widgets.hovered.corner_radius = egui::CornerRadius::same(10);
-            style.visuals.widgets.active.corner_radius = egui::CornerRadius::same(10);
-            style.visuals.widgets.inactive.bg_stroke = egui::Stroke::new(1.0, BORDER_STRONG);
-            style.visuals.widgets.hovered.bg_stroke = egui::Stroke::new(1.0, GREEN_BRIGHT);
-            style.visuals.widgets.active.bg_stroke = egui::Stroke::new(1.0, GREEN);
-            style.text_styles.insert(
-                egui::TextStyle::Body,
-                egui::FontId::new(13.5, FontFamily::Proportional),
-            );
-            style.text_styles.insert(
-                egui::TextStyle::Button,
-                egui::FontId::new(13.5, FontFamily::Proportional),
-            );
-        });
+        theme::install(&cc.egui_ctx);
 
         let (rgba, width, height) = icon::logo_rgba();
         let logo = cc.egui_ctx.load_texture(
@@ -379,6 +351,7 @@ impl App {
             busy: None,
             status: "Pulsa Conectar para empezar.".to_string(),
             status_is_error: false,
+            copied_at: None,
             logo,
             tray: None,
             tray_ready: false,
@@ -389,6 +362,8 @@ impl App {
             started_hidden: args.hidden,
             #[cfg(debug_assertions)]
             screenshot_path: std::env::var_os("UPR_PROXY_SCREENSHOT").map(PathBuf::from),
+            #[cfg(debug_assertions)]
+            screenshot_start: std::time::Instant::now(),
             #[cfg(debug_assertions)]
             screenshot_taken: false,
         };
@@ -552,6 +527,13 @@ impl App {
     /// Guarda las preferencias no secretas. Un fallo aquí no debe molestar al
     /// usuario: solo se registra.
     fn save_prefs(&self) {
+        // El atajo de depuración para capturas no debe tocar las preferencias
+        // reales del usuario.
+        #[cfg(debug_assertions)]
+        if std::env::var_os("UPR_PROXY_AUTOSTART").is_some() {
+            return;
+        }
+
         let prefs = Prefs {
             upstream_host: self.upstream_host.trim().to_string(),
             upstream_port: self.upstream_port.trim().parse().unwrap_or(0),
@@ -671,120 +653,158 @@ impl App {
         }
     }
 
+    /// Medidas de la página según el ancho disponible.
+    fn page_metrics(&self, outer: f32) -> (Breakpoint, f32, f32) {
+        let breakpoint = Breakpoint::of(outer);
+        let page_width = (outer - 2.0 * breakpoint.page_pad()).clamp(280.0, MAX_CONTENT);
+        let offset = ((outer - page_width) / 2.0).max(0.0);
+        (breakpoint, page_width, offset)
+    }
+
     fn header(&self, ui: &mut egui::Ui) {
         let width = ui.available_width();
-        let height = 132.0;
+        let breakpoint = Breakpoint::of(width);
+        let compact = breakpoint.compact();
+        let height = if compact { 118.0 } else { 148.0 };
         let (rect, _) = ui.allocate_exact_size(egui::vec2(width, height), egui::Sense::hover());
+        let painter = ui.painter();
 
-        paint_gradient(ui.painter(), rect, HERO_LEFT, HERO_RIGHT);
-        // Halos decorativos: dan profundidad sin distraer.
-        ui.painter().circle_filled(
-            egui::pos2(rect.right() - 120.0, rect.top() + 10.0),
-            130.0,
-            egui::Color32::from_white_alpha(7),
-        );
-        ui.painter().circle_filled(
-            egui::pos2(rect.right() - 20.0, rect.bottom() - 6.0),
-            72.0,
+        paint_gradient(painter, rect, HERO_LEFT, HERO_RIGHT);
+        painter.circle_filled(
+            egui::pos2(rect.right() - 90.0, rect.top() + 4.0),
+            150.0,
             egui::Color32::from_white_alpha(6),
         );
+        painter.circle_filled(
+            egui::pos2(rect.right() - 24.0, rect.bottom() + 12.0),
+            84.0,
+            egui::Color32::from_white_alpha(5),
+        );
+        painter.circle_stroke(
+            egui::pos2(rect.right() - 230.0, rect.bottom() - 18.0),
+            96.0,
+            egui::Stroke::new(1.0, egui::Color32::from_white_alpha(12)),
+        );
 
-        let content_width = (width.min(MAX_CONTENT) - 2.0 * PAGE_PAD).max(240.0);
-        let content_left = rect.center().x - content_width / 2.0;
+        let (_, page_width, offset) = self.page_metrics(width);
+        let content_left = offset;
         let center_y = rect.center().y;
 
-        // Logo sobre tarjeta blanca.
-        let logo_size = 58.0;
+        let logo_size = if compact { 48.0 } else { 60.0 };
         let logo_rect = egui::Rect::from_center_size(
             egui::pos2(content_left + logo_size / 2.0, center_y),
             egui::vec2(logo_size, logo_size),
         );
-        ui.painter()
-            .rect_filled(logo_rect, egui::CornerRadius::same(16), WHITE);
-        ui.painter().image(
-            self.logo.id(),
-            logo_rect.shrink(6.0),
-            egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
-            egui::Color32::WHITE,
-        );
-
-        // Título y subtítulo.
-        let text_left = logo_rect.right() + 16.0;
-        ui.painter().text(
-            egui::pos2(text_left, center_y - 8.0),
-            egui::Align2::LEFT_CENTER,
-            "UPR Proxy",
-            bold(25.0),
+        painter.rect_filled(
+            logo_rect,
+            egui::CornerRadius::same(if compact { 14 } else { 17 }),
             WHITE,
         );
-        ui.painter().text(
-            egui::pos2(text_left, center_y + 17.0),
-            egui::Align2::LEFT_CENTER,
-            "Universidad de Pinar del Río",
-            medium(12.5),
-            GREEN_MINT,
+        painter.image(
+            self.logo.id(),
+            logo_rect.shrink(if compact { 5.0 } else { 6.0 }),
+            egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
+            WHITE,
         );
 
-        // Píldora de estado alineada al borde derecho del contenido.
-        let tone = self.tone();
-        let title = tone.title();
-        let font = semibold(12.0);
-        let galley = ui
-            .painter()
-            .layout_no_wrap(title.to_owned(), font.clone(), WHITE);
-        let pill_height = 32.0;
-        let pill_width = 24.0 + 4.5 * 2.0 + 8.0 + galley.size().x + 14.0;
-        let pill_rect = egui::Rect::from_min_size(
-            egui::pos2(
-                content_left + content_width - pill_width,
-                center_y - pill_height / 2.0,
-            ),
-            egui::vec2(pill_width, pill_height),
+        let text_left = logo_rect.right() + if compact { 14.0 } else { 16.0 };
+        let title = painter.layout_no_wrap(
+            "UPR Proxy".to_owned(),
+            bold(if compact { 21.0 } else { 26.0 }),
+            WHITE,
         );
-        ui.painter().rect_filled(
+        let needed = text_left + title.size().x + 14.0;
+
+        // Píldora de estado: se acorta y, si no cabe, queda solo el punto.
+        let tone = self.tone();
+        let mut label = if compact {
+            tone.short_title()
+        } else {
+            tone.title()
+        };
+        let mut galley = painter.layout_no_wrap(label.to_owned(), semibold(12.0), WHITE);
+        let mut pill_width = 25.0 + 9.0 + galley.size().x + 14.0;
+        let mut pill_left = content_left + page_width - pill_width;
+
+        if pill_left < needed {
+            label = tone.short_title();
+            galley = painter.layout_no_wrap(label.to_owned(), semibold(12.0), WHITE);
+            pill_width = 25.0 + 9.0 + galley.size().x + 14.0;
+            pill_left = content_left + page_width - pill_width;
+        }
+        if pill_left < needed {
+            label = "";
+            galley = painter.layout_no_wrap(String::new(), semibold(12.0), WHITE);
+            pill_width = 30.0;
+            pill_left = content_left + page_width - pill_width;
+        }
+
+        painter.galley(
+            egui::pos2(text_left, center_y - 9.0 - title.size().y / 2.0),
+            title,
+            WHITE,
+        );
+
+        let subtitle = "Universidad de Pinar del Río";
+        let subtitle_galley = painter.layout_no_wrap(
+            subtitle.to_owned(),
+            medium(if compact { 11.5 } else { 12.5 }),
+            GREEN_MINT,
+        );
+        if text_left + subtitle_galley.size().x <= pill_left - 12.0 {
+            painter.galley(
+                egui::pos2(text_left, center_y + 11.0),
+                subtitle_galley,
+                GREEN_MINT,
+            );
+        }
+
+        let pill_rect = egui::Rect::from_min_size(
+            egui::pos2(pill_left, center_y - 16.0),
+            egui::vec2(pill_width, 32.0),
+        );
+        painter.rect_filled(
             pill_rect,
             egui::CornerRadius::same(100),
             egui::Color32::from_white_alpha(26),
         );
-        ui.painter().rect_stroke(
+        painter.rect_stroke(
             pill_rect,
             egui::CornerRadius::same(100),
             egui::Stroke::new(1.0, egui::Color32::from_white_alpha(34)),
             egui::StrokeKind::Inside,
         );
-        ui.painter().circle_filled(
-            egui::pos2(pill_rect.left() + 15.0, center_y),
-            4.5,
-            tone.hero_dot(),
-        );
-        ui.painter().galley(
-            egui::pos2(pill_rect.left() + 25.0, center_y - galley.size().y / 2.0),
-            galley,
-            WHITE,
-        );
+
+        if label.is_empty() {
+            painter.circle_filled(pill_rect.center(), 5.0, tone.hero_dot());
+        } else {
+            painter.circle_filled(
+                egui::pos2(pill_rect.left() + 15.0, center_y),
+                4.5,
+                tone.hero_dot(),
+            );
+            painter.galley(
+                egui::pos2(pill_rect.left() + 25.0, center_y - galley.size().y / 2.0),
+                galley,
+                WHITE,
+            );
+        }
     }
 
-    fn status_card(&mut self, ui: &mut egui::Ui) {
+    fn connection_card(&mut self, ui: &mut egui::Ui) {
         card(ui, |ui| {
-            section_label(ui, "Estado");
+            section_label(ui, "Estado de la conexión");
+            ui.add_space(10.0);
 
             let tone = self.tone();
-            let dot = tone.dot();
-            let title = tone.title();
-            ui.add_space(8.0);
             ui.horizontal(|ui| {
                 let (rect, _) =
-                    ui.allocate_exact_size(egui::vec2(18.0, 18.0), egui::Sense::hover());
-                ui.painter().circle_filled(
-                    rect.center(),
-                    9.0,
-                    egui::Color32::from_rgba_unmultiplied(dot.r(), dot.g(), dot.b(), 46),
-                );
-                ui.painter().circle_filled(rect.center(), 5.0, dot);
+                    ui.allocate_exact_size(egui::vec2(24.0, 24.0), egui::Sense::hover());
+                status_dot(ui, rect.center(), 7.0, tone.dot(), self.busy.is_some());
                 ui.add_space(2.0);
                 ui.label(
-                    egui::RichText::new(title)
-                        .font(bold(22.0))
+                    egui::RichText::new(tone.title())
+                        .font(bold(23.0))
                         .color(tone.text()),
                 );
                 if self.busy.is_some() {
@@ -799,27 +819,62 @@ impl App {
                     .color(if self.status_is_error { RED } else { GRAY }),
             );
 
+            if self.server.is_some() {
+                ui.add_space(10.0);
+                ui.horizontal_wrapped(|ui| {
+                    let (text, fg, bg) = if self.system_proxy_on {
+                        ("Proxy del sistema activo", GREEN_DARK, GREEN_SOFT)
+                    } else if self.use_system_proxy {
+                        ("Proxy del sistema sin aplicar", AMBER_DARK, AMBER_SOFT)
+                    } else {
+                        ("Solo proxy local", GRAY, BG)
+                    };
+                    chip(ui, text, fg, bg);
+                });
+            }
+
             ui.add_space(16.0);
             divider(ui);
             ui.add_space(16.0);
 
             let running = self.server.is_some();
-            let server = self
+            let server_addr = self
                 .server
                 .as_ref()
-                .map(|server| server.local_addr().to_string())
-                .unwrap_or_else(|| "—".to_string());
+                .map(|server| server.local_addr().to_string());
+            let server_value = server_addr.clone().unwrap_or_else(|| "—".to_string());
+            let copied = self
+                .copied_at
+                .is_some_and(|at| at.elapsed() < Duration::from_millis(1600));
+            let server_detail = if running {
+                Some(if copied {
+                    "Copiado"
+                } else {
+                    "Clic para copiar"
+                })
+            } else {
+                None
+            };
+
+            let gap = 10.0;
+            let tile_width = ((ui.available_width() - gap) / 2.0).max(60.0);
             let connections = if running {
-                format!("{} · {} activas", self.stats.connections, self.stats.active)
+                self.stats.connections.to_string()
             } else {
                 "—".to_string()
             };
-            let data = if running {
-                format!(
-                    "↓ {}   ↑ {}",
-                    format_bytes(self.stats.bytes_down),
-                    format_bytes(self.stats.bytes_up)
-                )
+            let connections_detail = if running {
+                Some(format!("{} activas", self.stats.active))
+            } else {
+                None
+            };
+            let down = if running {
+                format!("↓ {}", format_bytes(self.stats.bytes_down))
+            } else {
+                "—".to_string()
+            };
+            let up = if running {
+                format!("↑ {}", format_bytes(self.stats.bytes_up))
             } else {
                 "—".to_string()
             };
@@ -829,92 +884,84 @@ impl App {
                 "—".to_string()
             };
 
-            let tile_width = (ui.available_width() - CARD_GAP) / 2.0;
             egui::Grid::new("metricas")
                 .num_columns(2)
-                .spacing([CARD_GAP, CARD_GAP])
+                .spacing([gap, gap])
                 .show(ui, |ui| {
-                    metric_tile(ui, "Servidor local", &server, tile_width);
-                    metric_tile(ui, "Conexiones", &connections, tile_width);
+                    let server = metric_tile(
+                        ui,
+                        tile_width,
+                        "Servidor local",
+                        &server_value,
+                        server_detail,
+                        running,
+                    );
+                    if server.clicked() {
+                        if let Some(addr) = &server_addr {
+                            ui.ctx().copy_text(format!("http://{addr}"));
+                            self.copied_at = Some(std::time::Instant::now());
+                            ui.ctx().request_repaint_after(Duration::from_millis(1700));
+                        }
+                    }
+                    metric_tile(
+                        ui,
+                        tile_width,
+                        "Conexiones",
+                        &connections,
+                        connections_detail.as_deref(),
+                        false,
+                    );
                     ui.end_row();
-                    metric_tile(ui, "Tráfico", &data, tile_width);
-                    metric_tile(ui, "Tiempo activo", &uptime, tile_width);
+                    metric_tile(ui, tile_width, "Tráfico", &down, Some(&up), false);
+                    metric_tile(ui, tile_width, "Tiempo activo", &uptime, None, false);
                     ui.end_row();
                 });
 
-            ui.add_space(20.0);
-            self.primary_button(ui);
+            ui.add_space(18.0);
+            let response = primary_button(
+                ui,
+                if running { "Desconectar" } else { "Conectar" },
+                if running {
+                    PrimaryTone::Disconnect
+                } else {
+                    PrimaryTone::Connect
+                },
+                self.busy.is_none(),
+            );
+            if response.clicked() {
+                if running {
+                    self.stop();
+                } else {
+                    self.start();
+                }
+            }
+
             ui.add_space(10.0);
             self.quick_actions(ui);
         });
     }
 
-    fn primary_button(&mut self, ui: &mut egui::Ui) {
-        let running = self.server.is_some();
-        let idle = self.busy.is_none();
-        let (label, fill) = if running {
-            ("Desconectar", RED)
-        } else {
-            ("Conectar", GREEN)
-        };
-
-        let button =
-            egui::Button::new(egui::RichText::new(label).font(semibold(15.5)).color(WHITE))
-                .fill(fill)
-                .stroke(egui::Stroke::NONE)
-                .corner_radius(15);
-
-        let clicked = ui
-            .add_enabled_ui(idle, |ui| {
-                ui.add_sized([ui.available_width(), 50.0], button)
-                    .on_hover_cursor(egui::CursorIcon::PointingHand)
-                    .clicked()
-            })
-            .inner;
-
-        if clicked {
-            if running {
-                self.stop();
-            } else {
-                self.start();
-            }
-        }
-    }
-
     fn quick_actions(&mut self, ui: &mut egui::Ui) {
         let idle = self.busy.is_none();
-        let gap = 10.0;
+        let gap = 8.0;
         let width = ((ui.available_width() - 2.0 * gap) / 3.0).max(60.0);
 
         ui.horizontal(|ui| {
-            let probar = action_button("Probar", width);
-            if ui
-                .add_enabled(idle, probar)
-                .on_hover_text("Comprueba DNS, TCP y credenciales contra el proxy UPR")
-                .clicked()
-            {
+            let probe = soft_button(ui, width, 38.0, "Probar", idle)
+                .on_hover_text("Comprueba DNS, TCP y credenciales contra el proxy UPR");
+            if probe.clicked() {
                 self.probe();
             }
 
-            ui.add_space(gap - ui.spacing().item_spacing.x);
-
-            let portal = action_button("Portal", width);
-            if ui
-                .add_enabled(idle, portal)
-                .on_hover_text("Inicia sesión en el portal cautivo del campus")
-                .clicked()
-            {
+            let portal = soft_button(ui, width, 38.0, "Portal", idle)
+                .on_hover_text("Inicia sesión en el portal cautivo del campus");
+            if portal.clicked() {
                 self.portal_login();
             }
 
-            ui.add_space(gap - ui.spacing().item_spacing.x);
-
-            let intranet = action_button("Intranet", width);
-            if ui
-                .add_enabled(true, intranet)
-                .on_hover_text("Abre la intranet de la UPR en el navegador")
-                .clicked()
-            {
+            let intranet = soft_button(ui, width, 38.0, "Intranet", true)
+                .on_hover_text("Abre la intranet de la UPR en el navegador");
+            if intranet.clicked() {
                 if let Err(error) = open_url(INTRANET_URL) {
                     self.fail(error);
                 }
@@ -922,135 +969,123 @@ impl App {
         });
     }
 
-    fn config_card(&mut self, ui: &mut egui::Ui) {
+    fn account_card(&mut self, ui: &mut egui::Ui) {
         let running = self.server.is_some();
 
         card(ui, |ui| {
-            ui.label(
-                egui::RichText::new("Configuración")
-                    .font(bold(17.0))
-                    .color(GREEN_DARK),
-            );
-            ui.add_space(2.0);
-            ui.label(
-                egui::RichText::new("Credenciales y servidor del proxy.")
-                    .font(medium(12.0))
-                    .color(GRAY),
-            );
+            card_header(ui, "Cuenta", "Credenciales del portal de la UPR");
 
             if running {
-                ui.add_space(14.0);
-                egui::Frame::NONE
-                    .fill(egui::Color32::from_rgb(0xFD, 0xF6, 0xE7))
-                    .corner_radius(12)
-                    .inner_margin(egui::Margin::symmetric(12, 9))
-                    .show(ui, |ui| {
-                        ui.set_width(ui.available_width());
-                        ui.label(
-                            egui::RichText::new(
-                                "El proxy está activo. Deténlo para editar estos campos.",
-                            )
-                            .font(medium(11.5))
-                            .color(egui::Color32::from_rgb(0x8A, 0x5D, 0x14)),
-                        );
-                    });
+                ui.add_space(12.0);
+                locked_note(ui, "El proxy está activo. Deténlo para editar la cuenta.");
             }
 
-            ui.add_space(18.0);
+            ui.add_space(16.0);
             ui.add_enabled_ui(!running, |ui| {
-                section_label(ui, "Cuenta");
-                ui.add_space(8.0);
-
                 field_label(ui, "Usuario del portal");
-                ui.add_sized(
-                    [ui.available_width(), 38.0],
-                    egui::TextEdit::singleline(&mut self.user)
-                        .hint_text("usuario")
-                        .margin(egui::Margin::symmetric(12, 9)),
+                text_input(
+                    ui,
+                    [ui.available_width(), 42.0],
+                    &mut self.user,
+                    "usuario",
+                    false,
                 );
 
-                ui.add_space(9.0);
+                ui.add_space(10.0);
                 field_label(ui, "Contraseña");
+                let available = ui.available_width();
+                let toggle_width = 76.0;
                 ui.horizontal(|ui| {
-                    let button_width = 84.0;
-                    let gap = ui.spacing().item_spacing.x;
-                    ui.add_sized(
-                        [ui.available_width() - button_width - gap, 38.0],
-                        egui::TextEdit::singleline(&mut self.password)
-                            .password(!self.show_password)
-                            .hint_text("contraseña")
-                            .margin(egui::Margin::symmetric(12, 9)),
+                    let input_width = (available - toggle_width - 8.0).max(80.0);
+                    text_input(
+                        ui,
+                        [input_width, 42.0],
+                        &mut self.password,
+                        "contraseña",
+                        !self.show_password,
                     );
-
                     let label = if self.show_password { "Ocultar" } else { "Ver" };
-                    let toggle = egui::Button::new(
-                        egui::RichText::new(label).font(semibold(12.0)).color(GREEN),
-                    )
-                    .fill(GREEN_SOFT)
-                    .stroke(egui::Stroke::NONE)
-                    .corner_radius(10);
-                    if ui
-                        .add_sized([button_width, 38.0], toggle)
-                        .on_hover_cursor(egui::CursorIcon::PointingHand)
-                        .clicked()
-                    {
+                    if soft_button(ui, toggle_width, 42.0, label, true).clicked() {
                         self.show_password = !self.show_password;
                     }
                 });
 
-                ui.add_space(12.0);
-                let save = egui::Button::new(
-                    egui::RichText::new("Guardar credenciales")
-                        .font(semibold(12.5))
-                        .color(GREEN_DARK),
-                )
-                .fill(GREEN_SOFT)
-                .stroke(egui::Stroke::NONE)
-                .corner_radius(12);
+                ui.add_space(14.0);
                 let save_width = ui.available_width();
-                if ui
-                    .add_enabled(
-                        self.busy.is_none(),
-                        save.min_size(egui::vec2(save_width, 38.0)),
-                    )
-                    .on_hover_cursor(egui::CursorIcon::PointingHand)
-                    .clicked()
+                if soft_button(
+                    ui,
+                    save_width,
+                    40.0,
+                    "Guardar credenciales",
+                    self.busy.is_none(),
+                )
+                .clicked()
                 {
                     self.save_credentials();
                 }
+                ui.add_space(6.0);
+                ui.label(
+                    egui::RichText::new("Se guardan en el llavero del sistema.")
+                        .font(medium(10.5))
+                        .color(GRAY_LIGHT),
+                );
+            });
+        });
+    }
 
-                ui.add_space(18.0);
-                divider(ui);
-                ui.add_space(15.0);
+    fn network_card(&mut self, ui: &mut egui::Ui) {
+        let running = self.server.is_some();
 
-                section_label(ui, "Servidor");
-                ui.add_space(8.0);
+        card(ui, |ui| {
+            card_header(ui, "Red", "Servidor de la UPR y puerto local");
 
+            if running {
+                ui.add_space(12.0);
+                locked_note(ui, "Detén el proxy para cambiar el servidor o los puertos.");
+            }
+
+            ui.add_space(16.0);
+            ui.add_enabled_ui(!running, |ui| {
                 field_label(ui, "Proxy de la UPR");
+                let available = ui.available_width();
+                let port_width = 84.0;
+                let host_width = (available - port_width - 24.0).max(100.0);
                 ui.horizontal(|ui| {
-                    let gap = ui.spacing().item_spacing.x;
-                    ui.add_sized(
-                        [ui.available_width() - 100.0, 38.0],
-                        egui::TextEdit::singleline(&mut self.upstream_host)
-                            .hint_text("proxy.upr.edu.cu")
-                            .margin(egui::Margin::symmetric(12, 9)),
+                    text_input(
+                        ui,
+                        [host_width, 42.0],
+                        &mut self.upstream_host,
+                        "proxy.upr.edu.cu",
+                        false,
                     );
-                    ui.add_space(gap - ui.spacing().item_spacing.x);
-                    ui.label(egui::RichText::new(":").font(medium(14.0)).color(GRAY));
-                    ui.add_space(gap - ui.spacing().item_spacing.x);
-                    ui.add_sized(
-                        [64.0, 38.0],
-                        egui::TextEdit::singleline(&mut self.upstream_port)
-                            .margin(egui::Margin::symmetric(12, 9)),
+                    ui.label(
+                        egui::RichText::new(":")
+                            .font(medium(14.0))
+                            .color(GRAY_LIGHT),
+                    );
+                    text_input(
+                        ui,
+                        [port_width, 42.0],
+                        &mut self.upstream_port,
+                        "8080",
+                        false,
                     );
                 });
 
-                ui.add_space(9.0);
+                ui.add_space(10.0);
                 field_label(ui, "Puerto local del proxy");
-                ui.add_sized(
-                    [110.0, 38.0],
-                    egui::TextEdit::singleline(&mut self.local_port)
-                        .margin(egui::Margin::symmetric(12, 9)),
+                text_input(ui, [110.0, 42.0], &mut self.local_port, "8081", false);
+                ui.add_space(6.0);
+
+                let local = self.local_port.trim();
+                ui.label(
+                    egui::RichText::new(if local.is_empty() {
+                        "El proxy local escucha en 127.0.0.1.".to_string()
+                    } else {
+                        format!("El proxy local escucha en 127.0.0.1:{local}.")
+                    })
+                    .font(medium(10.5))
+                    .color(GRAY_LIGHT),
                 );
             });
         });
@@ -1065,18 +1100,8 @@ impl App {
         );
 
         card(ui, |ui| {
-            ui.label(
-                egui::RichText::new("Sistema")
-                    .font(bold(17.0))
-                    .color(GREEN_DARK),
-            );
-            ui.add_space(2.0);
-            ui.label(
-                egui::RichText::new("Preferencias de la aplicación.")
-                    .font(medium(12.0))
-                    .color(GRAY),
-            );
-            ui.add_space(14.0);
+            card_header(ui, "Sistema", "Arranque y preferencias de la app");
+            ui.add_space(10.0);
 
             let mut autostart_on = self.autostart;
             if toggle_row(
@@ -1088,7 +1113,6 @@ impl App {
                 new_autostart = autostart_on;
             }
 
-            ui.add_space(4.0);
             toggle_row(
                 ui,
                 &mut self.use_system_proxy,
@@ -1096,7 +1120,6 @@ impl App {
                 "Apunta las apps del sistema al proxy local al conectar",
             );
 
-            ui.add_space(4.0);
             toggle_row(
                 ui,
                 &mut self.portal_on_start,
@@ -1104,7 +1127,6 @@ impl App {
                 "Si el proxy no responde, autentica el portal (red 10.2.x.x)",
             );
 
-            ui.add_space(4.0);
             toggle_row(
                 ui,
                 &mut self.close_to_tray,
@@ -1125,6 +1147,55 @@ impl App {
         if after != before {
             self.save_prefs();
         }
+    }
+
+    /// Página completa: cabecera y tarjetas en una o dos columnas.
+    fn page(&mut self, ui: &mut egui::Ui) {
+        self.header(ui);
+        ui.add_space(-HERO_OVERLAP);
+
+        let outer = ui.available_width();
+        let (breakpoint, page_width, offset) = self.page_metrics(outer);
+
+        ui.horizontal_top(|ui| {
+            ui.add_space(offset);
+            ui.vertical(|ui| {
+                ui.set_width(page_width);
+
+                if breakpoint.compact() {
+                    self.connection_card(ui);
+                    ui.add_space(breakpoint.gap());
+                    self.account_card(ui);
+                    ui.add_space(breakpoint.gap());
+                    self.network_card(ui);
+                    ui.add_space(breakpoint.gap());
+                    self.system_card(ui);
+                } else {
+                    let columns = page_width - breakpoint.gap();
+                    let left = (columns * 0.45).round();
+                    let right = columns - left;
+
+                    ui.horizontal_top(|ui| {
+                        ui.vertical(|ui| {
+                            ui.set_width(left);
+                            self.connection_card(ui);
+                            ui.add_space(breakpoint.gap());
+                            self.system_card(ui);
+                        });
+                        ui.add_space(breakpoint.gap());
+                        ui.vertical(|ui| {
+                            ui.set_width(right);
+                            self.account_card(ui);
+                            ui.add_space(breakpoint.gap());
+                            self.network_card(ui);
+                        });
+                    });
+                }
+
+                self.footer(ui);
+                ui.add_space(28.0);
+            });
+        });
     }
 
     fn apply_autostart(&mut self, enabled: bool) {
@@ -1224,17 +1295,18 @@ impl App {
     }
 
     fn footer(&self, ui: &mut egui::Ui) {
-        ui.add_space(18.0);
+        ui.add_space(22.0);
         ui.vertical_centered(|ui| {
             ui.label(
                 egui::RichText::new("Idea y desarrollo: @storm2801")
                     .font(medium(10.5))
                     .color(GRAY),
             );
-            ui.add_space(1.0);
+            ui.add_space(2.0);
             ui.label(
                 egui::RichText::new(format!(
-                    "UPR Proxy para escritorio · versión {}",
+                    "UPR Proxy para escritorio · {} · versión {}",
+                    PLATFORM,
                     env!("CARGO_PKG_VERSION")
                 ))
                 .font(medium(10.0))
@@ -1272,51 +1344,19 @@ impl eframe::App for App {
         egui::CentralPanel::default()
             .frame(egui::Frame::NONE.fill(BG))
             .show(ui, |ui| {
-                egui::ScrollArea::vertical()
-                    .auto_shrink([false, false])
-                    .show(ui, |ui| {
-                        self.header(ui);
-                        ui.add_space(-30.0);
-
-                        let outer = ui.available_width();
-                        let page_width = (outer.min(MAX_CONTENT) - 2.0 * PAGE_PAD).max(280.0);
-                        let offset = ((outer - page_width) / 2.0).max(0.0);
-
-                        ui.horizontal_top(|ui| {
-                            ui.add_space(offset);
-                            ui.vertical(|ui| {
-                                ui.set_width(page_width);
-
-                                if page_width >= TWO_COLUMNS_MIN {
-                                    let columns_width = page_width - CARD_GAP;
-                                    let left_width = columns_width * 0.45;
-                                    let right_width = columns_width - left_width;
-                                    ui.horizontal_top(|ui| {
-                                        ui.vertical(|ui| {
-                                            ui.set_width(left_width);
-                                            self.status_card(ui);
-                                            ui.add_space(14.0);
-                                            self.system_card(ui);
-                                        });
-                                        ui.add_space(CARD_GAP);
-                                        ui.vertical(|ui| {
-                                            ui.set_width(right_width);
-                                            self.config_card(ui);
-                                        });
-                                    });
-                                } else {
-                                    self.status_card(ui);
-                                    ui.add_space(14.0);
-                                    self.config_card(ui);
-                                    ui.add_space(14.0);
-                                    self.system_card(ui);
-                                }
-
-                                self.footer(ui);
-                                ui.add_space(26.0);
-                            });
-                        });
-                    });
+                #[allow(unused_mut)]
+                let mut area = egui::ScrollArea::vertical().auto_shrink([false, false]);
+                // Solo en depuración: permite capturar la página desplazada.
+                #[cfg(debug_assertions)]
+                if let Some(offset) = std::env::var("UPR_PROXY_SCROLL_Y")
+                    .ok()
+                    .and_then(|value| value.parse::<f32>().ok())
+                {
+                    area = area.vertical_scroll_offset(offset);
+                }
+                area.show(ui, |ui| {
+                    self.page(ui);
+                });
             });
 
         if self.busy.is_some() {
@@ -1346,6 +1386,18 @@ impl App {
         let Some(path) = self.screenshot_path.clone() else {
             return;
         };
+
+        // Deja pasar unos fotogramas para que el estado asíncrono (conexión,
+        // métricas) se asiente antes de capturar.
+        let delay = std::env::var("UPR_PROXY_SCREENSHOT_DELAY_MS")
+            .ok()
+            .and_then(|value| value.parse::<u64>().ok())
+            .map_or(Duration::from_millis(250), Duration::from_millis);
+        let elapsed = self.screenshot_start.elapsed();
+        if elapsed < delay {
+            ctx.request_repaint_after(delay - elapsed);
+            return;
+        }
 
         self.screenshot_taken = true;
         ctx.request_screenshot(move |image| {
@@ -1378,215 +1430,6 @@ impl Drop for App {
         // Si por cualquier motivo el proxy del sistema seguía puesto, se quita.
         restore_system_proxy();
     }
-}
-
-/// Registra Inter en tres pesos reales. La fuente por defecto de egui solo
-/// trae una variante fina, sin negrita.
-fn install_fonts(ctx: &egui::Context) {
-    let mut fonts = egui::FontDefinitions::default();
-    let faces: [(&str, &[u8]); 4] = [
-        (
-            "inter-regular",
-            include_bytes!("../assets/fonts/Inter-Regular.ttf"),
-        ),
-        (
-            "inter-medium",
-            include_bytes!("../assets/fonts/Inter-Medium.ttf"),
-        ),
-        (
-            "inter-semibold",
-            include_bytes!("../assets/fonts/Inter-SemiBold.ttf"),
-        ),
-        (
-            "inter-bold",
-            include_bytes!("../assets/fonts/Inter-Bold.ttf"),
-        ),
-    ];
-
-    for (name, bytes) in faces {
-        fonts
-            .font_data
-            .insert(name.to_owned(), egui::FontData::from_static(bytes).into());
-    }
-
-    fonts
-        .families
-        .entry(FontFamily::Proportional)
-        .or_default()
-        .insert(0, "inter-regular".to_owned());
-    fonts.families.insert(
-        FontFamily::Name("medium".into()),
-        vec!["inter-medium".to_owned()],
-    );
-    fonts.families.insert(
-        FontFamily::Name("semibold".into()),
-        vec!["inter-semibold".to_owned()],
-    );
-    fonts.families.insert(
-        FontFamily::Name("bold".into()),
-        vec!["inter-bold".to_owned()],
-    );
-
-    ctx.set_fonts(fonts);
-}
-
-fn medium(size: f32) -> egui::FontId {
-    egui::FontId::new(size, FontFamily::Name("medium".into()))
-}
-
-fn semibold(size: f32) -> egui::FontId {
-    egui::FontId::new(size, FontFamily::Name("semibold".into()))
-}
-
-fn bold(size: f32) -> egui::FontId {
-    egui::FontId::new(size, FontFamily::Name("bold".into()))
-}
-
-fn paint_gradient(
-    painter: &egui::Painter,
-    rect: egui::Rect,
-    left: egui::Color32,
-    right: egui::Color32,
-) {
-    let mut mesh = egui::epaint::Mesh::default();
-    mesh.colored_vertex(rect.left_top(), left);
-    mesh.colored_vertex(rect.right_top(), right);
-    mesh.colored_vertex(rect.right_bottom(), right);
-    mesh.colored_vertex(rect.left_bottom(), left);
-    mesh.add_triangle(0, 1, 2);
-    mesh.add_triangle(0, 2, 3);
-    painter.add(egui::Shape::mesh(mesh));
-}
-
-fn card<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
-    egui::Frame::NONE
-        .fill(WHITE)
-        .corner_radius(18)
-        .inner_margin(egui::Margin::same(20))
-        .stroke(egui::Stroke::new(1.0, BORDER))
-        .shadow(egui::epaint::Shadow {
-            offset: [0, 5],
-            blur: 18,
-            spread: 0,
-            color: egui::Color32::from_black_alpha(14),
-        })
-        .show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            add(ui)
-        })
-        .inner
-}
-
-fn section_label(ui: &mut egui::Ui, text: &str) {
-    ui.label(
-        egui::RichText::new(text.to_uppercase())
-            .font(semibold(10.5))
-            .color(GRAY_LIGHT)
-            .extra_letter_spacing(1.1),
-    );
-}
-
-fn field_label(ui: &mut egui::Ui, text: &str) {
-    ui.label(egui::RichText::new(text).font(medium(11.5)).color(GRAY));
-    ui.add_space(2.0);
-}
-
-fn divider(ui: &mut egui::Ui) {
-    let width = ui.available_width();
-    let (rect, _) = ui.allocate_exact_size(egui::vec2(width, 1.0), egui::Sense::hover());
-    ui.painter().rect_filled(rect, 0, BORDER);
-}
-
-fn metric_tile(ui: &mut egui::Ui, label: &str, value: &str, width: f32) {
-    egui::Frame::NONE
-        .fill(egui::Color32::from_rgb(0xF6, 0xFA, 0xF7))
-        .corner_radius(13)
-        .inner_margin(egui::Margin::symmetric(12, 10))
-        .show(ui, |ui| {
-            ui.set_min_width((width - 24.0).max(40.0));
-            ui.vertical(|ui| {
-                ui.label(
-                    egui::RichText::new(label.to_uppercase())
-                        .font(semibold(9.0))
-                        .color(GRAY_LIGHT)
-                        .extra_letter_spacing(0.6),
-                );
-                ui.add_space(2.0);
-                ui.label(egui::RichText::new(value).font(semibold(13.5)).color(TEXT));
-            });
-        });
-}
-
-/// Interruptor con etiqueta y explicación. Devuelve `true` si cambió.
-fn toggle_row(ui: &mut egui::Ui, value: &mut bool, label: &str, hint: &str) -> bool {
-    let mut changed = false;
-
-    ui.horizontal(|ui| {
-        let (rect, response) = ui.allocate_exact_size(egui::vec2(40.0, 22.0), egui::Sense::click());
-
-        let t = ui.ctx().animate_bool(response.id.with("estado"), *value);
-        let track = rect.shrink2(egui::vec2(0.0, 2.0));
-        let off = egui::Color32::from_rgb(0xD5, 0xE1, 0xD9);
-        ui.painter().rect_filled(
-            track,
-            egui::CornerRadius::same(10),
-            mix_color(off, GREEN, t),
-        );
-
-        let radius = 8.0;
-        let knob_x = egui::lerp(
-            (track.left() + radius + 2.0)..=(track.right() - radius - 2.0),
-            t,
-        );
-        ui.painter()
-            .circle_filled(egui::pos2(knob_x, track.center().y), radius, WHITE);
-
-        ui.add_space(4.0);
-        ui.vertical(|ui| {
-            let label_response = ui.add(
-                egui::Label::new(egui::RichText::new(label).font(medium(12.5)).color(TEXT))
-                    .sense(egui::Sense::click()),
-            );
-            ui.label(
-                egui::RichText::new(hint)
-                    .font(medium(10.5))
-                    .color(GRAY_LIGHT),
-            );
-
-            if response.clicked() || label_response.clicked() {
-                *value = !*value;
-                changed = true;
-                ui.ctx().request_repaint();
-            }
-        });
-    });
-
-    changed
-}
-
-fn mix_color(from: egui::Color32, to: egui::Color32, t: f32) -> egui::Color32 {
-    let t = t.clamp(0.0, 1.0);
-    let blend = |a: u8, b: u8| (a as f32 + (b as f32 - a as f32) * t).round() as u8;
-    egui::Color32::from_rgb(
-        blend(from.r(), to.r()),
-        blend(from.g(), to.g()),
-        blend(from.b(), to.b()),
-    )
-}
-
-fn action_button(label: &str, width: f32) -> egui::Button<'static> {
-    egui::Button::new(
-        egui::RichText::new(label)
-            .font(semibold(12.5))
-            .color(GREEN_DARK),
-    )
-    .fill(GREEN_SOFT)
-    .stroke(egui::Stroke::new(
-        1.0,
-        egui::Color32::from_rgb(0xDD, 0xEE, 0xE4),
-    ))
-    .corner_radius(12)
-    .min_size(egui::vec2(width, 38.0))
 }
 
 fn format_bytes(bytes: u64) -> String {

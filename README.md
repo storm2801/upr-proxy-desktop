@@ -160,9 +160,12 @@ datos transferidos y el tiempo activo.
   salir.
 
 La interfaz de escritorio comparte la identidad visual de la app móvil (logo,
-verde, tarjetas), pero usa un diseño de ventana: cabecera con degradado, dos
-columnas que se centran al maximizar, tipografía Inter, métricas en cuadrícula e
-interruptores para las preferencias del sistema.
+verde, tarjetas), pero usa un diseño de ventana: cabecera con degradado, tarjetas
+separadas de Cuenta, Red y Sistema, tipografía Inter, métricas en cuadrícula,
+interruptores para las preferencias del sistema y copia de la dirección local con
+un clic. La disposición es adaptable: una columna en ventanas estrechas (desde
+460 px de ancho) y dos columnas centradas a partir de 900 px, con un ancho
+máximo de 1180 px en pantallas grandes.
 
 ### Bandeja y arranque automático
 

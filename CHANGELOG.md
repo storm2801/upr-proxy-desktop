@@ -3,6 +3,19 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Versionado semántico independiente del repositorio Android.
 
+## [Sin publicar]
+
+### Cambiado
+
+- Interfaz de escritorio rediseñada: tema y widgets compartidos (`theme.rs`,
+  `widgets.rs`), cabecera adaptable con píldora de estado, tarjetas separadas de
+  Cuenta, Red y Sistema, campos con foco visible, interruptores de fila completa
+  y copia de la dirección local con un clic.
+- La ventana se adapta desde 460 px de ancho: una columna en ventanas estrechas
+  y dos columnas centradas a partir de 900 px, con ancho máximo de 1180 px en
+  pantallas grandes.
+- `docs/captura.png` actualizada con la nueva interfaz.
+
 ## [0.1.5] - 2026-12-16
 
 ### Corregido
