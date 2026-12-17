@@ -16,7 +16,6 @@ name = "upr-proxy-desktop"
 path = "src/main.rs"
 
 [dependencies]
-slint = { version = "1.19", features = ["image-default-formats"] }
 tokio.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
@@ -25,6 +24,14 @@ upr-proxy-app.workspace = true
 
 [build-dependencies]
 slint-build = "1.19"
+
+# En Windows solo se compila el renderizador por software: reduce el tamaño
+# del ejecutable y evita depender de controladores OpenGL.
+[target.'cfg(windows)'.dependencies]
+slint = { version = "1.19", default-features = false, features = ["compat-1-2", "backend-default", "renderer-software", "system-tray"] }
+
+[target.'cfg(not(windows))'.dependencies]
+slint = { version = "1.19", default-features = false, features = ["compat-1-2", "backend-default", "renderer-femtovg", "renderer-software", "system-tray"] }
 
 [target.'cfg(windows)'.build-dependencies]
 winresource = "0.1"
