@@ -4374,7 +4374,7 @@ checksum = "8ecb6da28b8a351d773b68d5825ac39017e680750f980f3a1a85cd8dd28a47c1"
 
 [[package]]
 name = "upr-proxy-cli"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "clap",
  "tokio",
@@ -4385,7 +4385,7 @@ dependencies = [
 
 [[package]]
 name = "upr-proxy-core"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "base64 0.22.1",
  "if-addrs",
@@ -4401,7 +4401,7 @@ dependencies = [
 
 [[package]]
 name = "upr-proxy-desktop"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "eframe",
  "image",

@@ -3,6 +3,18 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Versionado semántico independiente del repositorio Android.
 
+## [0.1.8] - 2026-12-17
+
+### Cambiado
+
+- El registro ya no se escribe en archivos: solo vive en memoria durante la
+  sesión y se muestra con el botón «Registro». Se eliminó el botón «Abrir
+  carpeta» y la ruta del archivo.
+- La tarjeta Red ya no muestra el puerto local del proxy: la app usa siempre
+  `127.0.0.1:8081` para el proxy local que configura en el sistema.
+- El pie de la ventana muestra solo «UPR Proxy Desktop», el sistema operativo
+  y la versión, sin créditos personales.
+
 ## [0.1.7] - 2026-12-17
 
 ### Añadido
