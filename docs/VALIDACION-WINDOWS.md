@@ -50,6 +50,28 @@ Windows 10 y Windows 11, en 64 bits (`x64`) y 32 bits (`x86`).
 - [ ] Con `--hidden` (o `UPR_PROXY_HIDDEN=1`) arranca oculto en la bandeja con
       el proxy conectado.
 
+## Captura transparente (TUN)
+
+- [ ] El instalador y el ZIP portable incluyen `wintun.dll` junto a
+      `upr-proxy-desktop.exe`.
+- [ ] Con «Capturar tráfico de todas las apps» activado, al pulsar «Conectar»
+      Windows muestra el aviso de UAC; cancelarlo muestra un error claro y no
+      deja rutas ni procesos abiertos.
+- [ ] Aceptando UAC, el estado muestra «Captura transparente activada» y el
+      navegador y apps que ignoran el proxy (por ejemplo Telegram) navegan por
+      el proxy de la UPR.
+- [ ] HTTP plano, HTTPS con SNI y Telegram funcionan; las redes locales
+      (`10.0.0.0/8`, `192.168.0.0/16`, etc.) siguen accesibles directamente.
+- [ ] «Desconectar» cierra el ayudante y quita las rutas `10.10.10.1`; el
+      tráfico directo vuelve a la normalidad.
+- [ ] Matar el proceso `upr-proxy-desktop.exe` elevado desde el Administrador
+      de tareas no deja rutas `0.0.0.0/1` ni `128.0.0.0/1` (el vigilante las
+      borra) ni procesos huérfanos.
+- [ ] Con credenciales incorrectas no se muestra «Conectado» ni se captura
+      tráfico.
+- [ ] Probar en x64 y x86; anotar cualquier antivirus/firewall que bloquee la
+      carga de `wintun.dll` o `route.exe`.
+
 ## Registro y «Acerca de»
 
 - [ ] «Registro» abre el panel superpuesto con los mensajes de la sesión.

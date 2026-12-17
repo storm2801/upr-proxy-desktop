@@ -5,7 +5,6 @@ use tokio::io::{AsyncRead, AsyncReadExt};
 /// Tope para evitar que un cliente malicioso agote la memoria.
 const MAX_HEAD: usize = 64 * 1024;
 const HEAD_END: &[u8] = b"\r\n\r\n";
-#[cfg(any(target_os = "linux", test))]
 const MAX_CLIENT_HELLO: usize = 64 * 1024;
 
 /// Lee una cabecera HTTP completa.
@@ -49,7 +48,6 @@ fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
 }
 
 /// Primeros bytes de una conexión capturada por iptables.
-#[cfg(any(target_os = "linux", test))]
 pub(crate) enum InitialRecord {
     /// Registro TLS completo y bytes leídos de más.
     Tls { hello: Vec<u8>, leftover: Vec<u8> },
@@ -62,7 +60,6 @@ pub(crate) enum InitialRecord {
 /// No todo lo que usa ese puerto es TLS. Un cliente VPN puede hablar su
 /// propio protocolo ahí; esos bytes se devuelven sin interpretar para que se
 /// reenvíen al destino original y la conexión no se rompa.
-#[cfg(any(target_os = "linux", test))]
 pub(crate) async fn read_initial_record<S>(stream: &mut S) -> io::Result<InitialRecord>
 where
     S: AsyncRead + Unpin,
@@ -120,7 +117,6 @@ where
 }
 
 /// Extrae el nombre de la extensión SNI de un `ClientHello` TLS.
-#[cfg(any(target_os = "linux", test))]
 pub(crate) fn tls_sni(record: &[u8]) -> Option<String> {
     if record.len() < 5 || record[0] != 0x16 {
         return None;
@@ -154,10 +150,10 @@ pub(crate) fn tls_sni(record: &[u8]) -> Option<String> {
             return None;
         }
 
-        if kind == 0x0000 {
-            if let Some(name) = server_name(hello, pos, pos + length) {
-                return Some(name);
-            }
+        if kind == 0x0000
+            && let Some(name) = server_name(hello, pos, pos + length)
+        {
+            return Some(name);
         }
         pos += length;
     }
@@ -165,7 +161,6 @@ pub(crate) fn tls_sni(record: &[u8]) -> Option<String> {
     None
 }
 
-#[cfg(any(target_os = "linux", test))]
 fn server_name(hello: &[u8], start: usize, end: usize) -> Option<String> {
     // La longitud de ServerNameList no cuenta sus propios dos bytes.
     let mut pos = start.checked_add(2)?;
@@ -195,14 +190,12 @@ fn server_name(hello: &[u8], start: usize, end: usize) -> Option<String> {
     None
 }
 
-#[cfg(any(target_os = "linux", test))]
 fn u16_at(bytes: &[u8], pos: usize) -> Option<u16> {
     let pair = bytes.get(pos..pos.checked_add(2)?)?;
     Some(u16::from_be_bytes([pair[0], pair[1]]))
 }
 
 /// Sólo nombres que se puedan enviar con seguridad al proxy de la UPR.
-#[cfg(any(target_os = "linux", test))]
 fn plausible_host(name: &str) -> bool {
     if name.is_empty() || name.len() > 253 || name.starts_with('.') || name.ends_with('.') {
         return false;

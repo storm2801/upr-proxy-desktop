@@ -47,10 +47,13 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 [Files]
 Source: "..\..\target\x86_64-pc-windows-msvc\release\{#AppExeName}"; DestDir: "{app}"; Flags: ignoreversion; Check: IsWin64
 Source: "..\..\target\x86_64-pc-windows-msvc\release\{#CliExeName}"; DestDir: "{app}"; Flags: ignoreversion; Check: IsWin64
+Source: "..\..\target\x86_64-pc-windows-msvc\release\wintun.dll"; DestDir: "{app}"; Flags: ignoreversion; Check: IsWin64
 Source: "..\..\target\i686-pc-windows-msvc\release\{#AppExeName}"; DestDir: "{app}"; Flags: ignoreversion; Check: not IsWin64
 Source: "..\..\target\i686-pc-windows-msvc\release\{#CliExeName}"; DestDir: "{app}"; Flags: ignoreversion; Check: not IsWin64
+Source: "..\..\target\i686-pc-windows-msvc\release\wintun.dll"; DestDir: "{app}"; Flags: ignoreversion; Check: not IsWin64
 Source: "..\..\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
+Source: "WINTUN-LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExeName}"; WorkingDir: "{app}"

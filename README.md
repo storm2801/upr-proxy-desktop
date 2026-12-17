@@ -35,6 +35,7 @@ firmado queda para la siguiente versión.
 - [x] Auto-login del portal cautivo
 - [x] Ventana gráfica con estado, métricas y accesos rápidos
 - [x] Activación y restauración del proxy del sistema
+- [x] Captura transparente de todas las apps en Windows y macOS (túnel TUN con `wintun.dll`/`utun`) y en Linux (`iptables`)
 - [x] Bandeja del sistema con menú rápido
 - [x] Arranque automático al iniciar sesión (macOS, GNOME, Windows)
 - [x] Instaladores: PKG/DMG en macOS, `.deb` en Linux y Setup `.exe` en Windows
@@ -120,6 +121,14 @@ desinstalador. El mismo instalador instala x64 en Windows de 64 bits y x86 en
 Windows de 32 bits. También hay ZIP portables `upr-proxy-desktop-windows-x86_64.zip`
 y `upr-proxy-desktop-windows-i686.zip`. Requiere Windows 10 u 11 (x64 o 32 bits).
 
+El instalador y los ZIP portables incluyen `wintun.dll` (Wintun 0.14.1 de
+WireGuard LLC; ver `WINTUN-LICENSE.txt`) junto al ejecutable. Es necesario para
+el túnel TUN de la captura transparente. Al conectar con la captura activa,
+Windows pedirá permisos de administrador (UAC). Para ejecutar desde el código
+fuente, copia `wintun.dll` junto al `.exe` compilado (por ejemplo en
+`target\debug\` o `target\release\`). El ayudante carga siempre la DLL desde el
+directorio del ejecutable, nunca desde el directorio de trabajo.
+
 ### Linux
 
 Descarga `upr-proxy-desktop_0.3.0_amd64.deb` e instálalo con:
@@ -152,8 +161,11 @@ datos transferidos y el tiempo activo.
 
 - **Configurar el proxy del sistema al conectar**: apunta HTTP y HTTPS del SO a
   `127.0.0.1:8081` y lo restaura al detener.
-- **Capturar todo el tráfico HTTPS** (Linux): redirige TCP/443 al proxy local
-  para que WhatsApp y Telegram funcionen aunque ignoren el proxy del sistema.
+- **Capturar tráfico de todas las apps** (Windows, macOS y Linux): encadena el
+  tráfico de las aplicaciones y del navegador al proxy de la UPR aunque ignoren
+  el proxy del sistema, como hace la app Android. En Windows y macOS crea un
+  túnel TUN y pide permisos de administrador al conectar; en Linux usa
+  `iptables`/`ip6tables`.
 - **Iniciar sesión en el portal al conectar**: intenta el login cautivo antes de
   usar el proxy.
 - **Probar**: abre un túnel real contra el proxy UPR y clasifica el resultado.
@@ -252,14 +264,67 @@ GNOME:
 gsettings set org.gnome.system.proxy mode none
 ```
 
-## Captura transparente (Linux)
+## Captura transparente
 
 Esta opción hace lo que `VpnService` hace en la app Android: intercepta el
-tráfico sin pedirle a cada app que use un proxy. `iptables` e `ip6tables`
-redirigen TCP al puerto 443 hacia `127.0.0.1:18443`. El proxy local lee el
-nombre del SNI del `ClientHello`, abre un `CONNECT` al proxy de la UPR con ese
-nombre y reenvía el saludo tal cual. No se descifra TLS ni se cambia ninguna
-variable de entorno.
+tráfico sin pedirle a cada app que use un proxy. No es una VPN ni evita las
+restricciones de la red de la UPR: solo encadena las conexiones de todas las
+apps y del navegador al proxy de la UPR, igual que el proxy del sistema.
+
+### Windows y macOS
+
+Al conectar con la opción activada, la app pide permisos de administrador
+(UAC en Windows, contraseña de administrador en macOS) y lanza un ayudante
+elevado con el mismo ejecutable. El ayudante crea un túnel TUN IPv4 y un stack
+de red en espacio de usuario:
+
+- Windows: adaptador WinTun (`wintun.dll`), rutas con `route.exe` y sockets
+  atados a la interfaz física con `IP_UNICAST_IF`.
+- macOS: interfaz `utun`, rutas con `route` y sockets atados a la interfaz
+  física con `IP_BOUND_IF`.
+
+El túnel captura todo el tráfico IPv4 de las apps salvo las redes locales
+(`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `169.254.0.0/16` y
+`224.0.0.0/4`) y rutas puntuales a los DNS del equipo y al proxy de la UPR
+(para que el propio proxy no entre al túnel). Luego:
+
+- TLS con SNI (cualquier puerto): abre un `CONNECT` al proxy de la UPR usando el
+  nombre del SNI. No se descifra TLS.
+- HTTP plano en el puerto 80: reenvía la petición al proxy de la UPR con
+  `Proxy-Authorization`.
+- IPs conocidas de Telegram en el puerto 443: abre el túnel MTProto por el proxy
+  de la UPR (primero la IP literal, luego el alias del centro de datos).
+- TCP que no es TLS ni HTTP (salvo el caso de Telegram): se reenvía directo por
+  la interfaz física para no romper SSH, correo u otros protocolos.
+- UDP: se reenvía directo por la interfaz física. UDP/443 (QUIC) se descarta a
+  propósito para que el navegador vuelva a TLS sobre TCP y pase por el proxy.
+
+Las credenciales viajan sólo por un socket TCP en `127.0.0.1` hasta el ayudante
+y nunca aparecen en la línea de comandos ni en archivos. Un vigilante hijo
+elevado borra las rutas si el ayudante muere de golpe. Al desconectar, el
+ayudante quita las rutas en orden y cierra el TUN.
+
+Limitaciones conocidas de esta captura:
+
+- Sólo IPv4: el tráfico IPv6 no entra al túnel. Si la red ofrece IPv6 y una app
+  lo prefiere, esa conexión puede ir directa.
+- TLS sin SNI (por ejemplo, `https://` con IP literal) y TCP no-TLS que no sea
+  Telegram siguen directo.
+- Si otra VPN o configuración cambia las rutas por defecto, la captura puede
+  rechazarse o dejar de funcionar; desconecta esa VPN antes de usarla.
+- Al conectar se pide permiso de administrador cada vez que se inicia la
+  captura.
+
+Si algo queda a medias tras un cierre forzado, el vigilante lo limpia. En macOS
+puedes comprobar las rutas con `netstat -rn | grep 10.10.10` y en Windows con
+`route print -4`; las rutas del túnel usan `10.10.10.1`/`10.10.10.2`.
+
+### Linux
+
+`iptables` e `ip6tables` redirigen TCP al puerto 443 hacia `127.0.0.1:18443`.
+El proxy local lee el nombre del SNI del `ClientHello`, abre un `CONNECT` al
+proxy de la UPR con ese nombre y reenvía el saludo tal cual. No se descifra TLS
+ni se cambia ninguna variable de entorno.
 
 El tráfico TCP/443 que no es TLS se reenvía directo a su destino original, así
 que los clientes VPN que usan ese puerto siguen funcionando. Las IPs conocidas

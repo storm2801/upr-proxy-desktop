@@ -637,8 +637,8 @@ export component AppWindow inherits Window {
                             }
                         }
                         if UiState.show-transparent-proxy : ToggleRow {
-                            label: "Capturar todo el tráfico HTTPS";
-                            hint: "Como la app Android: WhatsApp y Telegram sin configurar proxy.";
+                            label: "Capturar tráfico de todas las apps";
+                            hint: "Túnel TUN como la app Android. Pide permisos de administrador al conectar.";
                             checked: UiState.transparent-proxy;
                             toggled(v) => {
                                 UiState.transparent-proxy = v;

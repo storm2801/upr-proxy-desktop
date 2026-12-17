@@ -31,7 +31,8 @@ directas al proxy (con `Proxy-Authorization`), porque Squid suele rechazar
 | `crates/core::prefs` | listo | Preferencias no secretas persistentes |
 | `crates/core::upstream` | listo | `CONNECT` + Basic auth, errores tipados |
 | `crates/core::server` | listo | Servidor local HTTP `CONNECT` + SOCKS5 |
-| `crates/core::transparent` | listo | Captura transparente de TLS/443 en Linux |
+| `crates/core::transparent` | listo | Captura transparente: iptables en Linux, sesión TUN en Windows/macOS |
+| `crates/core::tunnel` | listo | Ayudante TUN, stack de red, rutas, IPC y vigilante (Windows/macOS) |
 | `crates/core::telegram` | listo | Traducción de IPs de Telegram a alias de data center |
 | `crates/core::creds` | listo | Llavero del sistema (`keyring`) |
 | `crates/core::portal` | listo | Auto-login del portal cautivo |
@@ -106,8 +107,57 @@ lee el primer registro con `wire::read_initial_record`:
 Un vigilante lanzado con `pkexec` retira las reglas cuando la app termina,
 incluso si muere de golpe. Al desconectar se quitan también desde la app sin
 bloquear la interfaz, y el enganche de pánico y `AppCore::drop` limpian como
-último seguro. En Windows y macOS el módulo compila como no-op y la opción no
-aparece en la interfaz.
+último seguro.
+
+### Captura transparente TUN (Windows y macOS)
+
+En Windows y macOS la captura sigue el modelo de la app Android: un túnel TUN
+IPv4 (`10.10.10.2/24`, puerta de enlace `10.10.10.1`, MTU `1500`) recibe el
+tráfico de las apps y `netstack-smoltcp` lo convierte en flujos TCP y
+datagramas UDP en espacio de usuario. En Windows el TUN usa WinTun
+(`wintun.dll` junto al ejecutable); en macOS usa `utun`.
+
+El enrutado es de prefijos partidos: `0.0.0.0/1` y `128.0.0.0/1` apuntan al TUN
+y tienen más prioridad que la ruta por defecto. Antes se añaden rutas de
+exclusión hacia la puerta de enlace física para `10.0.0.0/8`, `172.16.0.0/12`,
+`192.168.0.0/16`, `169.254.0.0/16`, `224.0.0.0/4`, los servidores DNS del
+equipo y las IPs resueltas del proxy de la UPR (incluida la IP de respaldo
+`10.2.1.80`). Los sockets de salida directa se atan a la interfaz física
+(`IP_UNICAST_IF` en Windows, `IP_BOUND_IF` en macOS) para que no vuelvan a
+entrar al TUN. Windows evita `destination` en la configuración de `tun` para
+que la librería no instale su propia ruta por defecto; las rutas se gestionan
+con `route.exe` y se borran en orden inverso. En macOS se usa `route` y se
+elimina al final la ruta conectada `10.10.10.0/24`.
+
+El reenvío replica la captura de Linux y añade HTTP plano:
+
+- TLS con SNI en cualquier puerto: `CONNECT host:puerto` al proxy de la UPR y
+  reenvío byte a byte sin descifrar.
+- HTTP en el puerto 80: la línea de petición se reescribe a URI absoluta y se
+  envía al proxy con `Proxy-Authorization`.
+- MTProto de Telegram en el 443 (IPs conocidas, sin TLS): se abre por el proxy
+  con `telegram::proxy_targets`.
+- TCP no-TLS que no es Telegram: se reenvía directo por la interfaz física.
+- UDP: se reenvía directo con un socket por flujo; UDP/443 (QUIC) se descarta
+  para forzar el regreso a TLS sobre TCP.
+- IPv6 no se captura; el TUN sólo configura IPv4, como en Android.
+
+El proceso con privilegios es un ayudante separado: la interfaz abre un
+listener TCP en `127.0.0.1:0`, genera un testigo aleatorio y relanza el mismo
+ejecutable con `--capture-helper <puerto> <testigo>` (UAC con `ShellExecuteW
+runas` en Windows; `osascript ... with administrator privileges` en macOS). El
+ayudante se autentica con el testigo, recibe la `Config` (incluidas las
+credenciales) como una línea JSON por ese socket y devuelve eventos JSON por
+línea (`ready`, `stats`, `error`, `stopped`). Las credenciales no pasan por la
+línea de comandos ni por archivos.
+
+Al instalar las rutas, el ayudante lanza un vigilante hijo elevado con
+`--capture-watchdog <spec>` y un pipe en `stdin`. Si el ayudante muere de golpe
+el pipe se cierra sin aviso y el vigilante ejecuta los comandos de borrado de
+rutas (idempotentes). En una parada ordenada el ayudante limpia, escribe
+`clean` en el pipe y espera al vigilante. La UI lee los eventos en un hilo,
+suma los contadores de captura a los del proxy local, y si el ayudante
+desaparece marca la captura como detenida y muestra el error.
 
 ### Bandeja del sistema
 

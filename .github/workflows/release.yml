@@ -148,6 +148,18 @@ jobs:
           }
           if ($failed) { throw "el ejecutable supera el presupuesto de tamaño" }
 
+      - name: Descargar Wintun (wintun.dll)
+        shell: pwsh
+        run: |
+          $url = "https://www.wintun.net/builds/wintun-0.14.1.zip"
+          $expected = "07c256185d6ee3652e09fa55c0b673e2624b565e02c4b9091c79ca7d2f24ef51"
+          Invoke-WebRequest -Uri $url -OutFile wintun.zip
+          $actual = (Get-FileHash wintun.zip -Algorithm SHA256).Hash.ToLower()
+          if ($actual -ne $expected) { throw "SHA-256 de wintun.zip inesperado: $actual" }
+          Expand-Archive -Path wintun.zip -DestinationPath wintun-dist -Force
+          Copy-Item wintun-dist/wintun/bin/amd64/wintun.dll target/x86_64-pc-windows-msvc/release/wintun.dll
+          Copy-Item wintun-dist/wintun/bin/x86/wintun.dll target/i686-pc-windows-msvc/release/wintun.dll
+
       - name: Crear instalador .exe (Inno Setup)
         shell: pwsh
         run: |
@@ -161,13 +173,13 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist/upr-proxy-desktop-windows-x86_64 | Out-Null
-          Copy-Item target/x86_64-pc-windows-msvc/release/upr-proxy-desktop.exe, target/x86_64-pc-windows-msvc/release/upr-proxy-cli.exe dist/upr-proxy-desktop-windows-x86_64/
-          Copy-Item README.md, LICENSE dist/upr-proxy-desktop-windows-x86_64/
+          Copy-Item target/x86_64-pc-windows-msvc/release/upr-proxy-desktop.exe, target/x86_64-pc-windows-msvc/release/upr-proxy-cli.exe, target/x86_64-pc-windows-msvc/release/wintun.dll dist/upr-proxy-desktop-windows-x86_64/
+          Copy-Item README.md, LICENSE, installer/windows/WINTUN-LICENSE.txt dist/upr-proxy-desktop-windows-x86_64/
           Compress-Archive -Path dist/upr-proxy-desktop-windows-x86_64 -DestinationPath dist/upr-proxy-desktop-windows-x86_64.zip -Force
 
           New-Item -ItemType Directory -Force -Path dist/upr-proxy-desktop-windows-i686 | Out-Null
-          Copy-Item target/i686-pc-windows-msvc/release/upr-proxy-desktop.exe, target/i686-pc-windows-msvc/release/upr-proxy-cli.exe dist/upr-proxy-desktop-windows-i686/
-          Copy-Item README.md, LICENSE dist/upr-proxy-desktop-windows-i686/
+          Copy-Item target/i686-pc-windows-msvc/release/upr-proxy-desktop.exe, target/i686-pc-windows-msvc/release/upr-proxy-cli.exe, target/i686-pc-windows-msvc/release/wintun.dll dist/upr-proxy-desktop-windows-i686/
+          Copy-Item README.md, LICENSE, installer/windows/WINTUN-LICENSE.txt dist/upr-proxy-desktop-windows-i686/
           Compress-Archive -Path dist/upr-proxy-desktop-windows-i686 -DestinationPath dist/upr-proxy-desktop-windows-i686.zip -Force
 
       - name: Guardar artefactos

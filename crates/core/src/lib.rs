@@ -16,8 +16,9 @@ pub mod sysproxy;
 pub mod transparent;
 pub mod upstream;
 
-#[cfg(any(target_os = "linux", test))]
 mod telegram;
+#[cfg(any(target_os = "windows", target_os = "macos"))]
+pub mod tunnel;
 mod wire;
 
 pub use config::{

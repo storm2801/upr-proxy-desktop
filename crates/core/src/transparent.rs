@@ -1,11 +1,12 @@
-//! Captura transparente de TLS en Linux.
+//! Captura transparente de tráfico.
 //!
-//! El equivalente al `VpnService` de la app Android: el tráfico TCP al puerto
-//! 443 se redirige al proxy local, que abre un `CONNECT` con el proxy de la
-//! UPR usando el nombre del SNI. Ninguna app necesita variables de entorno.
+//! El equivalente al `VpnService` de la app Android: en Linux el tráfico TCP
+//! al puerto 443 se redirige al proxy local con iptables/ip6tables. En Windows
+//! y macOS un ayudante privilegiado crea un túnel TUN y un stack de red en
+//! espacio de usuario; ver [`crate::tunnel`].
 //!
-//! Las reglas viven en cadenas propias y las quita un vigilante cuando el
-//! proceso termina, incluso si la app murió de golpe.
+//! En Linux las reglas viven en cadenas propias y las quita un vigilante
+//! cuando el proceso termina, incluso si la app murió de golpe.
 
 use std::io;
 
@@ -13,6 +14,8 @@ use std::io;
 use std::process::{Child, Command, Stdio};
 
 use thiserror::Error;
+
+use crate::{Config, ProxyStats};
 
 /// Puerto donde el proxy local atiende las conexiones redirigidas.
 #[cfg(target_os = "linux")]
@@ -34,20 +37,26 @@ pub enum TransparentError {
     Spawn(#[from] io::Error),
     #[error("iptables rechazó las reglas de captura: {0}")]
     Rejected(String),
+    #[error("{0}")]
+    Capture(String),
 }
 
 /// Reglas de captura activas. Al soltarse restauran iptables e ip6tables.
 pub struct TransparentProxy {
     #[cfg(target_os = "linux")]
     watchdog: Option<Child>,
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    session: Option<crate::tunnel::CaptureSession>,
 }
 
 impl TransparentProxy {
-    /// Instala las reglas. Requiere `pkexec` y una política de polkit que
-    /// permita ejecutar `sh` como root.
-    pub fn enable() -> Result<Self, TransparentError> {
+    /// Activa la captura. En Linux requiere `pkexec` y una política de polkit
+    /// que permita ejecutar `sh` como root. En Windows y macOS pide permisos de
+    /// administrador y usa `config` para conectar con el proxy de la UPR.
+    pub fn enable(config: &Config) -> Result<Self, TransparentError> {
         #[cfg(target_os = "linux")]
         {
+            let _ = config;
             // Una ejecución anterior pudo dejar reglas huérfanas.
             let _ = run(cleanup_script());
             let output = run(&setup_script()).map_err(TransparentError::Spawn)?;
@@ -70,9 +79,13 @@ impl TransparentProxy {
             Ok(Self { watchdog })
         }
 
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
         {
-            Ok(Self {})
+            let session =
+                crate::tunnel::CaptureSession::enable(config).map_err(TransparentError::Capture)?;
+            Ok(Self {
+                session: Some(session),
+            })
         }
     }
 
@@ -89,6 +102,39 @@ impl TransparentProxy {
                     let _ = child.wait();
                 });
             }
+        }
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
+        if let Some(session) = self.session.take() {
+            session.disable();
+        }
+    }
+
+    /// Sigue activa la captura.
+    pub fn is_alive(&self) -> bool {
+        #[cfg(target_os = "linux")]
+        {
+            true
+        }
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
+        {
+            self.session
+                .as_ref()
+                .is_some_and(|session| session.is_alive())
+        }
+    }
+
+    /// Contadores propios de la captura (en Linux los cuenta el proxy local).
+    pub fn stats(&self) -> ProxyStats {
+        #[cfg(target_os = "linux")]
+        {
+            ProxyStats::default()
+        }
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
+        {
+            self.session
+                .as_ref()
+                .map(crate::tunnel::CaptureSession::stats)
+                .unwrap_or_default()
         }
     }
 }
