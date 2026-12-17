@@ -37,6 +37,8 @@ export global UiState {
     in-out property <string> upstream-port: "8080";
 
     in-out property <bool> use-system-proxy: true;
+    in-out property <bool> transparent-proxy: false;
+    in-out property <bool> show-transparent-proxy: false;
     in-out property <bool> portal-on-start: true;
     in-out property <bool> close-to-tray: true;
     in-out property <bool> autostart: false;
@@ -631,6 +633,15 @@ export component AppWindow inherits Window {
                             checked: UiState.use-system-proxy;
                             toggled(v) => {
                                 UiState.use-system-proxy = v;
+                                root.save-prefs();
+                            }
+                        }
+                        if UiState.show-transparent-proxy : ToggleRow {
+                            label: "Capturar todo el tráfico HTTPS";
+                            hint: "Como la app Android: WhatsApp y Telegram sin configurar proxy.";
+                            checked: UiState.transparent-proxy;
+                            toggled(v) => {
+                                UiState.transparent-proxy = v;
                                 root.save-prefs();
                             }
                         }

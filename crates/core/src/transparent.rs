@@ -8,11 +8,14 @@
 //! proceso termina, incluso si la app murió de golpe.
 
 use std::io;
+
+#[cfg(target_os = "linux")]
 use std::process::{Child, Command, Stdio};
 
 use thiserror::Error;
 
 /// Puerto donde el proxy local atiende las conexiones redirigidas.
+#[cfg(target_os = "linux")]
 pub(crate) const TLS_PORT: u16 = 18443;
 
 /// Error al instalar la captura transparente.
@@ -68,12 +71,15 @@ impl TransparentProxy {
     pub fn disable(&mut self) {
         #[cfg(target_os = "linux")]
         {
-            if let Some(child) = self.watchdog.as_mut() {
-                let _ = child.kill();
-                let _ = child.wait();
-            }
-            self.watchdog = None;
+            // Quitar las cadenas hace que el vigilante termine solo; no se
+            // espera a un proceso root desde el hilo de la interfaz.
             cleanup_sync();
+            if let Some(mut child) = self.watchdog.take() {
+                let _ = child.kill();
+                std::thread::spawn(move || {
+                    let _ = child.wait();
+                });
+            }
         }
     }
 }
@@ -154,7 +160,7 @@ exit 0
 #[cfg(target_os = "linux")]
 fn watchdog_script() -> String {
     format!(
-        "while kill -0 {} 2>/dev/null; do sleep 2; done\n{}",
+        "while kill -0 {} 2>/dev/null && iptables -t nat -L UPR_PROXY >/dev/null 2>&1; do sleep 2; done\n{}",
         std::process::id(),
         cleanup_script()
     )

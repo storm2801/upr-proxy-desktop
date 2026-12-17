@@ -100,6 +100,7 @@ fn main() -> Result<(), slint::PlatformError> {
         core.upstream_port = "18080".to_string();
         core.user = "alumno".to_string();
         core.password = "s3cr3t".to_string();
+        core.transparent_proxy = false;
         core.start();
     }
 
@@ -116,6 +117,7 @@ fn main() -> Result<(), slint::PlatformError> {
     let ui = window.global::<UiState>();
     ui.set_version(env!("CARGO_PKG_VERSION").into());
     ui.set_platform(platform().into());
+    ui.set_show_transparent_proxy(cfg!(target_os = "linux"));
     {
         let core = core.borrow();
         ui.set_user(core.user.clone().into());
@@ -123,6 +125,7 @@ fn main() -> Result<(), slint::PlatformError> {
         ui.set_upstream_host(core.upstream_host.clone().into());
         ui.set_upstream_port(core.upstream_port.clone().into());
         ui.set_use_system_proxy(core.use_system_proxy);
+        ui.set_transparent_proxy(core.transparent_proxy);
         ui.set_portal_on_start(core.portal_on_start);
         ui.set_close_to_tray(core.close_to_tray);
         ui.set_autostart(core.autostart);
@@ -154,6 +157,7 @@ fn main() -> Result<(), slint::PlatformError> {
     fn pull_prefs(window: &AppWindow, core: &mut AppCore) {
         let ui = window.global::<UiState>();
         core.use_system_proxy = ui.get_use_system_proxy();
+        core.transparent_proxy = ui.get_transparent_proxy();
         core.portal_on_start = ui.get_portal_on_start();
         core.close_to_tray = ui.get_close_to_tray();
     }
@@ -440,6 +444,7 @@ fn install_panic_hook() {
     let previous = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         upr_proxy_app::restore_system_proxy();
+        upr_proxy_app::cleanup_transparent_tls();
         previous(info);
     }));
 }

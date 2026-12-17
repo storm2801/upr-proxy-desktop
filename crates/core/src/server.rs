@@ -16,7 +16,10 @@ use socket2::{Domain, Protocol, Socket, Type};
 
 use crate::config::Config;
 use crate::upstream::{UpstreamError, UpstreamProxy};
-use crate::wire::{read_client_hello, read_head, split_host_port, tls_sni};
+use crate::wire::{read_head, split_host_port};
+
+#[cfg(target_os = "linux")]
+use crate::wire::{read_client_hello, tls_sni};
 
 const SOCKS5_VERSION: u8 = 0x05;
 const SOCKS5_CMD_CONNECT: u8 = 0x01;
@@ -211,6 +214,7 @@ fn bind_transparent_tls() -> io::Result<TcpListener> {
 #[derive(Clone, Copy)]
 enum ListenerMode {
     Proxy,
+    #[cfg(target_os = "linux")]
     TransparentTls,
 }
 
@@ -254,6 +258,7 @@ async fn accept_loop(
                                 ListenerMode::Proxy => {
                                     handle_connection(stream, peer, local_addr, upstream, stats).await;
                                 }
+                                #[cfg(target_os = "linux")]
                                 ListenerMode::TransparentTls => {
                                     stats.connections.fetch_add(1, Ordering::Relaxed);
                                     stats.active.fetch_add(1, Ordering::Relaxed);
@@ -361,6 +366,7 @@ async fn handle_connection(
 ///
 /// El cliente habla TLS directo: no hay `CONNECT` ni respuesta `200`. El
 /// nombre del SNI se envía al proxy de la UPR, que no acepta IPs literales.
+#[cfg(target_os = "linux")]
 async fn handle_transparent_tls(
     mut client: TcpStream,
     upstream: &UpstreamProxy,

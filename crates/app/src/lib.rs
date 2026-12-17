@@ -11,10 +11,13 @@ use std::time::Duration;
 use upr_proxy_core::{
     Config, Credentials, DEFAULT_LISTEN_PORT, PortalOutcome, Prefs, ProbeResult, ProbeStatus,
     ProxyServer, ProxyStats, RunningServer, autostart, creds, network, portal, probe, sysproxy,
+    transparent,
 };
 
 /// Recuerda si el proxy del sistema quedó puesto por nosotros.
 static SYSTEM_PROXY_ACTIVE: AtomicBool = AtomicBool::new(false);
+/// Recuerda si la captura transparente de Linux quedó activa.
+static TRANSPARENT_ACTIVE: AtomicBool = AtomicBool::new(false);
 
 fn set_system_proxy_active(active: bool) {
     SYSTEM_PROXY_ACTIVE.store(active, Ordering::SeqCst);
@@ -27,6 +30,15 @@ fn set_system_proxy_active(active: bool) {
 pub fn restore_system_proxy() {
     if SYSTEM_PROXY_ACTIVE.swap(false, Ordering::SeqCst) {
         let _ = sysproxy::disable();
+    }
+}
+
+/// Restaura las reglas de captura transparente si quedaron activas.
+///
+/// Se usa al salir y en el enganche de pánico de la interfaz.
+pub fn cleanup_transparent_tls() {
+    if TRANSPARENT_ACTIVE.swap(false, Ordering::SeqCst) {
+        transparent::cleanup_sync();
     }
 }
 
@@ -91,8 +103,10 @@ pub struct AppCore {
     pub upstream_host: String,
     pub upstream_port: String,
     server: Option<RunningServer>,
+    transparent: Option<transparent::TransparentProxy>,
     pub stats: ProxyStats,
     pub use_system_proxy: bool,
+    pub transparent_proxy: bool,
     pub portal_on_start: bool,
     pub system_proxy_on: bool,
     pub busy: Option<&'static str>,
@@ -119,7 +133,11 @@ impl AppCore {
         };
 
         let prefs = Prefs::load();
-        tracing::info!(ruta = ?Prefs::path(), "preferencias cargadas");
+        tracing::info!(
+            ruta = ?Prefs::path(),
+            captura_transparente = prefs.transparent_proxy,
+            "preferencias cargadas"
+        );
         tracing::info!(version = env!("CARGO_PKG_VERSION"), "aplicación iniciada");
 
         let runtime = tokio::runtime::Builder::new_multi_thread()
@@ -139,8 +157,10 @@ impl AppCore {
             upstream_host: prefs.upstream_host,
             upstream_port: prefs.upstream_port.to_string(),
             server: None,
+            transparent: None,
             stats: ProxyStats::default(),
             use_system_proxy: prefs.use_system_proxy,
+            transparent_proxy: prefs.transparent_proxy,
             portal_on_start: prefs.portal_on_start,
             system_proxy_on: false,
             busy: None,
@@ -274,12 +294,32 @@ impl AppCore {
     }
 
     fn start_server(&mut self, config: Config) {
-        match self.runtime.block_on(ProxyServer::new(config).start()) {
+        let proxy = ProxyServer::new(config).with_transparent_tls(self.transparent_proxy);
+        match self.runtime.block_on(proxy.start()) {
             Ok(server) => {
                 let local_addr = server.local_addr();
                 self.stats = server.stats();
                 self.server = Some(server);
                 tracing::info!(%local_addr, "proxy local iniciado");
+
+                if self.transparent_proxy {
+                    match transparent::TransparentProxy::enable() {
+                        Ok(capture) => {
+                            self.transparent = Some(capture);
+                            TRANSPARENT_ACTIVE.store(true, Ordering::SeqCst);
+                            tracing::info!("captura transparente TLS activada");
+                        }
+                        Err(error) => {
+                            tracing::warn!(%error, "no se pudo activar la captura transparente");
+                        }
+                    }
+                }
+
+                let capture = if self.transparent.is_some() {
+                    " Captura HTTPS transparente activada."
+                } else {
+                    ""
+                };
 
                 if self.use_system_proxy {
                     match sysproxy::enable(local_addr) {
@@ -288,14 +328,14 @@ impl AppCore {
                             self.system_proxy_on = true;
                             tracing::info!(%local_addr, "proxy del sistema activado");
                             self.status = format!(
-                                "Escuchando en http://{local_addr}. Proxy del sistema activado."
+                                "Escuchando en http://{local_addr}. Proxy del sistema activado.{capture}"
                             );
                             self.status_is_error = false;
                         }
                         Err(error) => {
                             tracing::warn!(%error, %local_addr, "no se pudo activar el proxy del sistema");
                             self.status = format!(
-                                "Escuchando en http://{local_addr}, pero no se pudo cambiar el proxy del sistema: {error}"
+                                "Escuchando en http://{local_addr}, pero no se pudo cambiar el proxy del sistema: {error}.{capture}"
                             );
                             self.status_is_error = true;
                             self.save_prefs();
@@ -304,7 +344,7 @@ impl AppCore {
                     }
                 } else {
                     tracing::info!("proxy del sistema desactivado en las preferencias");
-                    self.status = format!("Escuchando en http://{local_addr}.");
+                    self.status = format!("Escuchando en http://{local_addr}.{capture}");
                     self.status_is_error = false;
                 }
 
@@ -317,6 +357,11 @@ impl AppCore {
     /// Detiene el proxy local y restaura el proxy del sistema.
     pub fn stop(&mut self) {
         tracing::info!("solicitud de desconexión");
+        if let Some(mut capture) = self.transparent.take() {
+            capture.disable();
+            TRANSPARENT_ACTIVE.store(false, Ordering::SeqCst);
+            tracing::info!("captura transparente desactivada");
+        }
         if let Some(server) = self.server.take() {
             self.runtime.block_on(server.shutdown());
             self.stats = ProxyStats::default();
@@ -366,6 +411,7 @@ impl AppCore {
             upstream_port: self.upstream_port.trim().parse().unwrap_or(0),
             local_port: DEFAULT_LISTEN_PORT,
             use_system_proxy: self.use_system_proxy,
+            transparent_proxy: self.transparent_proxy,
             portal_on_start: self.portal_on_start,
             close_to_tray: self.close_to_tray,
         };
@@ -476,7 +522,7 @@ impl AppCore {
 
     /// Cierra el proxy y guarda preferencias antes de salir.
     pub fn shutdown(&mut self) {
-        if self.is_running() {
+        if self.is_running() || self.transparent.is_some() {
             self.stop();
         }
         self.save_prefs();
@@ -563,7 +609,11 @@ impl AppCore {
 impl Drop for AppCore {
     fn drop(&mut self) {
         // Último seguro: si la app se destruye sin pasar por `shutdown`,
-        // el proxy del sistema no debe quedar apuntando a nosotros.
+        // el proxy del sistema y las reglas de captura no deben quedar puestos.
+        if let Some(mut capture) = self.transparent.take() {
+            capture.disable();
+            TRANSPARENT_ACTIVE.store(false, Ordering::SeqCst);
+        }
         restore_system_proxy();
     }
 }
