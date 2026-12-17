@@ -4,28 +4,134 @@
 //! tarjetas, los campos y los botones se vean iguales en macOS, Linux y
 //! Windows, sin depender de los estilos nativos de cada plataforma.
 
-use eframe::egui::{
-    self, Align2, CornerRadius, Margin, Response, RichText, Sense, Stroke, StrokeKind,
-};
+use eframe::egui::{self, CornerRadius, Margin, Response, RichText, Sense, Stroke, StrokeKind};
 
 use crate::theme::{
     AMBER_DARK, AMBER_SOFT, BORDER, BORDER_HOVER, BORDER_STRONG, GRAY, GRAY_LIGHT, GREEN,
-    GREEN_BRIGHT, GREEN_DARK, GREEN_MINT, GREEN_SOFT, SURFACE, SURFACE_HOVER, SURFACE_SOFT, TEXT,
-    TRACK_OFF, WHITE, bold, medium, semibold,
+    GREEN_BRIGHT, GREEN_DARK, GREEN_MINT, GREEN_SOFT, HERO_BOTTOM_LEFT, HERO_BOTTOM_RIGHT,
+    HERO_LEFT, HERO_RIGHT, SURFACE, SURFACE_HOVER, SURFACE_SOFT, TEXT, TRACK_OFF, WHITE, bold,
+    medium, semibold,
 };
+
+/// Iconos vectoriales propios, dibujados con la pluma de egui para que se vean
+/// nítidos y con el mismo trazo en macOS, Linux y Windows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Icon {
+    Bolt,
+    Pulse,
+    Login,
+    Globe,
+    User,
+    Sliders,
+    Power,
+}
+
+pub fn paint_icon(
+    painter: &egui::Painter,
+    center: egui::Pos2,
+    size: f32,
+    icon: Icon,
+    color: egui::Color32,
+) {
+    let stroke = Stroke::new((size * 0.11).clamp(1.4, 2.0), color);
+    let r = size * 0.5;
+    let p = |x: f32, y: f32| egui::pos2(center.x + x * r, center.y + y * r);
+
+    match icon {
+        Icon::Bolt => {
+            painter.add(egui::Shape::line(
+                vec![p(0.25, -0.9), p(-0.4, 0.08), p(0.02, 0.08), p(-0.2, 0.9)],
+                stroke,
+            ));
+        }
+        Icon::Pulse => {
+            painter.add(egui::Shape::line(
+                vec![
+                    p(-0.92, 0.12),
+                    p(-0.45, 0.12),
+                    p(-0.25, -0.55),
+                    p(0.05, 0.65),
+                    p(0.28, -0.15),
+                    p(0.46, 0.12),
+                    p(0.92, 0.12),
+                ],
+                stroke,
+            ));
+        }
+        Icon::Login => {
+            painter.add(egui::Shape::line(
+                vec![
+                    p(-0.28, -0.82),
+                    p(-0.82, -0.82),
+                    p(-0.82, 0.82),
+                    p(-0.28, 0.82),
+                ],
+                stroke,
+            ));
+            painter.line_segment([p(-0.5, 0.0), p(0.86, 0.0)], stroke);
+            painter.add(egui::Shape::line(
+                vec![p(0.44, -0.42), p(0.86, 0.0), p(0.44, 0.42)],
+                stroke,
+            ));
+        }
+        Icon::Globe => {
+            painter.circle_stroke(center, r * 0.84, stroke);
+            painter.line_segment([p(-0.84, 0.0), p(0.84, 0.0)], stroke);
+            let mut oval = Vec::with_capacity(25);
+            for step in 0..=24 {
+                let t = step as f32 / 24.0 * std::f32::consts::TAU;
+                oval.push(p(0.38 * t.cos(), 0.84 * t.sin()));
+            }
+            painter.add(egui::Shape::line(oval, stroke));
+        }
+        Icon::User => {
+            painter.circle_stroke(p(0.0, -0.38), r * 0.34, stroke);
+            let mut shoulders = Vec::with_capacity(15);
+            for step in 0..=14 {
+                let deg = 200.0 + step as f32 / 14.0 * 140.0;
+                let t = deg.to_radians();
+                shoulders.push(p(0.72 * t.cos(), 0.78 + 0.72 * t.sin()));
+            }
+            painter.add(egui::Shape::line(shoulders, stroke));
+        }
+        Icon::Sliders => {
+            for (y, knob) in [(-0.58, -0.34), (0.0, 0.34), (0.58, -0.12)] {
+                painter.line_segment([p(-0.88, y), p(0.88, y)], stroke);
+                painter.circle_filled(p(knob, y), r * 0.24, color);
+            }
+        }
+        Icon::Power => {
+            painter.line_segment([p(0.0, -0.9), p(0.0, -0.12)], stroke);
+            let mut arc = Vec::with_capacity(29);
+            for step in 0..=28 {
+                let t = (-50.0_f32 + step as f32 / 28.0 * 280.0).to_radians();
+                arc.push(p(0.68 * t.cos(), 0.08 + 0.68 * t.sin()));
+            }
+            painter.add(egui::Shape::line(arc, stroke));
+        }
+    }
+}
+
+/// Insignia cuadrada suave con un icono, para encabezar las tarjetas.
+pub fn icon_badge(ui: &mut egui::Ui, icon: Icon, size: f32) {
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(size, size), Sense::hover());
+    let painter = ui.painter();
+    painter.rect_filled(rect, CornerRadius::same((size * 0.3) as u8), GREEN_SOFT);
+    paint_icon(painter, rect.center(), size * 0.52, icon, GREEN);
+}
 
 /// Tarjeta blanca con borde y sombra suave.
 pub fn card<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
     egui::Frame::NONE
         .fill(SURFACE)
-        .corner_radius(CornerRadius::same(18))
+        .corner_radius(CornerRadius::same(20))
         .inner_margin(Margin::same(20))
         .stroke(Stroke::new(1.0, BORDER))
         .shadow(egui::epaint::Shadow {
-            offset: [0, 5],
-            blur: 20,
+            offset: [0, 7],
+            blur: 24,
             spread: 0,
-            color: egui::Color32::from_black_alpha(14),
+            color: egui::Color32::from_black_alpha(15),
         })
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
@@ -34,21 +140,18 @@ pub fn card<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
         .inner
 }
 
-/// Título y descripción al inicio de una tarjeta.
-pub fn card_header(ui: &mut egui::Ui, title: &str, subtitle: &str) {
-    ui.label(RichText::new(title).font(bold(17.0)).color(GREEN_DARK));
-    ui.add_space(2.0);
-    ui.label(RichText::new(subtitle).font(medium(12.0)).color(GRAY));
-}
-
-/// Etiqueta pequeña en mayúsculas, para separar bloques dentro de una tarjeta.
-pub fn section_label(ui: &mut egui::Ui, text: &str) {
-    ui.label(
-        RichText::new(text.to_uppercase())
-            .font(semibold(10.0))
-            .color(GRAY_LIGHT)
-            .extra_letter_spacing(1.1),
-    );
+/// Título y descripción al inicio de una tarjeta, con su insignia.
+pub fn card_header(ui: &mut egui::Ui, icon: Icon, title: &str, subtitle: &str) {
+    ui.horizontal(|ui| {
+        icon_badge(ui, icon, 38.0);
+        ui.add_space(6.0);
+        ui.vertical(|ui| {
+            ui.add_space(2.0);
+            ui.label(RichText::new(title).font(bold(17.0)).color(GREEN_DARK));
+            ui.add_space(1.0);
+            ui.label(RichText::new(subtitle).font(medium(12.0)).color(GRAY));
+        });
+    });
 }
 
 /// Etiqueta de un campo de formulario.
@@ -258,16 +361,30 @@ pub fn primary_button(
         );
     }
     painter.rect_filled(rect, radius, fill);
-    painter.text(
-        rect.center(),
-        Align2::CENTER_CENTER,
-        label,
-        semibold(15.0),
-        if enabled {
-            WHITE
-        } else {
-            egui::Color32::from_white_alpha(235)
-        },
+
+    let text_color = if enabled {
+        WHITE
+    } else {
+        egui::Color32::from_white_alpha(235)
+    };
+    let galley = painter.layout_no_wrap(label.to_owned(), semibold(15.0), text_color);
+    let icon_size = 16.0;
+    let gap = 9.0;
+    let start = rect.center().x - (icon_size + gap + galley.size().x) / 2.0;
+    paint_icon(
+        painter,
+        egui::pos2(start + icon_size / 2.0, rect.center().y),
+        icon_size,
+        Icon::Power,
+        text_color,
+    );
+    painter.galley(
+        egui::pos2(
+            start + icon_size + gap,
+            rect.center().y - galley.size().y / 2.0,
+        ),
+        galley,
+        text_color,
     );
 
     if response.has_focus() {
@@ -288,6 +405,29 @@ pub fn soft_button(
     width: f32,
     height: f32,
     label: &str,
+    enabled: bool,
+) -> Response {
+    soft_button_inner(ui, width, height, label, None, enabled)
+}
+
+/// Botón secundario con un icono a la izquierda del texto.
+pub fn soft_button_icon(
+    ui: &mut egui::Ui,
+    width: f32,
+    height: f32,
+    label: &str,
+    icon: Icon,
+    enabled: bool,
+) -> Response {
+    soft_button_inner(ui, width, height, label, Some(icon), enabled)
+}
+
+fn soft_button_inner(
+    ui: &mut egui::Ui,
+    width: f32,
+    height: f32,
+    label: &str,
+    icon: Option<Icon>,
     enabled: bool,
 ) -> Response {
     let (rect, response) =
@@ -322,13 +462,38 @@ pub fn soft_button(
     let radius = CornerRadius::same(11);
     painter.rect_filled(rect, radius, fill);
     painter.rect_stroke(rect, radius, Stroke::new(1.0, stroke), StrokeKind::Inside);
-    painter.text(
-        rect.center(),
-        Align2::CENTER_CENTER,
-        label,
-        semibold(12.5),
-        if enabled { GREEN_DARK } else { GRAY_LIGHT },
-    );
+
+    let text_color = if enabled { GREEN_DARK } else { GRAY_LIGHT };
+    let galley = painter.layout_no_wrap(label.to_owned(), semibold(12.5), text_color);
+    if let Some(icon) = icon {
+        let icon_size = 14.0;
+        let gap = 7.0;
+        let start = rect.center().x - (icon_size + gap + galley.size().x) / 2.0;
+        paint_icon(
+            painter,
+            egui::pos2(start + icon_size / 2.0, rect.center().y),
+            icon_size,
+            icon,
+            text_color,
+        );
+        painter.galley(
+            egui::pos2(
+                start + icon_size + gap,
+                rect.center().y - galley.size().y / 2.0,
+            ),
+            galley,
+            text_color,
+        );
+    } else {
+        painter.galley(
+            egui::pos2(
+                rect.center().x - galley.size().x / 2.0,
+                rect.center().y - galley.size().y / 2.0,
+            ),
+            galley,
+            text_color,
+        );
+    }
 
     if response.has_focus() {
         painter.rect_stroke(rect, radius, Stroke::new(1.5, GREEN), StrokeKind::Inside);
@@ -427,18 +592,13 @@ pub fn status_dot(
     painter.circle_filled(center, radius, color);
 }
 
-/// Degradado horizontal simple, usado por la cabecera.
-pub fn paint_gradient(
-    painter: &egui::Painter,
-    rect: egui::Rect,
-    left: egui::Color32,
-    right: egui::Color32,
-) {
+/// Degradado diagonal de la cabecera, con cuatro esquinas para dar volumen.
+pub fn paint_hero(painter: &egui::Painter, rect: egui::Rect) {
     let mut mesh = egui::epaint::Mesh::default();
-    mesh.colored_vertex(rect.left_top(), left);
-    mesh.colored_vertex(rect.right_top(), right);
-    mesh.colored_vertex(rect.right_bottom(), right);
-    mesh.colored_vertex(rect.left_bottom(), left);
+    mesh.colored_vertex(rect.left_top(), HERO_LEFT);
+    mesh.colored_vertex(rect.right_top(), HERO_RIGHT);
+    mesh.colored_vertex(rect.right_bottom(), HERO_BOTTOM_RIGHT);
+    mesh.colored_vertex(rect.left_bottom(), HERO_BOTTOM_LEFT);
     mesh.add_triangle(0, 1, 2);
     mesh.add_triangle(0, 2, 3);
     painter.add(egui::Shape::mesh(mesh));

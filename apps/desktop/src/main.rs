@@ -21,14 +21,14 @@ mod tray;
 mod widgets;
 
 use theme::{
-    AMBER, AMBER_DARK, AMBER_SOFT, BG, Breakpoint, GRAY, GRAY_LIGHT, GREEN, GREEN_BRIGHT,
-    GREEN_DARK, GREEN_MINT, GREEN_SOFT, HERO_LEFT, HERO_OVERLAP, HERO_RIGHT, MAX_CONTENT, PLATFORM,
-    RED, TEXT, WHITE, bold, medium, semibold,
+    AMBER, AMBER_BORDER, AMBER_DARK, AMBER_SOFT, BG, BORDER, Breakpoint, GRAY, GRAY_LIGHT, GREEN,
+    GREEN_BORDER, GREEN_BRIGHT, GREEN_DARK, GREEN_MINT, GREEN_SOFT, HERO_OVERLAP, MAX_CONTENT,
+    PLATFORM, RED, RED_BORDER, RED_SOFT, SURFACE_SOFT, TEXT, WHITE, bold, medium, semibold,
 };
 use tray::TrayAction;
 use widgets::{
-    PrimaryTone, card, card_header, chip, divider, field_label, locked_note, metric_tile,
-    paint_gradient, primary_button, section_label, soft_button, status_dot, text_input, toggle_row,
+    Icon, PrimaryTone, card, card_header, chip, divider, field_label, locked_note, metric_tile,
+    paint_hero, primary_button, soft_button, soft_button_icon, status_dot, text_input, toggle_row,
 };
 
 const INTRANET_URL: &str = "http://intranet.upr.edu.cu/";
@@ -110,6 +110,26 @@ impl Tone {
             Tone::Busy | Tone::Warning => AMBER_DARK,
             Tone::Running => GREEN_DARK,
             Tone::Error => RED,
+        }
+    }
+
+    /// Fondo del panel de estado.
+    fn soft_bg(self) -> egui::Color32 {
+        match self {
+            Tone::Idle => SURFACE_SOFT,
+            Tone::Busy | Tone::Warning => AMBER_SOFT,
+            Tone::Running => GREEN_SOFT,
+            Tone::Error => RED_SOFT,
+        }
+    }
+
+    /// Borde del panel de estado.
+    fn soft_border(self) -> egui::Color32 {
+        match self {
+            Tone::Idle => BORDER,
+            Tone::Busy | Tone::Warning => AMBER_BORDER,
+            Tone::Running => GREEN_BORDER,
+            Tone::Error => RED_BORDER,
         }
     }
 }
@@ -669,11 +689,20 @@ impl App {
         let (rect, _) = ui.allocate_exact_size(egui::vec2(width, height), egui::Sense::hover());
         let painter = ui.painter();
 
-        paint_gradient(painter, rect, HERO_LEFT, HERO_RIGHT);
+        paint_hero(painter, rect);
+        painter.add(egui::Shape::convex_polygon(
+            vec![
+                egui::pos2(rect.right() - 320.0, rect.top()),
+                rect.right_top(),
+                rect.right_bottom(),
+            ],
+            egui::Color32::from_white_alpha(6),
+            egui::Stroke::NONE,
+        ));
         painter.circle_filled(
             egui::pos2(rect.right() - 90.0, rect.top() + 4.0),
             150.0,
-            egui::Color32::from_white_alpha(6),
+            egui::Color32::from_white_alpha(7),
         );
         painter.circle_filled(
             egui::pos2(rect.right() - 24.0, rect.bottom() + 12.0),
@@ -684,6 +713,11 @@ impl App {
             egui::pos2(rect.right() - 230.0, rect.bottom() - 18.0),
             96.0,
             egui::Stroke::new(1.0, egui::Color32::from_white_alpha(12)),
+        );
+        painter.circle_stroke(
+            egui::pos2(rect.right() - 230.0, rect.bottom() - 18.0),
+            132.0,
+            egui::Stroke::new(1.0, egui::Color32::from_white_alpha(7)),
         );
 
         let (_, page_width, offset) = self.page_metrics(width);
@@ -776,12 +810,20 @@ impl App {
         );
 
         if label.is_empty() {
-            painter.circle_filled(pill_rect.center(), 5.0, tone.hero_dot());
+            status_dot(
+                ui,
+                pill_rect.center(),
+                5.0,
+                tone.hero_dot(),
+                self.busy.is_some(),
+            );
         } else {
-            painter.circle_filled(
+            status_dot(
+                ui,
                 egui::pos2(pill_rect.left() + 15.0, center_y),
                 4.5,
                 tone.hero_dot(),
+                self.busy.is_some(),
             );
             painter.galley(
                 egui::pos2(pill_rect.left() + 25.0, center_y - galley.size().y / 2.0),
@@ -793,45 +835,53 @@ impl App {
 
     fn connection_card(&mut self, ui: &mut egui::Ui) {
         card(ui, |ui| {
-            section_label(ui, "Estado de la conexión");
-            ui.add_space(10.0);
+            card_header(ui, Icon::Bolt, "Conexión", "Estado del proxy local");
+            ui.add_space(16.0);
 
             let tone = self.tone();
-            ui.horizontal(|ui| {
-                let (rect, _) =
-                    ui.allocate_exact_size(egui::vec2(24.0, 24.0), egui::Sense::hover());
-                status_dot(ui, rect.center(), 7.0, tone.dot(), self.busy.is_some());
-                ui.add_space(2.0);
-                ui.label(
-                    egui::RichText::new(tone.title())
-                        .font(bold(23.0))
-                        .color(tone.text()),
-                );
-                if self.busy.is_some() {
-                    ui.add(egui::Spinner::new().size(16.0).color(GREEN));
-                }
-            });
+            egui::Frame::NONE
+                .fill(tone.soft_bg())
+                .corner_radius(egui::CornerRadius::same(14))
+                .stroke(egui::Stroke::new(1.0, tone.soft_border()))
+                .inner_margin(egui::Margin::symmetric(16, 14))
+                .show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.horizontal(|ui| {
+                        let (rect, _) =
+                            ui.allocate_exact_size(egui::vec2(24.0, 24.0), egui::Sense::hover());
+                        status_dot(ui, rect.center(), 7.0, tone.dot(), self.busy.is_some());
+                        ui.add_space(2.0);
+                        ui.label(
+                            egui::RichText::new(tone.title())
+                                .font(bold(23.0))
+                                .color(tone.text()),
+                        );
+                        if self.busy.is_some() {
+                            ui.add(egui::Spinner::new().size(16.0).color(GREEN));
+                        }
+                    });
 
-            ui.add_space(3.0);
-            ui.label(
-                egui::RichText::new(&self.status)
-                    .font(medium(12.5))
-                    .color(if self.status_is_error { RED } else { GRAY }),
-            );
+                    ui.add_space(3.0);
+                    ui.label(
+                        egui::RichText::new(&self.status)
+                            .font(medium(12.5))
+                            .color(if self.status_is_error { RED } else { GRAY }),
+                    );
 
-            if self.server.is_some() {
-                ui.add_space(10.0);
-                ui.horizontal_wrapped(|ui| {
-                    let (text, fg, bg) = if self.system_proxy_on {
-                        ("Proxy del sistema activo", GREEN_DARK, GREEN_SOFT)
-                    } else if self.use_system_proxy {
-                        ("Proxy del sistema sin aplicar", AMBER_DARK, AMBER_SOFT)
-                    } else {
-                        ("Solo proxy local", GRAY, BG)
-                    };
-                    chip(ui, text, fg, bg);
+                    if self.server.is_some() {
+                        ui.add_space(10.0);
+                        ui.horizontal_wrapped(|ui| {
+                            let (text, fg, bg) = if self.system_proxy_on {
+                                ("Proxy del sistema activo", GREEN_DARK, WHITE)
+                            } else if self.use_system_proxy {
+                                ("Proxy del sistema sin aplicar", AMBER_DARK, WHITE)
+                            } else {
+                                ("Solo proxy local", GRAY, BG)
+                            };
+                            chip(ui, text, fg, bg);
+                        });
+                    }
                 });
-            }
 
             ui.add_space(16.0);
             divider(ui);
@@ -947,19 +997,19 @@ impl App {
         let width = ((ui.available_width() - 2.0 * gap) / 3.0).max(60.0);
 
         ui.horizontal(|ui| {
-            let probe = soft_button(ui, width, 38.0, "Probar", idle)
+            let probe = soft_button_icon(ui, width, 40.0, "Probar", Icon::Pulse, idle)
                 .on_hover_text("Comprueba DNS, TCP y credenciales contra el proxy UPR");
             if probe.clicked() {
                 self.probe();
             }
 
-            let portal = soft_button(ui, width, 38.0, "Portal", idle)
+            let portal = soft_button_icon(ui, width, 40.0, "Portal", Icon::Login, idle)
                 .on_hover_text("Inicia sesión en el portal cautivo del campus");
             if portal.clicked() {
                 self.portal_login();
             }
 
-            let intranet = soft_button(ui, width, 38.0, "Intranet", true)
+            let intranet = soft_button_icon(ui, width, 40.0, "Intranet", Icon::Globe, true)
                 .on_hover_text("Abre la intranet de la UPR en el navegador");
             if intranet.clicked() {
                 if let Err(error) = open_url(INTRANET_URL) {
@@ -973,7 +1023,12 @@ impl App {
         let running = self.server.is_some();
 
         card(ui, |ui| {
-            card_header(ui, "Cuenta", "Credenciales del portal de la UPR");
+            card_header(
+                ui,
+                Icon::User,
+                "Cuenta",
+                "Credenciales del portal de la UPR",
+            );
 
             if running {
                 ui.add_space(12.0);
@@ -1037,7 +1092,7 @@ impl App {
         let running = self.server.is_some();
 
         card(ui, |ui| {
-            card_header(ui, "Red", "Servidor de la UPR y puerto local");
+            card_header(ui, Icon::Globe, "Red", "Servidor de la UPR y puerto local");
 
             if running {
                 ui.add_space(12.0);
@@ -1100,7 +1155,12 @@ impl App {
         );
 
         card(ui, |ui| {
-            card_header(ui, "Sistema", "Arranque y preferencias de la app");
+            card_header(
+                ui,
+                Icon::Sliders,
+                "Sistema",
+                "Arranque y preferencias de la app",
+            );
             ui.add_space(10.0);
 
             let mut autostart_on = self.autostart;

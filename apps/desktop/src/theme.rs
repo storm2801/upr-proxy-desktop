@@ -8,8 +8,10 @@ use eframe::egui::{self, FontFamily};
 
 // --- Paleta ---------------------------------------------------------------
 
-pub const HERO_LEFT: egui::Color32 = egui::Color32::from_rgb(0x0B, 0x38, 0x22);
-pub const HERO_RIGHT: egui::Color32 = egui::Color32::from_rgb(0x1F, 0x78, 0x4A);
+pub const HERO_LEFT: egui::Color32 = egui::Color32::from_rgb(0x0B, 0x33, 0x20);
+pub const HERO_RIGHT: egui::Color32 = egui::Color32::from_rgb(0x1E, 0x7A, 0x4B);
+pub const HERO_BOTTOM_LEFT: egui::Color32 = egui::Color32::from_rgb(0x0E, 0x44, 0x2A);
+pub const HERO_BOTTOM_RIGHT: egui::Color32 = egui::Color32::from_rgb(0x17, 0x62, 0x3C);
 pub const GREEN_DARK: egui::Color32 = egui::Color32::from_rgb(0x0E, 0x3D, 0x26);
 pub const GREEN: egui::Color32 = egui::Color32::from_rgb(0x15, 0x7A, 0x49);
 pub const GREEN_BRIGHT: egui::Color32 = egui::Color32::from_rgb(0x1F, 0xA4, 0x5F);
@@ -26,7 +28,11 @@ pub const TEXT: egui::Color32 = egui::Color32::from_rgb(0x14, 0x20, 0x1A);
 pub const GRAY: egui::Color32 = egui::Color32::from_rgb(0x5B, 0x6C, 0x62);
 pub const GRAY_LIGHT: egui::Color32 = egui::Color32::from_rgb(0x8A, 0x9A, 0x91);
 pub const RED: egui::Color32 = egui::Color32::from_rgb(0xC4, 0x3D, 0x2F);
+pub const RED_SOFT: egui::Color32 = egui::Color32::from_rgb(0xFB, 0xEC, 0xEA);
+pub const RED_BORDER: egui::Color32 = egui::Color32::from_rgb(0xF0, 0xD2, 0xCD);
 pub const AMBER: egui::Color32 = egui::Color32::from_rgb(0xC8, 0x87, 0x1F);
+pub const AMBER_BORDER: egui::Color32 = egui::Color32::from_rgb(0xF0, 0xE2, 0xC4);
+pub const GREEN_BORDER: egui::Color32 = egui::Color32::from_rgb(0xC9, 0xE4, 0xD4);
 pub const AMBER_DARK: egui::Color32 = egui::Color32::from_rgb(0x8A, 0x5D, 0x14);
 pub const AMBER_SOFT: egui::Color32 = egui::Color32::from_rgb(0xFD, 0xF6, 0xE7);
 pub const TRACK_OFF: egui::Color32 = egui::Color32::from_rgb(0xD7, 0xE2, 0xDB);
