@@ -19,7 +19,7 @@ use crate::upstream::{UpstreamError, UpstreamProxy};
 use crate::wire::{read_head, split_host_port};
 
 #[cfg(target_os = "linux")]
-use crate::telegram::proxy_host;
+use crate::telegram::proxy_targets;
 #[cfg(target_os = "linux")]
 use crate::wire::{InitialRecord, read_initial_record, tls_sni};
 
@@ -27,6 +27,8 @@ const SOCKS5_VERSION: u8 = 0x05;
 const SOCKS5_CMD_CONNECT: u8 = 0x01;
 /// Tiempo máximo para que el cliente complete el saludo inicial.
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(20);
+/// Tiempo máximo por destino `CONNECT` del tráfico MTProto.
+const TELEGRAM_CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 /// Una conexión sin tráfico en ninguna dirección se cierra.
 const IDLE_TIMEOUT: Duration = Duration::from_secs(15 * 60);
 /// Tope de conexiones simultáneas: evita que un proceso local agote recursos.
@@ -259,6 +261,31 @@ fn original_dst(stream: &TcpStream) -> io::Result<SocketAddr> {
     ))
 }
 
+/// Abre un túnel MTProto probando la IP literal antes que el alias del DC.
+#[cfg(target_os = "linux")]
+async fn connect_telegram_tunnel(
+    targets: [String; 2],
+    upstream: &UpstreamProxy,
+) -> Result<(TcpStream, Vec<u8>, String), UpstreamError> {
+    let mut last_error = None;
+
+    for target in targets {
+        debug!(%target, "abriendo túnel MTProto");
+        match upstream
+            .connect_tunnel(&target, TELEGRAM_CONNECT_TIMEOUT)
+            .await
+        {
+            Ok((stream, greeting)) => return Ok((stream, greeting, target)),
+            Err(error) => {
+                debug!(%target, %error, "destino MTProto falló");
+                last_error = Some(error);
+            }
+        }
+    }
+
+    Err(last_error.unwrap_or(UpstreamError::Timeout("sin destinos MTProto")))
+}
+
 /// Conecta al destino original con un puerto de origen reservado.
 ///
 /// iptables excluye ese rango de la redirección, así que el tráfico no TLS
@@ -476,13 +503,9 @@ async fn handle_transparent_tls(
         InitialRecord::Raw(raw) => {
             let target = original_dst(&client)?;
 
-            if let Some(host) = proxy_host(target.ip()) {
-                let proxy_target = format!("{host}:{}", target.port());
-                match upstream
-                    .connect_tunnel(&proxy_target, HANDSHAKE_TIMEOUT)
-                    .await
-                {
-                    Ok((mut server, greeting)) => {
+            if let Some(targets) = proxy_targets(target) {
+                match connect_telegram_tunnel(targets, upstream).await {
+                    Ok((mut server, greeting, proxy_target)) => {
                         debug!(%target, %proxy_target, "reenvío no-TLS por proxy UPR");
 
                         if !greeting.is_empty() {
@@ -499,7 +522,7 @@ async fn handle_transparent_tls(
                         relay(client, server, stats).await?;
                     }
                     Err(error) => {
-                        warn!(%target, %proxy_target, %error, "no se pudo abrir el túnel no-TLS");
+                        warn!(%target, %error, "no se pudo abrir el túnel MTProto");
                     }
                 }
             } else {

@@ -6,10 +6,24 @@
 //! reenvío directo para no romper clientes que usan el puerto 443 con otro
 //! protocolo.
 
-use std::net::IpAddr;
+use std::net::{IpAddr, SocketAddr};
+
+/// Destinos `CONNECT` para una conexión MTProto: IP literal y alias del DC.
+///
+/// El proxy acepta la IP en muchos casos y evita una resolución DNS lenta.
+/// El alias se deja como respaldo para cuando el proxy rechaza la IP.
+pub(crate) fn proxy_targets(target: SocketAddr) -> Option<[String; 2]> {
+    let host = proxy_host(target.ip())?;
+    let literal = match target.ip() {
+        IpAddr::V4(ip) => format!("{ip}:{}", target.port()),
+        IpAddr::V6(ip) => format!("[{ip}]:{}", target.port()),
+    };
+
+    Some([literal, format!("{host}:{}", target.port())])
+}
 
 /// Alias del data center de Telegram al que pertenece `ip`.
-pub(crate) fn proxy_host(ip: IpAddr) -> Option<&'static str> {
+fn proxy_host(ip: IpAddr) -> Option<&'static str> {
     let v4 = match ip {
         IpAddr::V4(ip) => ip,
         IpAddr::V6(ip) => ip.to_ipv4_mapped()?,
@@ -43,6 +57,27 @@ mod tests {
         for (address, expected) in cases {
             assert_eq!(proxy_host(address.parse().unwrap()), Some(expected));
         }
+    }
+
+    #[test]
+    fn tries_ip_before_dc_alias() {
+        let target = "149.154.175.51:443".parse().unwrap();
+        assert_eq!(
+            proxy_targets(target),
+            Some([
+                "149.154.175.51:443".to_string(),
+                "pluto.telegram.org:443".to_string(),
+            ])
+        );
+    }
+
+    #[test]
+    fn brackets_ipv6_targets() {
+        let target = "[::ffff:149.154.175.51]:443".parse().unwrap();
+        let targets = proxy_targets(target).unwrap();
+
+        assert!(targets[0].starts_with('['));
+        assert_eq!(targets[1], "pluto.telegram.org:443");
     }
 
     #[test]
