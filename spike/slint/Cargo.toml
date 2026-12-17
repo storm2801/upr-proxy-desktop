@@ -1,0 +1,20 @@
+[package]
+name = "upr-proxy-slint-spike"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# Crate independiente: el spike no debe entrar en el workspace ni en la CI
+# de calidad hasta que la migración sea una decisión cerrada.
+[workspace]
+
+[dependencies]
+slint = "1.19"
+
+[build-dependencies]
+slint-build = "1.19"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
