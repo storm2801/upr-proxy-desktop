@@ -35,7 +35,7 @@ jobs:
         uses: Swatinem/rust-cache@v2
 
       - name: Dependencias del sistema
-        run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config
+        run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev libfontconfig1-dev pkg-config
 
       - name: Formato
         run: cargo fmt --all --check
@@ -71,7 +71,7 @@ jobs:
 
       - name: Dependencias del sistema (Linux)
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config
+        run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev libfontconfig1-dev pkg-config
 
       - name: Clippy
         run: cargo clippy --locked --workspace --all-targets -- -D warnings

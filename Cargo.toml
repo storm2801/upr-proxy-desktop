@@ -30,3 +30,8 @@ unsafe_code = "deny"
 
 [workspace.lints.clippy]
 all = "warn"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
