@@ -109,9 +109,9 @@ jobs:
           if-no-files-found: error
 
   windows:
-    name: Windows · x86_64
+    name: Windows · x64 + x86
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Descargar el código
         uses: actions/checkout@v5

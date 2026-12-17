@@ -5,10 +5,10 @@ Windows 10 y Windows 11, en 64 bits (`x64`) y 32 bits (`x86`).
 
 ## Paquetes
 
-- `UPR-Proxy-*-windows-x64-setup.exe` (instalador) o
-  `upr-proxy-desktop-windows-x86_64.zip` (portable).
-- `upr-proxy-desktop-windows-x86_64.zip` / carpeta `x86` cuando esté
-  disponible.
+- `UPR-Proxy-*-windows-setup.exe`: instalador combinado; instala x64 en
+  Windows de 64 bits y x86 en Windows de 32 bits.
+- `upr-proxy-desktop-windows-x86_64.zip`: versión portable x64.
+- `upr-proxy-desktop-windows-i686.zip`: versión portable x86.
 
 ## Arranque y ventana
 
