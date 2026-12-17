@@ -11,9 +11,12 @@ use tokio::task::{JoinHandle, JoinSet};
 use tokio::time::timeout;
 use tracing::{debug, info, warn};
 
+#[cfg(target_os = "linux")]
+use socket2::{Domain, Protocol, Socket, Type};
+
 use crate::config::Config;
 use crate::upstream::{UpstreamError, UpstreamProxy};
-use crate::wire::{read_head, split_host_port};
+use crate::wire::{read_client_hello, read_head, split_host_port, tls_sni};
 
 const SOCKS5_VERSION: u8 = 0x05;
 const SOCKS5_CMD_CONNECT: u8 = 0x01;
@@ -33,6 +36,12 @@ pub enum ServerError {
     #[error("no se pudo escuchar en {addr}: {source}")]
     Bind {
         addr: SocketAddr,
+        #[source]
+        source: io::Error,
+    },
+    #[error("no se pudo escuchar la captura transparente en el puerto {port}: {source}")]
+    TransparentBind {
+        port: u16,
         #[source]
         source: io::Error,
     },
@@ -75,6 +84,7 @@ impl Drop for ActiveGuard<'_> {
 /// conexión al proxy de la UPR.
 pub struct ProxyServer {
     config: Config,
+    transparent_tls: bool,
 }
 
 /// Proxy local ya escuchando.
@@ -82,13 +92,22 @@ pub struct RunningServer {
     local_addr: SocketAddr,
     stats: Arc<StatsInner>,
     started: Instant,
-    shutdown_tx: Option<oneshot::Sender<()>>,
-    join: Option<JoinHandle<()>>,
+    shutdowns: Vec<oneshot::Sender<()>>,
+    joins: Vec<JoinHandle<()>>,
 }
 
 impl ProxyServer {
     pub fn new(config: Config) -> Self {
-        Self { config }
+        Self {
+            config,
+            transparent_tls: false,
+        }
+    }
+
+    /// Activa la captura transparente de TLS:443. Sólo tiene efecto en Linux.
+    pub fn with_transparent_tls(mut self, enabled: bool) -> Self {
+        self.transparent_tls = enabled && cfg!(target_os = "linux");
+        self
     }
 
     /// Empieza a escuchar. Con `listen` en puerto `0` el SO elige uno libre.
@@ -113,53 +132,52 @@ impl ProxyServer {
 
         let stats = Arc::new(StatsInner::default());
         let limiter = Arc::new(Semaphore::new(MAX_CONNECTIONS));
-        let task_stats = Arc::clone(&stats);
-        let (shutdown_tx, mut shutdown_rx) = oneshot::channel();
+        let mut shutdowns = Vec::new();
+        let mut joins = Vec::new();
 
-        let join = tokio::spawn(async move {
-            let mut connections = JoinSet::new();
+        #[cfg(target_os = "linux")]
+        let tls_listener = if self.transparent_tls {
+            let port = crate::transparent::TLS_PORT;
+            Some(
+                bind_transparent_tls()
+                    .map_err(|source| ServerError::TransparentBind { port, source })?,
+            )
+        } else {
+            None
+        };
 
-            loop {
-                tokio::select! {
-                    _ = &mut shutdown_rx => {
-                        debug!("señal de apagado recibida");
-                        break;
-                    }
-                    joined = connections.join_next(), if !connections.is_empty() => {
-                        if let Some(Err(error)) = joined {
-                            warn!(%error, "una conexión terminó con error");
-                        }
-                    }
-                    accepted = listener.accept() => {
-                        match accepted {
-                            Ok((stream, peer)) => {
-                                let permit = match Arc::clone(&limiter).try_acquire_owned() {
-                                    Ok(permit) => permit,
-                                    Err(_) => {
-                                        debug!(%peer, "límite de conexiones alcanzado");
-                                        continue;
-                                    }
-                                };
-                                let upstream = Arc::clone(&upstream);
-                                let stats = Arc::clone(&task_stats);
-                                connections.spawn(async move {
-                                    let _permit = permit;
-                                    handle_connection(stream, peer, local_addr, upstream, stats).await;
-                                });
-                            }
-                            Err(error) => {
-                                warn!(%error, "falló accept()");
-                                tokio::time::sleep(ACCEPT_BACKOFF).await;
-                            }
-                        }
-                    }
-                }
-            }
+        let (shutdown_tx, shutdown_rx) = oneshot::channel();
+        let join = tokio::spawn(accept_loop(
+            listener,
+            ListenerMode::Proxy,
+            shutdown_rx,
+            Arc::clone(&upstream),
+            Arc::clone(&stats),
+            Arc::clone(&limiter),
+            local_addr,
+        ));
+        shutdowns.push(shutdown_tx);
+        joins.push(join);
 
-            // Al desconectar se cierran también los túneles abiertos.
-            connections.shutdown().await;
-            info!("proxy local detenido");
-        });
+        #[cfg(target_os = "linux")]
+        if let Some(tls_listener) = tls_listener {
+            let (shutdown_tx, shutdown_rx) = oneshot::channel();
+            let join = tokio::spawn(accept_loop(
+                tls_listener,
+                ListenerMode::TransparentTls,
+                shutdown_rx,
+                upstream,
+                stats.clone(),
+                limiter,
+                local_addr,
+            ));
+            shutdowns.push(shutdown_tx);
+            joins.push(join);
+            info!(
+                port = crate::transparent::TLS_PORT,
+                "captura transparente TLS escuchando"
+            );
+        }
 
         info!(%local_addr, "proxy local escuchando");
 
@@ -167,10 +185,99 @@ impl ProxyServer {
             local_addr,
             stats,
             started: Instant::now(),
-            shutdown_tx: Some(shutdown_tx),
-            join: Some(join),
+            shutdowns,
+            joins,
         })
     }
+}
+
+#[cfg(target_os = "linux")]
+fn bind_transparent_tls() -> io::Result<TcpListener> {
+    // Una sola ventana atiende las redirecciones de iptables e ip6tables.
+    let socket = Socket::new(Domain::IPV6, Type::STREAM, Some(Protocol::TCP))?;
+    socket.set_reuse_address(true)?;
+    socket.set_only_v6(false)?;
+    let addr = SocketAddr::from((
+        std::net::Ipv6Addr::UNSPECIFIED,
+        crate::transparent::TLS_PORT,
+    ));
+    socket.bind(&addr.into())?;
+    socket.listen(1024)?;
+    let listener: std::net::TcpListener = socket.into();
+    listener.set_nonblocking(true)?;
+    TcpListener::from_std(listener)
+}
+
+#[derive(Clone, Copy)]
+enum ListenerMode {
+    Proxy,
+    TransparentTls,
+}
+
+async fn accept_loop(
+    listener: TcpListener,
+    mode: ListenerMode,
+    mut shutdown_rx: oneshot::Receiver<()>,
+    upstream: Arc<UpstreamProxy>,
+    stats: Arc<StatsInner>,
+    limiter: Arc<Semaphore>,
+    local_addr: SocketAddr,
+) {
+    let mut connections = JoinSet::new();
+
+    loop {
+        tokio::select! {
+            _ = &mut shutdown_rx => {
+                debug!("señal de apagado recibida");
+                break;
+            }
+            joined = connections.join_next(), if !connections.is_empty() => {
+                if let Some(Err(error)) = joined {
+                    warn!(%error, "una conexión terminó con error");
+                }
+            }
+            accepted = listener.accept() => {
+                match accepted {
+                    Ok((stream, peer)) => {
+                        let permit = match Arc::clone(&limiter).try_acquire_owned() {
+                            Ok(permit) => permit,
+                            Err(_) => {
+                                debug!(%peer, "límite de conexiones alcanzado");
+                                continue;
+                            }
+                        };
+                        let upstream = Arc::clone(&upstream);
+                        let stats = Arc::clone(&stats);
+                        connections.spawn(async move {
+                            let _permit = permit;
+                            match mode {
+                                ListenerMode::Proxy => {
+                                    handle_connection(stream, peer, local_addr, upstream, stats).await;
+                                }
+                                ListenerMode::TransparentTls => {
+                                    stats.connections.fetch_add(1, Ordering::Relaxed);
+                                    stats.active.fetch_add(1, Ordering::Relaxed);
+                                    let _active = ActiveGuard(&stats);
+                                    if let Err(error) =
+                                        handle_transparent_tls(stream, &upstream, &stats).await
+                                    {
+                                        debug!(%peer, %error, "conexión transparente cerrada");
+                                    }
+                                }
+                            }
+                        });
+                    }
+                    Err(error) => {
+                        warn!(%error, "falló accept()");
+                        tokio::time::sleep(ACCEPT_BACKOFF).await;
+                    }
+                }
+            }
+        }
+    }
+
+    // Al desconectar se cierran también los túneles abiertos.
+    connections.shutdown().await;
 }
 
 impl RunningServer {
@@ -189,23 +296,24 @@ impl RunningServer {
         }
     }
 
-    /// Detiene el proxy y espera a que el bucle y las conexiones terminen.
+    /// Detiene el proxy y espera a que los bucles y las conexiones terminen.
     pub async fn shutdown(mut self) {
-        if let Some(tx) = self.shutdown_tx.take() {
+        for tx in self.shutdowns.drain(..) {
             let _ = tx.send(());
         }
-        if let Some(join) = self.join.take() {
+        for join in self.joins.drain(..) {
             let _ = join.await;
         }
+        info!("proxy local detenido");
     }
 }
 
 impl Drop for RunningServer {
     fn drop(&mut self) {
-        if let Some(tx) = self.shutdown_tx.take() {
+        for tx in self.shutdowns.drain(..) {
             let _ = tx.send(());
         }
-        if let Some(join) = self.join.take() {
+        for join in self.joins.drain(..) {
             join.abort();
         }
     }
@@ -247,6 +355,62 @@ async fn handle_connection(
     if let Err(error) = result {
         debug!(%peer, %error, "conexión cerrada");
     }
+}
+
+/// Atiende una conexión TLS capturada por iptables.
+///
+/// El cliente habla TLS directo: no hay `CONNECT` ni respuesta `200`. El
+/// nombre del SNI se envía al proxy de la UPR, que no acepta IPs literales.
+async fn handle_transparent_tls(
+    mut client: TcpStream,
+    upstream: &UpstreamProxy,
+    stats: &StatsInner,
+) -> Result<(), HandlerError> {
+    let _ = client.set_nodelay(true);
+
+    let (hello, leftover) = timeout(HANDSHAKE_TIMEOUT, read_client_hello(&mut client))
+        .await
+        .map_err(|_| {
+            HandlerError::Protocol("tiempo agotado leyendo el ClientHello".to_string())
+        })??;
+
+    let Some(host) = tls_sni(&hello) else {
+        return Err(HandlerError::Protocol("ClientHello sin SNI".to_string()));
+    };
+    let target = format!("{host}:443");
+
+    match upstream.connect_tunnel(&target, HANDSHAKE_TIMEOUT).await {
+        Ok((mut server, greeting)) => {
+            debug!(%target, "túnel transparente abierto");
+
+            if !greeting.is_empty() {
+                client.write_all(&greeting).await?;
+                stats
+                    .bytes_down
+                    .fetch_add(greeting.len() as u64, Ordering::Relaxed);
+            }
+
+            // El saludo completo viaja dentro del túnel: no hay respuesta HTTP
+            // intermedia que lo haya consumido.
+            server.write_all(&hello).await?;
+            stats
+                .bytes_up
+                .fetch_add(hello.len() as u64, Ordering::Relaxed);
+            if !leftover.is_empty() {
+                server.write_all(&leftover).await?;
+                stats
+                    .bytes_up
+                    .fetch_add(leftover.len() as u64, Ordering::Relaxed);
+            }
+
+            relay(client, server, stats).await?;
+        }
+        Err(error) => {
+            warn!(%target, %error, "no se pudo abrir el túnel transparente");
+        }
+    }
+
+    Ok(())
 }
 
 async fn handle_http(

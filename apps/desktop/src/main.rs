@@ -12,6 +12,7 @@ use eframe::egui::{self, ViewportCommand};
 use upr_proxy_core::{
     Config, Credentials, DEFAULT_LISTEN_PORT, PortalOutcome, Prefs, ProbeResult, ProbeStatus,
     ProxyServer, ProxyStats, RunningServer, autostart, creds, network, portal, probe, sysproxy,
+    transparent,
 };
 
 mod icon;
@@ -262,6 +263,7 @@ fn install_panic_hook() {
     let previous = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         restore_system_proxy();
+        transparent::cleanup_sync();
         previous(info);
     }));
 }
@@ -331,8 +333,10 @@ struct App {
     upstream_host: String,
     upstream_port: String,
     server: Option<RunningServer>,
+    transparent: Option<transparent::TransparentProxy>,
     stats: ProxyStats,
     use_system_proxy: bool,
+    transparent_proxy: bool,
     portal_on_start: bool,
     system_proxy_on: bool,
     busy: Option<&'static str>,
@@ -406,8 +410,10 @@ impl App {
             upstream_host: prefs.upstream_host,
             upstream_port: prefs.upstream_port.to_string(),
             server: None,
+            transparent: None,
             stats: ProxyStats::default(),
             use_system_proxy: prefs.use_system_proxy,
+            transparent_proxy: prefs.transparent_proxy,
             portal_on_start: prefs.portal_on_start,
             system_proxy_on: false,
             busy: None,
@@ -568,12 +574,25 @@ impl App {
     }
 
     fn start_server(&mut self, config: Config) {
-        match self.runtime.block_on(ProxyServer::new(config).start()) {
+        let proxy = ProxyServer::new(config).with_transparent_tls(self.transparent_proxy);
+        match self.runtime.block_on(proxy.start()) {
             Ok(server) => {
                 let local_addr = server.local_addr();
                 self.stats = server.stats();
                 self.server = Some(server);
                 tracing::info!(%local_addr, "proxy local iniciado");
+
+                if self.transparent_proxy {
+                    match transparent::TransparentProxy::enable() {
+                        Ok(capture) => {
+                            self.transparent = Some(capture);
+                            tracing::info!("captura transparente TLS activada");
+                        }
+                        Err(error) => {
+                            tracing::warn!(%error, "no se pudo activar la captura transparente");
+                        }
+                    }
+                }
 
                 if self.use_system_proxy {
                     match sysproxy::enable(local_addr) {
@@ -581,8 +600,13 @@ impl App {
                             set_system_proxy_active(true);
                             self.system_proxy_on = true;
                             tracing::info!(%local_addr, "proxy del sistema activado");
+                            let capture = if self.transparent.is_some() {
+                                " Captura HTTPS transparente activada."
+                            } else {
+                                ""
+                            };
                             self.status = format!(
-                                "Escuchando en http://{local_addr}. Proxy del sistema activado."
+                                "Escuchando en http://{local_addr}. Proxy del sistema activado.{capture}"
                             );
                             self.status_is_error = false;
                         }
@@ -598,7 +622,12 @@ impl App {
                     }
                 } else {
                     tracing::info!("proxy del sistema desactivado en las preferencias");
-                    self.status = format!("Escuchando en http://{local_addr}.");
+                    let capture = if self.transparent.is_some() {
+                        " Captura HTTPS transparente activada."
+                    } else {
+                        ""
+                    };
+                    self.status = format!("Escuchando en http://{local_addr}.{capture}");
                     self.status_is_error = false;
                 }
 
@@ -610,6 +639,10 @@ impl App {
 
     fn stop(&mut self) {
         tracing::info!("solicitud de desconexión");
+        if let Some(mut capture) = self.transparent.take() {
+            capture.disable();
+            tracing::info!("captura transparente desactivada");
+        }
         if let Some(server) = self.server.take() {
             self.runtime.block_on(server.shutdown());
             self.stats = ProxyStats::default();
@@ -651,6 +684,7 @@ impl App {
             upstream_port: self.upstream_port.trim().parse().unwrap_or(0),
             local_port: DEFAULT_LISTEN_PORT,
             use_system_proxy: self.use_system_proxy,
+            transparent_proxy: self.transparent_proxy,
             portal_on_start: self.portal_on_start,
             close_to_tray: self.close_to_tray,
         };
@@ -1270,6 +1304,7 @@ impl App {
         let mut new_autostart = self.autostart;
         let before = (
             self.use_system_proxy,
+            self.transparent_proxy,
             self.portal_on_start,
             self.close_to_tray,
         );
@@ -1300,6 +1335,14 @@ impl App {
                 "Apunta las apps del sistema al proxy local al conectar",
             );
 
+            #[cfg(target_os = "linux")]
+            toggle_row(
+                ui,
+                &mut self.transparent_proxy,
+                "Capturar todo el tráfico HTTPS",
+                "Como la app Android: WhatsApp y Telegram sin configurar proxy",
+            );
+
             toggle_row(
                 ui,
                 &mut self.portal_on_start,
@@ -1321,6 +1364,7 @@ impl App {
 
         let after = (
             self.use_system_proxy,
+            self.transparent_proxy,
             self.portal_on_start,
             self.close_to_tray,
         );
@@ -1731,6 +1775,9 @@ fn write_ppm(image: &egui::ColorImage, path: &std::path::Path) -> std::io::Resul
 
 impl Drop for App {
     fn drop(&mut self) {
+        if let Some(mut capture) = self.transparent.take() {
+            capture.disable();
+        }
         if let Some(server) = self.server.take() {
             self.runtime.block_on(server.shutdown());
         }
