@@ -421,6 +421,8 @@ fn main() -> Result<(), slint::PlatformError> {
 
     #[cfg(debug_assertions)]
     let _screenshot_timer = schedule_screenshot(&window);
+    #[cfg(debug_assertions)]
+    let _autoclose_timer = schedule_autoclose(&window, &core, &tray);
 
     slint::run_event_loop()?;
     core.borrow_mut().shutdown();
@@ -445,6 +447,36 @@ fn debug_window_size() -> Option<slint::LogicalSize> {
         width.trim().parse().ok()?,
         height.trim().parse().ok()?,
     ))
+}
+
+/// Cierra la app tras `UPR_PROXY_AUTOCLOSE_MS`: humo de CI sin interacción.
+#[cfg(debug_assertions)]
+fn schedule_autoclose(
+    window: &AppWindow,
+    core: &Rc<RefCell<AppCore>>,
+    tray: &AppTray,
+) -> Option<slint::Timer> {
+    let milliseconds = std::env::var("UPR_PROXY_AUTOCLOSE_MS")
+        .ok()?
+        .parse::<u64>()
+        .ok()?;
+    let weak = window.as_weak();
+    let core = core.clone();
+    let tray = tray.clone_strong();
+    let timer = slint::Timer::default();
+    timer.start(
+        slint::TimerMode::SingleShot,
+        Duration::from_millis(milliseconds),
+        move || {
+            if let Some(window) = weak.upgrade() {
+                window.hide().ok();
+            }
+            core.borrow_mut().shutdown();
+            tray.hide().ok();
+            let _ = slint::quit_event_loop();
+        },
+    );
+    Some(timer)
 }
 
 /// Captura la ventana a un PPM cuando `UPR_PROXY_SCREENSHOT` está definido.

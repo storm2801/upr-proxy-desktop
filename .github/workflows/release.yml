@@ -116,14 +116,37 @@ jobs:
       - name: Descargar el código
         uses: actions/checkout@v5
 
-      - name: Instalar Rust
+      - name: Instalar Rust con targets de Windows
         uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc,i686-pc-windows-msvc
+
+      - name: Añadir target i686
+        run: rustup target add i686-pc-windows-msvc
 
       - name: Caché de compilación
         uses: Swatinem/rust-cache@v2
 
-      - name: Compilar
-        run: cargo build --release --locked -p upr-proxy-desktop -p upr-proxy-cli
+      - name: Compilar x64
+        run: cargo build --release --locked -p upr-proxy-desktop -p upr-proxy-cli --target x86_64-pc-windows-msvc
+
+      - name: Compilar x86
+        run: cargo build --release --locked -p upr-proxy-desktop -p upr-proxy-cli --target i686-pc-windows-msvc
+
+      - name: Comprobar presupuesto de tamaño
+        shell: pwsh
+        run: |
+          $limits = @{
+            "target/x86_64-pc-windows-msvc/release/upr-proxy-desktop.exe" = 12MB
+            "target/i686-pc-windows-msvc/release/upr-proxy-desktop.exe" = 10MB
+          }
+          $failed = $false
+          foreach ($file in $limits.Keys) {
+            $size = (Get-Item $file).Length
+            Write-Host ("{0}: {1:N2} MB (límite {2:N0} MB)" -f $file, ($size / 1MB), ($limits[$file] / 1MB))
+            if ($size -gt $limits[$file]) { $failed = $true }
+          }
+          if ($failed) { throw "el ejecutable supera el presupuesto de tamaño" }
 
       - name: Crear instalador .exe (Inno Setup)
         shell: pwsh
@@ -134,21 +157,27 @@ jobs:
           & $iscc "/DAppVersion=$version" "installer\windows\upr-proxy.iss"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Empaquetar versión portable
+      - name: Empaquetar versiones portables
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist/upr-proxy-desktop-windows-x86_64 | Out-Null
-          Copy-Item target/release/upr-proxy-desktop.exe, target/release/upr-proxy-cli.exe dist/upr-proxy-desktop-windows-x86_64/
+          Copy-Item target/x86_64-pc-windows-msvc/release/upr-proxy-desktop.exe, target/x86_64-pc-windows-msvc/release/upr-proxy-cli.exe dist/upr-proxy-desktop-windows-x86_64/
           Copy-Item README.md, LICENSE dist/upr-proxy-desktop-windows-x86_64/
           Compress-Archive -Path dist/upr-proxy-desktop-windows-x86_64 -DestinationPath dist/upr-proxy-desktop-windows-x86_64.zip -Force
+
+          New-Item -ItemType Directory -Force -Path dist/upr-proxy-desktop-windows-i686 | Out-Null
+          Copy-Item target/i686-pc-windows-msvc/release/upr-proxy-desktop.exe, target/i686-pc-windows-msvc/release/upr-proxy-cli.exe dist/upr-proxy-desktop-windows-i686/
+          Copy-Item README.md, LICENSE dist/upr-proxy-desktop-windows-i686/
+          Compress-Archive -Path dist/upr-proxy-desktop-windows-i686 -DestinationPath dist/upr-proxy-desktop-windows-i686.zip -Force
 
       - name: Guardar artefactos
         uses: actions/upload-artifact@v5
         with:
           name: windows
           path: |
-            dist/UPR-Proxy-*-windows-x64-setup.exe
+            dist/UPR-Proxy-*-windows-setup.exe
             dist/upr-proxy-desktop-windows-x86_64.zip
+            dist/upr-proxy-desktop-windows-i686.zip
           if-no-files-found: error
 
   publicar:
@@ -179,10 +208,11 @@ jobs:
             UPR-Proxy-*-macos.zip \
             UPR-Proxy-*-macos.pkg \
             UPR-Proxy-*-macos.dmg \
-            UPR-Proxy-*-windows-x64-setup.exe \
+            UPR-Proxy-*-windows-setup.exe \
             upr-proxy-desktop_*_amd64.deb \
             upr-proxy-desktop-linux-x86_64.tar.gz \
-            upr-proxy-desktop-windows-x86_64.zip > SHA256SUMS.txt
+            upr-proxy-desktop-windows-x86_64.zip \
+            upr-proxy-desktop-windows-i686.zip > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       - name: Crear o actualizar la release
@@ -194,10 +224,11 @@ jobs:
             dist/UPR-Proxy-*-macos.zip
             dist/UPR-Proxy-*-macos.pkg
             dist/UPR-Proxy-*-macos.dmg
-            dist/UPR-Proxy-*-windows-x64-setup.exe
+            dist/UPR-Proxy-*-windows-setup.exe
             dist/upr-proxy-desktop_*_amd64.deb
             dist/upr-proxy-desktop-linux-x86_64.tar.gz
             dist/upr-proxy-desktop-windows-x86_64.zip
+            dist/upr-proxy-desktop-windows-i686.zip
             dist/SHA256SUMS.txt
           )
 

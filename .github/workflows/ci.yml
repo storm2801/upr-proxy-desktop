@@ -78,3 +78,39 @@ jobs:
 
       - name: Tests
         run: cargo test --locked --workspace
+
+  windows-i686:
+    name: Windows i686
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v5
+
+      - name: Instalar Rust con target i686
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: i686-pc-windows-msvc
+
+      - name: Añadir target i686
+        run: rustup target add i686-pc-windows-msvc
+
+      - name: Caché de compilación
+        uses: Swatinem/rust-cache@v2
+
+      - name: Compilar i686
+        run: cargo build --locked -p upr-proxy-desktop -p upr-proxy-cli --target i686-pc-windows-msvc
+
+      - name: Arranque sin GPU (renderer software)
+        shell: pwsh
+        run: |
+          $env:SLINT_BACKEND = "winit-software"
+          $env:UPR_PROXY_AUTOCLOSE_MS = "2500"
+          $exe = ".\target\i686-pc-windows-msvc\debug\upr-proxy-desktop.exe"
+          $process = Start-Process -FilePath $exe -PassThru -NoNewWindow
+          if (-not $process.WaitForExit(20000)) {
+            $process.Kill()
+            throw "la app i686 no cerró a tiempo"
+          }
+          if ($process.ExitCode -ne 0) { exit $process.ExitCode }

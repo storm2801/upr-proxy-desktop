@@ -26,10 +26,9 @@ DisableProgramGroupPage=yes
 AllowNoIcons=yes
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
-ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\..\dist
-OutputBaseFilename=UPR-Proxy-{#AppVersion}-windows-x64-setup
+OutputBaseFilename=UPR-Proxy-{#AppVersion}-windows-setup
 SetupIconFile=..\..\apps\desktop\assets\app.ico
 UninstallDisplayIcon={app}\{#AppExeName}
 UninstallDisplayName={#AppName}
@@ -46,8 +45,10 @@ Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
 [Files]
-Source: "..\..\target\release\{#AppExeName}"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\..\target\release\{#CliExeName}"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\..\target\x86_64-pc-windows-msvc\release\{#AppExeName}"; DestDir: "{app}"; Flags: ignoreversion; Check: IsWin64
+Source: "..\..\target\x86_64-pc-windows-msvc\release\{#CliExeName}"; DestDir: "{app}"; Flags: ignoreversion; Check: IsWin64
+Source: "..\..\target\i686-pc-windows-msvc\release\{#AppExeName}"; DestDir: "{app}"; Flags: ignoreversion; Check: not IsWin64
+Source: "..\..\target\i686-pc-windows-msvc\release\{#CliExeName}"; DestDir: "{app}"; Flags: ignoreversion; Check: not IsWin64
 Source: "..\..\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 

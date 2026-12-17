@@ -6,6 +6,9 @@ fn main() {
 
     #[cfg(windows)]
     {
+        // Slint y tokio usan bastante pila en algunos equipos con x86.
+        println!("cargo:rustc-link-arg=/STACK:8000000");
+
         let mut resource = winresource::WindowsResource::new();
         resource.set_icon("assets/app.ico");
         resource.set("ProductName", "UPR Proxy");
