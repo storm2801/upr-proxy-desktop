@@ -25,7 +25,7 @@ pub(crate) const TLS_PORT: u16 = 18443;
 #[cfg(target_os = "linux")]
 pub(crate) const PASSTHROUGH_PORT_START: u16 = 18444;
 #[cfg(target_os = "linux")]
-pub(crate) const PASSTHROUGH_PORT_END: u16 = 18507;
+pub(crate) const PASSTHROUGH_PORT_END: u16 = 18907;
 
 /// Error al instalar la captura transparente.
 #[derive(Debug, Error)]

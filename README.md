@@ -259,13 +259,19 @@ tráfico sin pedirle a cada app que use un proxy. `iptables` e `ip6tables`
 redirigen TCP al puerto 443 hacia `127.0.0.1:18443`. El proxy local lee el
 nombre del SNI del `ClientHello`, abre un `CONNECT` al proxy de la UPR con ese
 nombre y reenvía el saludo tal cual. No se descifra TLS ni se cambia ninguna
-variable de entorno. UDP/443 se rechaza para que las apps prefieran TCP.
+variable de entorno.
+
+El tráfico TCP/443 que no es TLS se reenvía directo a su destino original, así
+que los clientes VPN que usan ese puerto siguen funcionando. Las IPs conocidas
+de Telegram (MTProto, sin SNI) se traducen al alias de su centro de datos y se
+abren por `CONNECT` contra el proxy de la UPR: se prueba primero la IP literal y
+el alias queda como respaldo.
 
 La instalación de reglas pide permiso con `pkexec`. Un vigilante las retira
 cuando la app termina, incluso si cerró de golpe. Para quitarlas a mano:
 
 ```sh
-pkexec sh -c 'iptables -t nat -D OUTPUT -j UPR_PROXY; iptables -t nat -F UPR_PROXY; iptables -t nat -X UPR_PROXY; iptables -D OUTPUT -j UPR_PROXY_BLOCK; iptables -F UPR_PROXY_BLOCK; iptables -X UPR_PROXY_BLOCK; ip6tables -t nat -D OUTPUT -j UPR_PROXY_V6; ip6tables -t nat -F UPR_PROXY_V6; ip6tables -t nat -X UPR_PROXY_V6; ip6tables -D OUTPUT -j UPR_PROXY_BLOCK_V6; ip6tables -F UPR_PROXY_BLOCK_V6; ip6tables -X UPR_PROXY_BLOCK_V6'
+pkexec sh -c 'iptables -t nat -D OUTPUT -j UPR_PROXY 2>/dev/null || true; iptables -t nat -F UPR_PROXY 2>/dev/null || true; iptables -t nat -X UPR_PROXY 2>/dev/null || true; iptables -D OUTPUT -j UPR_PROXY_BLOCK 2>/dev/null || true; iptables -F UPR_PROXY_BLOCK 2>/dev/null || true; iptables -X UPR_PROXY_BLOCK 2>/dev/null || true; ip6tables -t nat -D OUTPUT -j UPR_PROXY_V6 2>/dev/null || true; ip6tables -t nat -F UPR_PROXY_V6 2>/dev/null || true; ip6tables -t nat -X UPR_PROXY_V6 2>/dev/null || true; ip6tables -D OUTPUT -j UPR_PROXY_BLOCK_V6 2>/dev/null || true; ip6tables -F UPR_PROXY_BLOCK_V6 2>/dev/null || true; ip6tables -X UPR_PROXY_BLOCK_V6 2>/dev/null || true'
 ```
 
 ## Desarrollo

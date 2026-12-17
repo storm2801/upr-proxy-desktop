@@ -16,6 +16,8 @@ pub mod sysproxy;
 pub mod transparent;
 pub mod upstream;
 
+#[cfg(any(target_os = "linux", test))]
+mod telegram;
 mod wire;
 
 pub use config::{

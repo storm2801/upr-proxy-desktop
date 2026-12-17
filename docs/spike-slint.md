@@ -33,5 +33,8 @@ de accesibilidad o el renderer software si hiciera falta.
 
 ## Archivos
 
-El spike vive en `spike/slint/`, fuera del workspace, y no entra en la CI
-principal. El flujo de trabajo temporal es `.github/workflows/spike-slint.yml`.
+El spike vivía en `spike/slint/`, fuera del workspace, con el flujo de trabajo
+temporal `.github/workflows/spike-slint.yml`. Ambos se retiraron de `main` al
+publicar la versión `0.3.0`; el código real está en `apps/desktop` y
+`crates/app`. El contenido del spike queda en el historial y en la rama
+`spike/slint`.

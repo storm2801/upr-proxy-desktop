@@ -32,6 +32,7 @@ directas al proxy (con `Proxy-Authorization`), porque Squid suele rechazar
 | `crates/core::upstream` | listo | `CONNECT` + Basic auth, errores tipados |
 | `crates/core::server` | listo | Servidor local HTTP `CONNECT` + SOCKS5 |
 | `crates/core::transparent` | listo | Captura transparente de TLS/443 en Linux |
+| `crates/core::telegram` | listo | Traducción de IPs de Telegram a alias de data center |
 | `crates/core::creds` | listo | Llavero del sistema (`keyring`) |
 | `crates/core::portal` | listo | Auto-login del portal cautivo |
 | `crates/core::probe` | listo | Diagnóstico de conectividad |
@@ -90,10 +91,17 @@ activo) que la ventana lee cada segundo sin bloquear la interfaz.
 
 En Linux, la preferencia `transparent_proxy` (activada por defecto) añade un
 segundo oyente en el puerto `18443`. La app instala con `pkexec` cadenas propias
-en `iptables` e `ip6tables` que redirigen TCP/443 hacia ese oyente y rechazan
-UDP/443 para que las apps prefieran TCP. El servidor lee el `ClientHello`, saca
-el SNI con `wire::tls_sni` y abre un `CONNECT` al proxy de la UPR con ese
-nombre; después reenvía los bytes tal cual, sin descifrar TLS.
+en `iptables` e `ip6tables` que redirigen TCP/443 hacia ese oyente. El servidor
+lee el primer registro con `wire::read_initial_record`:
+
+- Si es TLS, saca el SNI con `wire::tls_sni` y abre un `CONNECT` al proxy de la
+  UPR con ese nombre; después reenvía los bytes tal cual, sin descifrar TLS.
+- Si son IPs conocidas de Telegram (MTProto), `telegram::proxy_targets` prueba
+  primero la IP literal y luego el alias del centro de datos por `CONNECT`.
+- El resto de tráfico no-TLS se reenvía directo al destino original leído con
+  `SO_ORIGINAL_DST`, usando puertos de origen del rango `18444-18907` que
+  `iptables` excluye de la redirección. Sin reutilización de puertos para no
+  chocar con conexiones concurrentes.
 
 Un vigilante lanzado con `pkexec` retira las reglas cuando la app termina,
 incluso si muere de golpe. Al desconectar se quitan también desde la app sin

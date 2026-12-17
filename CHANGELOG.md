@@ -15,6 +15,10 @@ Versionado semántico independiente del repositorio Android.
   extrae el SNI del `ClientHello` y abre un `CONNECT` al proxy de la UPR sin
   descifrar TLS. Incluye interruptor en Sistema, limpieza de reglas al
   desconectar o cerrar de golpe y recuperación manual documentada.
+- La captura transparente de Linux reenvía el tráfico TCP/443 no-TLS a su
+  destino original para no romper clientes VPN, y envía las IPs conocidas de
+  Telegram (MTProto) por el proxy de la UPR probando primero la IP literal y el
+  alias del centro de datos como respaldo.
 - Instalador combinado de Windows x64/x86 y ZIP portables para ambas
   arquitecturas (`x86_64-pc-windows-msvc` e `i686-pc-windows-msvc`).
 
@@ -36,10 +40,14 @@ Versionado semántico independiente del repositorio Android.
 
 - La captura transparente de Linux compila sin avisos en Windows y macOS y
   desactivarla no bloquea la interfaz esperando al vigilante de `pkexec`.
+- El reenvío directo no-TLS usa puertos de origen distintos, sin reutilización,
+  para evitar `EADDRNOTAVAIL` con conexiones concurrentes.
 
 ### Eliminado
 
 - egui/eframe, `tray-icon` e `image` como dependencias del escritorio.
+- El directorio temporal `spike/slint/` y su flujo de trabajo de Fase 0,
+  retirados tras integrar la interfaz Slint en `apps/desktop`.
 
 ## [0.1.8] - 2026-12-17
 

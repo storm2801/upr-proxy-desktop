@@ -19,12 +19,17 @@ use crate::upstream::{UpstreamError, UpstreamProxy};
 use crate::wire::{read_head, split_host_port};
 
 #[cfg(target_os = "linux")]
+use crate::telegram::proxy_targets;
+#[cfg(target_os = "linux")]
 use crate::wire::{InitialRecord, read_initial_record, tls_sni};
 
 const SOCKS5_VERSION: u8 = 0x05;
 const SOCKS5_CMD_CONNECT: u8 = 0x01;
 /// Tiempo máximo para que el cliente complete el saludo inicial.
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(20);
+/// Tiempo máximo por destino `CONNECT` del tráfico MTProto.
+#[cfg(target_os = "linux")]
+const TELEGRAM_CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 /// Una conexión sin tráfico en ninguna dirección se cierra.
 const IDLE_TIMEOUT: Duration = Duration::from_secs(15 * 60);
 /// Tope de conexiones simultáneas: evita que un proceso local agote recursos.
@@ -257,6 +262,31 @@ fn original_dst(stream: &TcpStream) -> io::Result<SocketAddr> {
     ))
 }
 
+/// Abre un túnel MTProto probando la IP literal antes que el alias del DC.
+#[cfg(target_os = "linux")]
+async fn connect_telegram_tunnel(
+    targets: [String; 2],
+    upstream: &UpstreamProxy,
+) -> Result<(TcpStream, Vec<u8>, String), UpstreamError> {
+    let mut last_error = None;
+
+    for target in targets {
+        debug!(%target, "abriendo túnel MTProto");
+        match upstream
+            .connect_tunnel(&target, TELEGRAM_CONNECT_TIMEOUT)
+            .await
+        {
+            Ok((stream, greeting)) => return Ok((stream, greeting, target)),
+            Err(error) => {
+                debug!(%target, %error, "destino MTProto falló");
+                last_error = Some(error);
+            }
+        }
+    }
+
+    Err(last_error.unwrap_or(UpstreamError::Timeout("sin destinos MTProto")))
+}
+
 /// Conecta al destino original con un puerto de origen reservado.
 ///
 /// iptables excluye ese rango de la redirección, así que el tráfico no TLS
@@ -279,8 +309,8 @@ async fn connect_passthrough(target: SocketAddr) -> io::Result<TcpStream> {
 
         for port in PASSTHROUGH_PORT_START..=PASSTHROUGH_PORT_END {
             let socket = Socket::new(domain, Type::STREAM, Some(Protocol::TCP))?;
-            socket.set_reuse_address(true)?;
-            let _ = socket.set_reuse_port(true);
+            // Sin reutilización: dos sockets en el mismo puerto harían que el
+            // segundo `connect()` fallara con `EADDRNOTAVAIL`.
             if socket.bind(&SocketAddr::new(bind_ip, port).into()).is_err() {
                 continue;
             }
@@ -454,7 +484,8 @@ async fn handle_connection(
 /// Atiende una conexión capturada por iptables.
 ///
 /// Si el cliente habla TLS, el nombre del SNI se envía al proxy de la UPR.
-/// Si no, los bytes siguen hacia el destino original sin pasar por el proxy.
+/// El tráfico MTProto de Telegram va por el mismo proxy usando el alias del
+/// data center. El resto sigue hacia el destino original sin pasar por él.
 #[cfg(target_os = "linux")]
 async fn handle_transparent_tls(
     mut client: TcpStream,
@@ -472,14 +503,39 @@ async fn handle_transparent_tls(
     match initial {
         InitialRecord::Raw(raw) => {
             let target = original_dst(&client)?;
-            debug!(%target, "reenvío directo no-TLS");
 
-            let mut server = connect_passthrough(target).await?;
-            server.write_all(&raw).await?;
-            stats
-                .bytes_up
-                .fetch_add(raw.len() as u64, Ordering::Relaxed);
-            relay(client, server, stats).await?;
+            if let Some(targets) = proxy_targets(target) {
+                match connect_telegram_tunnel(targets, upstream).await {
+                    Ok((mut server, greeting, proxy_target)) => {
+                        debug!(%target, %proxy_target, "reenvío no-TLS por proxy UPR");
+
+                        if !greeting.is_empty() {
+                            client.write_all(&greeting).await?;
+                            stats
+                                .bytes_down
+                                .fetch_add(greeting.len() as u64, Ordering::Relaxed);
+                        }
+
+                        server.write_all(&raw).await?;
+                        stats
+                            .bytes_up
+                            .fetch_add(raw.len() as u64, Ordering::Relaxed);
+                        relay(client, server, stats).await?;
+                    }
+                    Err(error) => {
+                        warn!(%target, %error, "no se pudo abrir el túnel MTProto");
+                    }
+                }
+            } else {
+                debug!(%target, "reenvío directo no-TLS");
+
+                let mut server = connect_passthrough(target).await?;
+                server.write_all(&raw).await?;
+                stats
+                    .bytes_up
+                    .fetch_add(raw.len() as u64, Ordering::Relaxed);
+                relay(client, server, stats).await?;
+            }
         }
         InitialRecord::Tls { hello, leftover } => {
             let Some(host) = tls_sni(&hello) else {
@@ -1103,6 +1159,23 @@ fn is_ip_literal(target: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn passthrough_uses_distinct_source_ports() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let target = listener.local_addr().unwrap();
+
+        let (first, second) =
+            tokio::join!(connect_passthrough(target), connect_passthrough(target));
+        let first = first.unwrap();
+        let second = second.unwrap();
+
+        assert_ne!(
+            first.local_addr().unwrap().port(),
+            second.local_addr().unwrap().port()
+        );
+    }
 
     #[test]
     fn extracts_authority_from_absolute_uri() {
