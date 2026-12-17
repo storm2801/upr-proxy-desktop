@@ -279,8 +279,8 @@ async fn connect_passthrough(target: SocketAddr) -> io::Result<TcpStream> {
 
         for port in PASSTHROUGH_PORT_START..=PASSTHROUGH_PORT_END {
             let socket = Socket::new(domain, Type::STREAM, Some(Protocol::TCP))?;
-            socket.set_reuse_address(true)?;
-            let _ = socket.set_reuse_port(true);
+            // Sin reutilización: dos sockets en el mismo puerto harían que el
+            // segundo `connect()` fallara con `EADDRNOTAVAIL`.
             if socket.bind(&SocketAddr::new(bind_ip, port).into()).is_err() {
                 continue;
             }
@@ -1103,6 +1103,23 @@ fn is_ip_literal(target: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn passthrough_uses_distinct_source_ports() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let target = listener.local_addr().unwrap();
+
+        let (first, second) =
+            tokio::join!(connect_passthrough(target), connect_passthrough(target));
+        let first = first.unwrap();
+        let second = second.unwrap();
+
+        assert_ne!(
+            first.local_addr().unwrap().port(),
+            second.local_addr().unwrap().port()
+        );
+    }
 
     #[test]
     fn extracts_authority_from_absolute_uri() {
