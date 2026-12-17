@@ -306,6 +306,10 @@ struct App {
     status_is_error: bool,
     /// Momento del último «copiado» de la dirección local, para el aviso breve.
     copied_at: Option<std::time::Instant>,
+    /// Visor de registro abierto.
+    show_logs: bool,
+    /// Momento del último «copiado» del registro, para el aviso breve.
+    log_copied_at: Option<std::time::Instant>,
     logo: egui::TextureHandle,
     tray: Option<tray::Tray>,
     tray_ready: bool,
@@ -345,6 +349,11 @@ impl App {
 
         let prefs = Prefs::load();
         tracing::info!(ruta = ?Prefs::path(), "preferencias cargadas");
+        tracing::info!(
+            version = env!("CARGO_PKG_VERSION"),
+            plataforma = PLATFORM,
+            "aplicación iniciada"
+        );
 
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .enable_all()
@@ -372,6 +381,8 @@ impl App {
             status: "Pulsa Conectar para empezar.".to_string(),
             status_is_error: false,
             copied_at: None,
+            show_logs: false,
+            log_copied_at: None,
             logo,
             tray: None,
             tray_ready: false,
@@ -400,6 +411,9 @@ impl App {
                 app.user = "alumno".to_string();
                 app.password = "s3cr3t".to_string();
                 app.start();
+            }
+            if std::env::var_os("UPR_PROXY_SHOW_LOGS").is_some() {
+                app.show_logs = true;
             }
             app
         };
@@ -459,24 +473,67 @@ impl App {
 
         let tx = self.tx.clone();
         let try_portal = self.portal_on_start;
+        let on_upr = match network::is_on_upr_network() {
+            Ok(value) => value,
+            Err(error) => {
+                tracing::warn!(%error, "no se pudieron leer las interfaces de red");
+                false
+            }
+        };
         self.busy = Some("Verificando el proxy…");
         self.status = "Comprobando el proxy de la UPR…".to_string();
         self.status_is_error = false;
 
+        tracing::info!(
+            upstream = %format!("{}:{}", config.upstream_host, config.upstream_port),
+            local = %config.listen,
+            portal_al_conectar = try_portal,
+            red_upr = on_upr,
+            "solicitud de conexión"
+        );
+
         self.runtime.spawn(async move {
-            let first = probe::check(&config).await;
+            // Con el portal activo en la red de la UPR conviene no esperar
+            // demasiado: si el proxy no contesta pronto, el portal decide.
+            let probe_timeout = if try_portal && on_upr {
+                Duration::from_secs(3)
+            } else {
+                probe::PROBE_TIMEOUT
+            };
+            let first = probe::check_with(
+                &config.upstream_host,
+                config.upstream_port,
+                config.credentials.as_ref(),
+                probe_timeout,
+            )
+            .await;
+            tracing::info!(
+                estado = ?first.status,
+                mensaje = %first.message,
+                "resultado de la prueba del proxy"
+            );
+
             let result = match first.status {
                 ProbeStatus::Ok => Ok(config),
                 ProbeStatus::AuthFailed => Err(first.message),
-                _ if try_portal && matches!(network::is_on_upr_network(), Ok(true)) => {
-                    let outcome = portal::ensure_access(&config, Duration::from_secs(15)).await;
+                _ if try_portal && on_upr => {
+                    tracing::info!("el proxy no respondió; intentando iniciar sesión en el portal");
+                    let outcome = portal::authenticate(&config, Duration::from_secs(15)).await;
                     if outcome.ok {
                         Ok(config)
                     } else {
                         Err(outcome.message)
                     }
                 }
-                _ => Err(first.message),
+                _ => {
+                    let mut message = first.message;
+                    if !on_upr && first.status == ProbeStatus::Unreachable {
+                        message.push_str(
+                            " Comprueba que estás conectado a la red de la UPR (10.2.x.x).",
+                        );
+                    }
+                    Err(message)
+                }
             };
             let _ = tx.send(Message::Preflight(result));
         });
@@ -488,18 +545,21 @@ impl App {
                 let local_addr = server.local_addr();
                 self.stats = server.stats();
                 self.server = Some(server);
+                tracing::info!(%local_addr, "proxy local iniciado");
 
                 if self.use_system_proxy {
                     match sysproxy::enable(local_addr) {
                         Ok(()) => {
                             set_system_proxy_active(true);
                             self.system_proxy_on = true;
+                            tracing::info!(%local_addr, "proxy del sistema activado");
                             self.status = format!(
                                 "Escuchando en http://{local_addr}. Proxy del sistema activado."
                             );
                             self.status_is_error = false;
                         }
                         Err(error) => {
+                            tracing::warn!(%error, %local_addr, "no se pudo activar el proxy del sistema");
                             self.status = format!(
                                 "Escuchando en http://{local_addr}, pero no se pudo cambiar el proxy del sistema: {error}"
                             );
@@ -509,6 +569,7 @@ impl App {
                         }
                     }
                 } else {
+                    tracing::info!("proxy del sistema desactivado en las preferencias");
                     self.status = format!("Escuchando en http://{local_addr}.");
                     self.status_is_error = false;
                 }
@@ -520,6 +581,7 @@ impl App {
     }
 
     fn stop(&mut self) {
+        tracing::info!("solicitud de desconexión");
         if let Some(server) = self.server.take() {
             self.runtime.block_on(server.shutdown());
             self.stats = ProxyStats::default();
@@ -530,8 +592,10 @@ impl App {
                 Ok(()) => {
                     set_system_proxy_active(false);
                     self.system_proxy_on = false;
+                    tracing::info!("proxy del sistema restaurado");
                 }
                 Err(error) => {
+                    tracing::warn!(%error, "no se pudo restaurar el proxy del sistema");
                     self.status =
                         format!("Proxy detenido, pero no se pudo restaurar el sistema: {error}");
                     self.status_is_error = true;
@@ -576,6 +640,10 @@ impl App {
 
         let tx = self.tx.clone();
         self.busy = Some("Probando el proxy…");
+        tracing::info!(
+            upstream = %format!("{}:{}", config.upstream_host, config.upstream_port),
+            "prueba manual del proxy"
+        );
         self.runtime.spawn(async move {
             let result = probe::check(&config).await;
             let _ = tx.send(Message::Probe(result));
@@ -583,7 +651,14 @@ impl App {
     }
 
     fn portal_login(&mut self) {
-        if !matches!(network::is_on_upr_network(), Ok(true)) {
+        let on_upr = match network::is_on_upr_network() {
+            Ok(value) => value,
+            Err(error) => {
+                tracing::warn!(%error, "no se pudieron leer las interfaces de red");
+                false
+            }
+        };
+        if !on_upr {
             return self.fail("No pareces estar en la red de la UPR (10.2.x.x).".to_string());
         }
 
@@ -594,6 +669,7 @@ impl App {
 
         let tx = self.tx.clone();
         self.busy = Some("Iniciando sesión en el portal…");
+        tracing::info!("inicio de sesión manual en el portal");
         self.runtime.spawn(async move {
             let outcome = portal::ensure_access(&config, Duration::from_secs(15)).await;
             let _ = tx.send(Message::Portal(outcome));
@@ -622,6 +698,7 @@ impl App {
         self.status = message.into();
         self.status_is_error = true;
         self.busy = None;
+        tracing::warn!(motivo = %self.status, "operación fallida");
     }
 
     fn drain_messages(&mut self) {
@@ -631,18 +708,38 @@ impl App {
                 Message::Preflight(Ok(config)) => self.start_server(config),
                 Message::Preflight(Err(message)) => self.fail(message),
                 Message::Probe(result) => {
+                    if result.is_ok() {
+                        tracing::info!(mensaje = %result.message, "prueba manual correcta");
+                    } else {
+                        tracing::warn!(
+                            estado = ?result.status,
+                            mensaje = %result.message,
+                            "prueba manual fallida"
+                        );
+                    }
                     self.status_is_error = !result.is_ok();
                     self.status = result.message;
                 }
                 Message::Portal(outcome) => {
+                    if outcome.ok {
+                        tracing::info!(mensaje = %outcome.message, "portal: acceso correcto");
+                    } else {
+                        tracing::warn!(
+                            rechazo_credenciales = outcome.auth_rejected,
+                            mensaje = %outcome.message,
+                            "portal: acceso fallido"
+                        );
+                    }
                     self.status_is_error = !outcome.ok;
                     self.status = outcome.message;
                 }
                 Message::Saved(Ok(())) => {
+                    tracing::info!("credenciales guardadas en el llavero del sistema");
                     self.status = "Credenciales guardadas en el llavero del sistema.".to_string();
                     self.status_is_error = false;
                 }
                 Message::Saved(Err(error)) => {
+                    tracing::warn!(%error, "no se pudieron guardar las credenciales");
                     self.status = format!("No se pudieron guardar las credenciales: {error}");
                     self.status_is_error = true;
                 }
@@ -994,7 +1091,7 @@ impl App {
     fn quick_actions(&mut self, ui: &mut egui::Ui) {
         let idle = self.busy.is_none();
         let gap = 8.0;
-        let width = ((ui.available_width() - 2.0 * gap) / 3.0).max(60.0);
+        let width = ((ui.available_width() - gap) / 2.0).max(60.0);
 
         ui.horizontal(|ui| {
             let probe = soft_button_icon(ui, width, 40.0, "Probar", Icon::Pulse, idle)
@@ -1008,13 +1105,23 @@ impl App {
             if portal.clicked() {
                 self.portal_login();
             }
+        });
 
+        ui.add_space(gap);
+        ui.horizontal(|ui| {
             let intranet = soft_button_icon(ui, width, 40.0, "Intranet", Icon::Globe, true)
                 .on_hover_text("Abre la intranet de la UPR en el navegador");
             if intranet.clicked() {
                 if let Err(error) = open_url(INTRANET_URL) {
                     self.fail(error);
                 }
+            }
+
+            let logs = soft_button_icon(ui, width, 40.0, "Registro", Icon::Log, true)
+                .on_hover_text("Muestra los mensajes de la app para diagnosticar fallos");
+            if logs.clicked() {
+                self.show_logs = true;
+                self.log_copied_at = None;
             }
         });
     }
@@ -1354,6 +1461,151 @@ impl App {
         self.tray = None;
     }
 
+    fn logs_window(&mut self, ctx: &egui::Context) {
+        if !self.show_logs {
+            return;
+        }
+
+        let lines = logging::snapshot();
+        let path = logging::log_path();
+        let log_height = (ctx.content_rect().height() * 0.42).clamp(200.0, 440.0);
+        let copied = self
+            .log_copied_at
+            .is_some_and(|at| at.elapsed() < Duration::from_millis(1600));
+
+        let window = egui::Window::new("Registro")
+            .title_bar(false)
+            .collapsible(false)
+            .resizable(true)
+            .default_size([720.0, 460.0])
+            .min_size([380.0, 320.0])
+            .pivot(egui::Align2::CENTER_CENTER)
+            .default_pos(ctx.content_rect().center())
+            .frame(
+                egui::Frame::NONE
+                    .fill(WHITE)
+                    .corner_radius(egui::CornerRadius::same(18))
+                    .inner_margin(egui::Margin::same(18))
+                    .stroke(egui::Stroke::new(1.0, BORDER))
+                    .shadow(egui::epaint::Shadow {
+                        offset: [0, 10],
+                        blur: 32,
+                        spread: 0,
+                        color: egui::Color32::from_black_alpha(28),
+                    }),
+            );
+
+        window.show(ctx, |ui| {
+            ui.horizontal(|ui| {
+                ui.label(
+                    egui::RichText::new("Registro")
+                        .font(bold(16.0))
+                        .color(GREEN_DARK),
+                );
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if soft_button(ui, 74.0, 28.0, "Cerrar", true).clicked() {
+                        self.show_logs = false;
+                    }
+                });
+            });
+            ui.add_space(6.0);
+
+            if let Some(path) = &path {
+                ui.label(
+                    egui::RichText::new(format!("Archivo: {}", path.display()))
+                        .font(medium(10.5))
+                        .color(GRAY_LIGHT),
+                );
+            } else {
+                ui.label(
+                    egui::RichText::new("Solo se muestra el registro de esta sesión.")
+                        .font(medium(10.5))
+                        .color(GRAY_LIGHT),
+                );
+            }
+
+            ui.add_space(8.0);
+            ui.horizontal(|ui| {
+                let copy_label = if copied { "Copiado" } else { "Copiar" };
+                if soft_button_icon(ui, 120.0, 34.0, copy_label, Icon::Log, !lines.is_empty())
+                    .on_hover_text("Copia todo el registro al portapapeles")
+                    .clicked()
+                {
+                    ctx.copy_text(lines.join("\n"));
+                    self.log_copied_at = Some(std::time::Instant::now());
+                    ctx.request_repaint_after(Duration::from_millis(1700));
+                }
+
+                let folder_enabled = path.is_some();
+                if soft_button(ui, 140.0, 34.0, "Abrir carpeta", folder_enabled)
+                    .on_hover_text("Abre la carpeta donde se guarda el archivo de registro")
+                    .clicked()
+                {
+                    if let Some(directory) = path.as_ref().and_then(|path| path.parent()) {
+                        if let Err(error) = open_path(directory) {
+                            self.fail(error);
+                        }
+                    }
+                }
+
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.label(
+                        egui::RichText::new(format!("{} líneas", lines.len()))
+                            .font(medium(10.5))
+                            .color(GRAY_LIGHT),
+                    );
+                });
+            });
+
+            ui.add_space(10.0);
+            egui::Frame::NONE
+                .fill(SURFACE_SOFT)
+                .corner_radius(egui::CornerRadius::same(12))
+                .stroke(egui::Stroke::new(1.0, BORDER))
+                .inner_margin(egui::Margin::same(12))
+                .show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    egui::ScrollArea::vertical()
+                        .id_salt("visor-registro")
+                        .stick_to_bottom(true)
+                        .max_height(log_height)
+                        .min_scrolled_height(log_height)
+                        .auto_shrink([false, false])
+                        .show(ui, |ui| {
+                            if lines.is_empty() {
+                                ui.label(
+                                    egui::RichText::new("Aún no hay mensajes de registro.")
+                                        .font(medium(12.0))
+                                        .color(GRAY_LIGHT),
+                                );
+                            }
+                            for line in &lines {
+                                let color = if line.contains("ERROR") {
+                                    RED
+                                } else if line.contains(" WARN") {
+                                    AMBER_DARK
+                                } else if line.contains(" INFO") {
+                                    GREEN_DARK
+                                } else {
+                                    GRAY
+                                };
+                                ui.add(
+                                    egui::Label::new(
+                                        egui::RichText::new(line)
+                                            .font(egui::FontId::new(
+                                                11.0,
+                                                egui::FontFamily::Monospace,
+                                            ))
+                                            .color(color),
+                                    )
+                                    .wrap(),
+                                );
+                            }
+                        });
+                });
+        });
+    }
+
     fn footer(&self, ui: &mut egui::Ui) {
         ui.add_space(22.0);
         ui.vertical_centered(|ui| {
@@ -1419,6 +1671,12 @@ impl eframe::App for App {
                 });
             });
 
+        self.logs_window(ui.ctx());
+
+        if self.show_logs {
+            // Refresca el visor sin gastar más de lo necesario.
+            ui.ctx().request_repaint_after(Duration::from_millis(400));
+        }
         if self.busy.is_some() {
             ui.ctx().request_repaint_after(Duration::from_millis(120));
         } else if self.server.is_some() {
@@ -1520,6 +1778,21 @@ fn format_uptime(uptime: Duration) -> String {
     } else {
         format!("{hours:02}:{minutes:02}:{seconds:02}")
     }
+}
+
+fn open_path(path: &std::path::Path) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    let mut command = Command::new("open");
+    #[cfg(target_os = "windows")]
+    let mut command = Command::new("explorer");
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let mut command = Command::new("xdg-open");
+
+    command
+        .arg(path)
+        .spawn()
+        .map(|_| ())
+        .map_err(|error| format!("No se pudo abrir la carpeta del registro: {error}"))
 }
 
 fn open_url(url: &str) -> Result<(), String> {

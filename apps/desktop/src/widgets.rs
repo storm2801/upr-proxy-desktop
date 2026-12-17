@@ -24,6 +24,7 @@ pub enum Icon {
     User,
     Sliders,
     Power,
+    Log,
 }
 
 pub fn paint_icon(
@@ -108,6 +109,13 @@ pub fn paint_icon(
                 arc.push(p(0.68 * t.cos(), 0.08 + 0.68 * t.sin()));
             }
             painter.add(egui::Shape::line(arc, stroke));
+        }
+        Icon::Log => {
+            for (index, y) in [-0.58, 0.0, 0.58].into_iter().enumerate() {
+                painter.circle_filled(p(-0.78, y), stroke.width * 0.6, color);
+                let x_end = if index == 2 { 0.35 } else { 0.86 };
+                painter.line_segment([p(-0.42, y), p(x_end, y)], stroke);
+            }
         }
     }
 }

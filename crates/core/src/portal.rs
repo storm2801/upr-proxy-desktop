@@ -10,7 +10,7 @@
 use std::time::{Duration, Instant};
 
 use reqwest::Client;
-use tracing::{debug, warn};
+use tracing::{debug, info, warn};
 
 use crate::config::{Config, Credentials};
 use crate::probe::{self, ProbeStatus};
@@ -23,6 +23,8 @@ const USER_AGENT: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) \
                           AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36";
 const POST_TIMEOUT: Duration = Duration::from_secs(10);
 const VERIFY_INTERVAL: Duration = Duration::from_millis(700);
+/// Las comprobaciones dentro del portal son cortas para no alargar la espera.
+const PROBE_TIMEOUT: Duration = Duration::from_secs(3);
 
 /// Resultado del intento de login.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -70,7 +72,7 @@ pub async fn ensure_access(config: &Config, verify_timeout: Duration) -> PortalO
         return PortalOutcome::failure("Faltan el usuario o la contraseña.");
     }
 
-    let pre = probe::check(config).await;
+    let pre = probe_proxy(config).await;
     match pre.status {
         ProbeStatus::Ok => {
             debug!("el proxy ya responde; no hace falta login del portal");
@@ -82,16 +84,31 @@ pub async fn ensure_access(config: &Config, verify_timeout: Duration) -> PortalO
         _ => {}
     }
 
+    authenticate(config, verify_timeout).await
+}
+
+/// Envía el login al portal y espera a que el proxy confirme el acceso.
+///
+/// Se usa cuando ya se sabe que el proxy no responde, para no repetir la
+/// prueba previa y no duplicar el tiempo de espera.
+pub async fn authenticate(config: &Config, verify_timeout: Duration) -> PortalOutcome {
+    let Some(credentials) = config.credentials.as_ref() else {
+        return PortalOutcome::failure("Faltan el usuario o la contraseña.");
+    };
+
+    info!("enviando inicio de sesión al portal de la UPR");
     let posted = post_login(credentials).await;
     if !posted.ok {
+        warn!(motivo = %posted.message, "el portal no aceptó el inicio de sesión");
         return posted;
     }
 
     let deadline = Instant::now() + verify_timeout;
     loop {
-        let check = probe::check(config).await;
+        let check = probe_proxy(config).await;
         match check.status {
             ProbeStatus::Ok => {
+                info!("el proxy confirmó la sesión tras el login del portal");
                 return PortalOutcome::success("Sesión de intranet iniciada.");
             }
             ProbeStatus::AuthFailed => {
@@ -109,6 +126,16 @@ pub async fn ensure_access(config: &Config, verify_timeout: Duration) -> PortalO
     PortalOutcome::failure(
         "El portal no confirmó la sesión. Abre la intranet e inicia sesión manualmente.",
     )
+}
+
+async fn probe_proxy(config: &Config) -> probe::ProbeResult {
+    probe::check_with(
+        &config.upstream_host,
+        config.upstream_port,
+        config.credentials.as_ref(),
+        PROBE_TIMEOUT,
+    )
+    .await
 }
 
 /// Envía el formulario de login y clasifica la respuesta.
