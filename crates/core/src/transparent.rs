@@ -18,6 +18,15 @@ use thiserror::Error;
 #[cfg(target_os = "linux")]
 pub(crate) const TLS_PORT: u16 = 18443;
 
+/// Rango de puertos de origen usado por el reenvío directo no-TLS.
+///
+/// iptables deja pasar esos puertos para que el reenvío no vuelva a entrar en
+/// la cadena de redirección. `SO_MARK` exigiría `CAP_NET_ADMIN`; esto no.
+#[cfg(target_os = "linux")]
+pub(crate) const PASSTHROUGH_PORT_START: u16 = 18444;
+#[cfg(target_os = "linux")]
+pub(crate) const PASSTHROUGH_PORT_END: u16 = 18507;
+
 /// Error al instalar la captura transparente.
 #[derive(Debug, Error)]
 pub enum TransparentError {
@@ -134,26 +143,22 @@ fn setup_script() -> String {
 iptables -t nat -N UPR_PROXY 2>/dev/null || true
 iptables -t nat -F UPR_PROXY
 iptables -t nat -A UPR_PROXY -d 127.0.0.0/8 -j RETURN
+iptables -t nat -A UPR_PROXY -p tcp --sport {passthrough_min}:{passthrough_max} -j RETURN
 iptables -t nat -A UPR_PROXY -p tcp --dport 443 -j REDIRECT --to-ports {port}
 iptables -t nat -C OUTPUT -j UPR_PROXY 2>/dev/null || iptables -t nat -A OUTPUT -j UPR_PROXY
 iptables -t nat -C OUTPUT -j UPR_PROXY || exit 1
-iptables -N UPR_PROXY_BLOCK 2>/dev/null || true
-iptables -F UPR_PROXY_BLOCK
-iptables -A UPR_PROXY_BLOCK -p udp --dport 443 -j REJECT --reject-with icmp-port-unreachable
-iptables -C OUTPUT -j UPR_PROXY_BLOCK 2>/dev/null || iptables -A OUTPUT -j UPR_PROXY_BLOCK
 ip6tables -t nat -N UPR_PROXY_V6 2>/dev/null || true
 ip6tables -t nat -F UPR_PROXY_V6
 ip6tables -t nat -A UPR_PROXY_V6 -d ::1/128 -j RETURN
+ip6tables -t nat -A UPR_PROXY_V6 -p tcp --sport {passthrough_min}:{passthrough_max} -j RETURN
 ip6tables -t nat -A UPR_PROXY_V6 -p tcp --dport 443 -j REDIRECT --to-ports {port}
 ip6tables -t nat -C OUTPUT -j UPR_PROXY_V6 2>/dev/null || ip6tables -t nat -A OUTPUT -j UPR_PROXY_V6
-ip6tables -N UPR_PROXY_BLOCK_V6 2>/dev/null || true
-ip6tables -F UPR_PROXY_BLOCK_V6
-ip6tables -A UPR_PROXY_BLOCK_V6 -p udp --dport 443 -j REJECT --reject-with icmp-port-unreachable
-ip6tables -C OUTPUT -j UPR_PROXY_BLOCK_V6 2>/dev/null || ip6tables -A OUTPUT -j UPR_PROXY_BLOCK_V6
 exit 0
 "#,
         cleanup_script(),
-        port = TLS_PORT
+        port = TLS_PORT,
+        passthrough_min = PASSTHROUGH_PORT_START,
+        passthrough_max = PASSTHROUGH_PORT_END,
     )
 }
 
@@ -164,4 +169,19 @@ fn watchdog_script() -> String {
         std::process::id(),
         cleanup_script()
     )
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn setup_script_excludes_passthrough_source_ports() {
+        let script = setup_script();
+        assert!(script.contains(&format!(
+            "--sport {}:{}",
+            PASSTHROUGH_PORT_START, PASSTHROUGH_PORT_END
+        )));
+        assert!(!script.contains("udp --dport 443"));
+    }
 }

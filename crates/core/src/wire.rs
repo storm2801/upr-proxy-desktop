@@ -48,38 +48,64 @@ fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
     haystack.windows(needle.len()).position(|w| w == needle)
 }
 
-/// Lee un `ClientHello` TLS completo y devuelve los bytes que sobraron.
-///
-/// La captura transparente recibe tráfico TLS directo, sin `CONNECT`. El
-/// primer registro contiene el nombre del destino en la extensión SNI. Ese
-/// nombre es el que debe recibir el proxy de la UPR: rechaza IPs literales.
+/// Primeros bytes de una conexión capturada por iptables.
 #[cfg(any(target_os = "linux", test))]
-pub(crate) async fn read_client_hello<S>(stream: &mut S) -> io::Result<(Vec<u8>, Vec<u8>)>
+pub(crate) enum InitialRecord {
+    /// Registro TLS completo y bytes leídos de más.
+    Tls { hello: Vec<u8>, leftover: Vec<u8> },
+    /// Tráfico que no empieza con TLS: debe seguir sin cambios.
+    Raw(Vec<u8>),
+}
+
+/// Lee el primer registro de una conexión redirigida al puerto 443.
+///
+/// No todo lo que usa ese puerto es TLS. Un cliente VPN puede hablar su
+/// propio protocolo ahí; esos bytes se devuelven sin interpretar para que se
+/// reenvíen al destino original y la conexión no se rompa.
+#[cfg(any(target_os = "linux", test))]
+pub(crate) async fn read_initial_record<S>(stream: &mut S) -> io::Result<InitialRecord>
 where
     S: AsyncRead + Unpin,
 {
     let mut buf = Vec::with_capacity(2048);
+    let mut first = [0u8; 1];
+    if stream.read(&mut first).await? == 0 {
+        return Err(io::Error::new(
+            io::ErrorKind::UnexpectedEof,
+            "conexión cerrada antes del primer registro",
+        ));
+    }
+    if first[0] != 0x16 {
+        return Ok(InitialRecord::Raw(vec![first[0]]));
+    }
+    buf.push(first[0]);
+
+    let mut version = [0u8; 1];
+    if stream.read(&mut version).await? == 0 {
+        return Ok(InitialRecord::Raw(buf));
+    }
+    buf.push(version[0]);
+    if version[0] != 0x03 {
+        return Ok(InitialRecord::Raw(buf));
+    }
+
     let mut chunk = [0u8; 2048];
     let mut needed = None;
 
     loop {
         if let Some(length) = needed {
             if buf.len() >= length {
-                return Ok((buf[..length].to_vec(), buf[length..].to_vec()));
+                return Ok(InitialRecord::Tls {
+                    hello: buf[..length].to_vec(),
+                    leftover: buf[length..].to_vec(),
+                });
             }
+        } else if buf.len() >= 2 && buf[1] != 0x03 {
+            return Ok(InitialRecord::Raw(buf));
         } else if buf.len() >= 5 {
-            if buf[0] != 0x16 {
-                return Err(io::Error::new(
-                    io::ErrorKind::InvalidData,
-                    "el primer registro TLS no es un saludo",
-                ));
-            }
             let length = u16::from_be_bytes([buf[3], buf[4]]) as usize;
             if length == 0 || 5 + length > MAX_CLIENT_HELLO {
-                return Err(io::Error::new(
-                    io::ErrorKind::InvalidData,
-                    "registro TLS demasiado grande",
-                ));
+                return Ok(InitialRecord::Raw(buf));
             }
             needed = Some(5 + length);
             continue;
@@ -87,10 +113,7 @@ where
 
         let n = stream.read(&mut chunk).await?;
         if n == 0 {
-            return Err(io::Error::new(
-                io::ErrorKind::UnexpectedEof,
-                "conexión cerrada antes del ClientHello",
-            ));
+            return Ok(InitialRecord::Raw(buf));
         }
         buf.extend_from_slice(&chunk[..n]);
     }
@@ -240,10 +263,42 @@ mod tests {
         let mut data = record.clone();
         data.extend_from_slice(b"sobrante");
         let mut cursor = std::io::Cursor::new(data);
-        let (hello, rest) = read_client_hello(&mut cursor).await.unwrap();
+        let InitialRecord::Tls { hello, leftover } =
+            read_initial_record(&mut cursor).await.unwrap()
+        else {
+            panic!("se esperaba un ClientHello");
+        };
 
         assert_eq!(hello, record);
-        assert_eq!(rest, b"sobrante");
+        assert_eq!(leftover, b"sobrante");
+    }
+
+    #[tokio::test]
+    async fn keeps_non_tls_bytes_for_passthrough() {
+        let data = b"SaaS conexion\0\x01";
+        let mut cursor = std::io::Cursor::new(data.to_vec());
+        let InitialRecord::Raw(raw) = read_initial_record(&mut cursor).await.unwrap() else {
+            panic!("se esperaba tráfico sin TLS");
+        };
+
+        assert_eq!(raw, &data[..1]);
+        let mut rest = Vec::new();
+        cursor.read_to_end(&mut rest).await.unwrap();
+        assert_eq!(rest, &data[1..]);
+    }
+
+    #[tokio::test]
+    async fn rejects_fake_tls_header_for_passthrough() {
+        let data = b"\x16\x00\x01resto";
+        let mut cursor = std::io::Cursor::new(data.to_vec());
+        let InitialRecord::Raw(raw) = read_initial_record(&mut cursor).await.unwrap() else {
+            panic!("se esperaba tráfico sin TLS");
+        };
+
+        assert_eq!(raw, b"\x16\x00");
+        let mut rest = Vec::new();
+        cursor.read_to_end(&mut rest).await.unwrap();
+        assert_eq!(rest, &data[2..]);
     }
 
     #[test]

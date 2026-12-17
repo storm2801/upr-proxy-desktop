@@ -19,7 +19,7 @@ use crate::upstream::{UpstreamError, UpstreamProxy};
 use crate::wire::{read_head, split_host_port};
 
 #[cfg(target_os = "linux")]
-use crate::wire::{read_client_hello, tls_sni};
+use crate::wire::{InitialRecord, read_initial_record, tls_sni};
 
 const SOCKS5_VERSION: u8 = 0x05;
 const SOCKS5_CMD_CONNECT: u8 = 0x01;
@@ -211,6 +211,95 @@ fn bind_transparent_tls() -> io::Result<TcpListener> {
     TcpListener::from_std(listener)
 }
 
+/// Dirección real sustituida por `REDIRECT` en una conexión ya aceptada.
+#[cfg(target_os = "linux")]
+fn original_dst(stream: &TcpStream) -> io::Result<SocketAddr> {
+    use std::os::fd::AsRawFd;
+
+    const SO_ORIGINAL_DST: libc::c_int = 80;
+
+    // SAFETY: `getsockopt` rellena estructuras locales del tamaño correcto
+    // y no conserva los punteros después de la llamada.
+    #[allow(unsafe_code)]
+    unsafe {
+        let mut v4: libc::sockaddr_in = std::mem::zeroed();
+        let mut len = std::mem::size_of_val(&v4) as libc::socklen_t;
+        let ok = libc::getsockopt(
+            stream.as_raw_fd(),
+            libc::SOL_IP,
+            SO_ORIGINAL_DST,
+            &mut v4 as *mut _ as *mut libc::c_void,
+            &mut len,
+        );
+        if ok == 0 && len as usize >= std::mem::size_of_val(&v4) {
+            let ip = std::net::Ipv4Addr::from(u32::from_be(v4.sin_addr.s_addr));
+            return Ok(SocketAddr::new(IpAddr::V4(ip), u16::from_be(v4.sin_port)));
+        }
+
+        let mut v6: libc::sockaddr_in6 = std::mem::zeroed();
+        let mut len = std::mem::size_of_val(&v6) as libc::socklen_t;
+        let ok = libc::getsockopt(
+            stream.as_raw_fd(),
+            libc::SOL_IPV6,
+            SO_ORIGINAL_DST,
+            &mut v6 as *mut _ as *mut libc::c_void,
+            &mut len,
+        );
+        if ok == 0 && len as usize >= std::mem::size_of_val(&v6) {
+            let ip = std::net::Ipv6Addr::from(v6.sin6_addr.s6_addr);
+            return Ok(SocketAddr::new(IpAddr::V6(ip), u16::from_be(v6.sin6_port)));
+        }
+    }
+
+    Err(io::Error::new(
+        io::ErrorKind::NotFound,
+        "no se pudo leer el destino original de la redirección",
+    ))
+}
+
+/// Conecta al destino original con un puerto de origen reservado.
+///
+/// iptables excluye ese rango de la redirección, así que el tráfico no TLS
+/// sigue intacto aunque un cliente VPN use el puerto 443 con su protocolo.
+#[cfg(target_os = "linux")]
+async fn connect_passthrough(target: SocketAddr) -> io::Result<TcpStream> {
+    use crate::transparent::{PASSTHROUGH_PORT_END, PASSTHROUGH_PORT_START};
+
+    let stream = tokio::task::spawn_blocking(move || {
+        let domain = if target.is_ipv4() {
+            Domain::IPV4
+        } else {
+            Domain::IPV6
+        };
+        let bind_ip = if target.is_ipv4() {
+            IpAddr::V4(std::net::Ipv4Addr::UNSPECIFIED)
+        } else {
+            IpAddr::V6(std::net::Ipv6Addr::UNSPECIFIED)
+        };
+
+        for port in PASSTHROUGH_PORT_START..=PASSTHROUGH_PORT_END {
+            let socket = Socket::new(domain, Type::STREAM, Some(Protocol::TCP))?;
+            socket.set_reuse_address(true)?;
+            let _ = socket.set_reuse_port(true);
+            if socket.bind(&SocketAddr::new(bind_ip, port).into()).is_err() {
+                continue;
+            }
+            socket.connect(&target.into())?;
+            socket.set_nonblocking(true)?;
+            return Ok::<std::net::TcpStream, io::Error>(socket.into());
+        }
+
+        Err(io::Error::new(
+            io::ErrorKind::AddrInUse,
+            "sin puertos libres para el reenvío directo",
+        ))
+    })
+    .await
+    .map_err(io::Error::other)??;
+
+    TcpStream::from_std(stream)
+}
+
 #[derive(Clone, Copy)]
 enum ListenerMode {
     Proxy,
@@ -362,10 +451,10 @@ async fn handle_connection(
     }
 }
 
-/// Atiende una conexión TLS capturada por iptables.
+/// Atiende una conexión capturada por iptables.
 ///
-/// El cliente habla TLS directo: no hay `CONNECT` ni respuesta `200`. El
-/// nombre del SNI se envía al proxy de la UPR, que no acepta IPs literales.
+/// Si el cliente habla TLS, el nombre del SNI se envía al proxy de la UPR.
+/// Si no, los bytes siguen hacia el destino original sin pasar por el proxy.
 #[cfg(target_os = "linux")]
 async fn handle_transparent_tls(
     mut client: TcpStream,
@@ -374,45 +463,60 @@ async fn handle_transparent_tls(
 ) -> Result<(), HandlerError> {
     let _ = client.set_nodelay(true);
 
-    let (hello, leftover) = timeout(HANDSHAKE_TIMEOUT, read_client_hello(&mut client))
+    let initial = timeout(HANDSHAKE_TIMEOUT, read_initial_record(&mut client))
         .await
         .map_err(|_| {
-            HandlerError::Protocol("tiempo agotado leyendo el ClientHello".to_string())
+            HandlerError::Protocol("tiempo agotado leyendo el primer registro".to_string())
         })??;
 
-    let Some(host) = tls_sni(&hello) else {
-        return Err(HandlerError::Protocol("ClientHello sin SNI".to_string()));
-    };
-    let target = format!("{host}:443");
+    match initial {
+        InitialRecord::Raw(raw) => {
+            let target = original_dst(&client)?;
+            debug!(%target, "reenvío directo no-TLS");
 
-    match upstream.connect_tunnel(&target, HANDSHAKE_TIMEOUT).await {
-        Ok((mut server, greeting)) => {
-            debug!(%target, "túnel transparente abierto");
-
-            if !greeting.is_empty() {
-                client.write_all(&greeting).await?;
-                stats
-                    .bytes_down
-                    .fetch_add(greeting.len() as u64, Ordering::Relaxed);
-            }
-
-            // El saludo completo viaja dentro del túnel: no hay respuesta HTTP
-            // intermedia que lo haya consumido.
-            server.write_all(&hello).await?;
+            let mut server = connect_passthrough(target).await?;
+            server.write_all(&raw).await?;
             stats
                 .bytes_up
-                .fetch_add(hello.len() as u64, Ordering::Relaxed);
-            if !leftover.is_empty() {
-                server.write_all(&leftover).await?;
-                stats
-                    .bytes_up
-                    .fetch_add(leftover.len() as u64, Ordering::Relaxed);
-            }
-
+                .fetch_add(raw.len() as u64, Ordering::Relaxed);
             relay(client, server, stats).await?;
         }
-        Err(error) => {
-            warn!(%target, %error, "no se pudo abrir el túnel transparente");
+        InitialRecord::Tls { hello, leftover } => {
+            let Some(host) = tls_sni(&hello) else {
+                return Err(HandlerError::Protocol("ClientHello sin SNI".to_string()));
+            };
+            let target = format!("{host}:443");
+
+            match upstream.connect_tunnel(&target, HANDSHAKE_TIMEOUT).await {
+                Ok((mut server, greeting)) => {
+                    debug!(%target, "túnel transparente abierto");
+
+                    if !greeting.is_empty() {
+                        client.write_all(&greeting).await?;
+                        stats
+                            .bytes_down
+                            .fetch_add(greeting.len() as u64, Ordering::Relaxed);
+                    }
+
+                    // El saludo completo viaja dentro del túnel: no hay
+                    // respuesta HTTP intermedia que lo haya consumido.
+                    server.write_all(&hello).await?;
+                    stats
+                        .bytes_up
+                        .fetch_add(hello.len() as u64, Ordering::Relaxed);
+                    if !leftover.is_empty() {
+                        server.write_all(&leftover).await?;
+                        stats
+                            .bytes_up
+                            .fetch_add(leftover.len() as u64, Ordering::Relaxed);
+                    }
+
+                    relay(client, server, stats).await?;
+                }
+                Err(error) => {
+                    warn!(%target, %error, "no se pudo abrir el túnel transparente");
+                }
+            }
         }
     }
 
