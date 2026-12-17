@@ -3,6 +3,44 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Versionado semántico independiente del repositorio Android.
 
+## [0.3.0] - 2026-12-17
+
+### Añadido
+
+- Nueva interfaz con Slint: estados con animación, indicador de conexión con
+  pulso, tarjetas de cuenta, red, acciones rápidas y sistema, y panel de
+  registro superpuesto.
+- Diálogo «Acerca de» con la atribución de Slint (`AboutSlint`).
+- Captura transparente de TLS en Linux: redirige TCP/443 al proxy local,
+  extrae el SNI del `ClientHello` y abre un `CONNECT` al proxy de la UPR sin
+  descifrar TLS. Incluye interruptor en Sistema, limpieza de reglas al
+  desconectar o cerrar de golpe y recuperación manual documentada.
+- Instalador combinado de Windows x64/x86 y ZIP portables para ambas
+  arquitecturas (`x86_64-pc-windows-msvc` e `i686-pc-windows-msvc`).
+
+### Cambiado
+
+- La lógica de aplicación se extrajo a `crates/app` (`upr-proxy-app`),
+  independiente de la interfaz.
+- La bandeja del sistema usa `SystemTrayIcon` de Slint.
+- El marco de ventana es nativo en macOS, Linux y Windows.
+- El respaldo por IP `10.2.1.80` se usa con cualquier host de la UPR (también
+  `upstream-proxy.upr.edu.cu`) y se prueba primero; cada candidato tiene su
+  propio tiempo límite.
+- `UPR_PROXY_LOG` controla el nivel de registro de la app (como ya indicaba la
+  ayuda); `RUST_LOG` sigue funcionando.
+- Al copiar el registro se avisa en la interfaz y se anota en el propio
+  registro.
+
+### Corregido
+
+- La captura transparente de Linux compila sin avisos en Windows y macOS y
+  desactivarla no bloquea la interfaz esperando al vigilante de `pkexec`.
+
+### Eliminado
+
+- egui/eframe, `tray-icon` e `image` como dependencias del escritorio.
+
 ## [0.1.8] - 2026-12-17
 
 ### Cambiado

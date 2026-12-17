@@ -1,0 +1,67 @@
+name: Spike Slint
+
+# Solo para la rama del spike: compila Windows x64 y x86 y prueba un arranque
+# sin GPU. No forma parte de la CI principal.
+on:
+  push:
+    branches: [spike/slint]
+    paths:
+      - "spike/slint/**"
+      - ".github/workflows/spike-slint.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spike-slint-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Windows · spike x64 + x86
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: spike/slint
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v5
+
+      - name: Instalar Rust con target i686
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: i686-pc-windows-msvc
+
+      - name: Añadir target i686
+        run: rustup target add i686-pc-windows-msvc
+
+      - name: Caché de compilación
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: spike/slint
+
+      - name: Compilar Windows x64
+        run: cargo build --release --locked
+
+      - name: Arranque sin GPU (renderer software)
+        shell: pwsh
+        run: |
+          $env:SLINT_BACKEND = "winit-software"
+          $env:SPIKE_AUTOCLOSE_MS = "2500"
+          $process = Start-Process -FilePath ".\target\release\upr-proxy-slint-spike.exe" -PassThru -NoNewWindow
+          if (-not $process.WaitForExit(20000)) {
+            $process.Kill()
+            throw "el spike no cerró a tiempo"
+          }
+          if ($process.ExitCode -ne 0) { exit $process.ExitCode }
+
+      - name: Compilar Windows x86
+        run: cargo build --release --locked --target i686-pc-windows-msvc
+
+      - name: Tamaños
+        shell: pwsh
+        run: |
+          Get-Item target/release/upr-proxy-slint-spike.exe, target/i686-pc-windows-msvc/release/upr-proxy-slint-spike.exe |
+            ForEach-Object { "{0} {1:N0} bytes" -f $_.Name, $_.Length }

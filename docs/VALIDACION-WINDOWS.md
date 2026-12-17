@@ -1,0 +1,88 @@
+# Lista de comprobación · Windows
+
+Prueba manual para la versión `0.3.0` (interfaz Slint). Se prueba en
+Windows 10 y Windows 11, en 64 bits (`x64`) y 32 bits (`x86`).
+
+## Paquetes
+
+- `UPR-Proxy-*-windows-setup.exe`: instalador combinado; instala x64 en
+  Windows de 64 bits y x86 en Windows de 32 bits.
+- `upr-proxy-desktop-windows-x86_64.zip`: versión portable x64.
+- `upr-proxy-desktop-windows-i686.zip`: versión portable x86.
+
+## Arranque y ventana
+
+- [ ] La ventana abre con marco nativo y título «UPR Proxy 0.3.0».
+- [ ] El pie muestra «UPR Proxy Desktop · Windows · versión 0.3.0», sin
+      nombres personales.
+- [ ] La interfaz entra en 1040×820 y se puede desplazar si la ventana es más
+      pequeña.
+- [ ] Los textos se leen completos, sin recortes ni solapamientos.
+
+## Estados y animaciones
+
+- [ ] Sin conexión: estado «Sin conexión» y botón «Conectar».
+- [ ] Al conectar: estado «Procesando» con botón deshabilitado.
+- [ ] Conectado: estado «Conectado», punto verde con pulso y botón
+      «Desconectar».
+- [ ] Con credenciales incorrectas: estado «Error de conexión», mensaje claro y
+      **nunca** aparece «Conectado».
+- [ ] Proxy local activo, pero sin poder cambiar el proxy del sistema: estado
+      «Activo con avisos».
+- [ ] Los interruptores y botones animan el cambio sin saltos.
+
+## Funciones
+
+- [ ] «Probar» responde con el resultado del proxy de la UPR.
+- [ ] «Portal» inicia sesión en el portal cautivo.
+- [ ] «Intranet» abre `http://intranet.upr.edu.cu/` en el navegador.
+- [ ] «Guardar credenciales» guarda en el Administrador de credenciales de
+      Windows y muestra confirmación.
+- [ ] «Conectar» con «Usar proxy del sistema» activado cambia la configuración
+      de proxy de Windows a `127.0.0.1:8081`.
+- [ ] «Desconectar» restaura la configuración de proxy del sistema anterior.
+- [ ] Cerrar la ventana con «Cerrar a la bandeja» activado deja la app en la
+      bandeja del sistema.
+- [ ] El menú de la bandeja permite abrir, conectar/desconectar, iniciar sesión
+      en el portal y salir.
+- [ ] «Salir» desde la bandeja cierra la app y restaura el proxy del sistema.
+- [ ] «Arranque automático» activa y desactiva el inicio con Windows.
+- [ ] Con `--hidden` (o `UPR_PROXY_HIDDEN=1`) arranca oculto en la bandeja con
+      el proxy conectado.
+
+## Registro y «Acerca de»
+
+- [ ] «Registro» abre el panel superpuesto con los mensajes de la sesión.
+- [ ] «Copiar» copia el registro al portapapeles.
+- [ ] El registro no se guarda en disco.
+- [ ] «Acerca de» abre el diálogo con el logotipo y la atribución de Slint.
+- [ ] No se muestra ni guarda la contraseña en el registro.
+
+## Presupuesto
+
+- [ ] Tamaño de `upr-proxy-desktop.exe` x64 menor de 12 MB.
+- [ ] Tamaño de `upr-proxy-desktop.exe` x86 menor de 10 MB.
+- [ ] RAM en reposo menor de 100 MB (Administrador de tareas).
+- [ ] Arranque menor de 1 s hasta ver la ventana.
+- [ ] CPU en reposo cerca de 0 % (sin tráfico).
+
+## Red real
+
+- [ ] Conectado a la red de la UPR (`10.2.x.x`): el portal inicia sesión y el
+      proxy navega.
+- [ ] Fuera de la red de la UPR: mensaje de error claro para el usuario.
+
+## Anotar
+
+Para cada equipo, guardar:
+
+- Windows y arquitectura.
+- Tamaño del ejecutable, RAM y CPU en reposo, tiempo de arranque.
+- Capturas de: sin conexión, conectado, error, registro, «Acerca de» y
+  bandeja.
+- Cualquier fallo con el mensaje exacto y los pasos para reproducirlo.
+
+## Renderizado por software
+
+Si la ventana no se dibuja en un equipo con tarjeta gráfica antigua o máquina
+virtual, probar con la variable de entorno `SLINT_BACKEND=winit-software`.

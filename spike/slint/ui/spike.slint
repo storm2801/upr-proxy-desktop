@@ -1,0 +1,334 @@
+// Spike de interfaz: comprueba bandeja, iconos SVG, animaciones y listas.
+// No es la interfaz definitiva; solo valida lo que la migración necesita.
+
+import { ScrollView } from "std-widgets.slint";
+
+export global Palette {
+    out property <color> bg: #f2f6f3;
+    out property <color> surface: #ffffff;
+    out property <color> text: #0f2418;
+    out property <color> muted: #667a6f;
+    out property <color> green: #157347;
+    out property <color> green-soft: #e3f3e9;
+    out property <color> border: #dbe5df;
+    out property <color> red: #b42318;
+}
+
+export global AppState {
+    in-out property <bool> running: false;
+    in-out property <bool> logs-open: false;
+    in-out property <int> requests: 0;
+    in-out property <bool> pulse: false;
+    in-out property <[string]> log-lines: [];
+}
+
+component Chip inherits Rectangle {
+    in property <string> label;
+    in property <color> tone: Palette.green;
+    height: 26px;
+    width: label-text.preferred-width + 26px;
+    border-radius: 13px;
+    background: tone.transparentize(0.88);
+
+    label-text := Text {
+        text: root.label;
+        color: root.tone;
+        font-size: 11px;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+component ActionButton inherits Rectangle {
+    in property <string> label;
+    in property <bool> primary: true;
+    callback clicked();
+
+    height: 44px;
+    border-radius: 12px;
+    background: primary ? Palette.green : Palette.surface;
+    border-width: primary ? 0px : 1px;
+    border-color: Palette.border;
+
+    Text {
+        text: root.label;
+        color: root.primary ? #ffffff : Palette.text;
+        font-size: 14px;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+    }
+
+    animate background { duration: 180ms; easing: ease-out; }
+}
+
+export component SpikeWindow inherits Window {
+    title: "UPR Proxy Desktop · spike";
+    preferred-width: 1040px;
+    preferred-height: 760px;
+    min-width: 720px;
+    min-height: 560px;
+    background: Palette.bg;
+
+    callback toggle();
+    callback clear-logs();
+    callback open-intranet();
+
+    VerticalLayout {
+        padding: 24px;
+        spacing: 18px;
+
+        // Cabecera
+        HorizontalLayout {
+            spacing: 12px;
+
+            Rectangle {
+                width: 38px;
+                height: 38px;
+                border-radius: 11px;
+                background: Palette.green;
+
+                Text {
+                    text: "U";
+                    color: #ffffff;
+                    font-size: 18px;
+                    font-weight: 700;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+
+            VerticalLayout {
+                alignment: start;
+                spacing: 1px;
+
+                Text {
+                    text: "UPR Proxy Desktop";
+                    color: Palette.text;
+                    font-size: 17px;
+                    font-weight: 700;
+                }
+                Text {
+                    text: "Spike de interfaz · Slint 1.19";
+                    color: Palette.muted;
+                    font-size: 11px;
+                }
+            }
+
+            Rectangle { horizontal-stretch: 1; }
+
+            Chip {
+                label: AppState.running ? "Conectado" : "Sin conexión";
+                tone: AppState.running ? Palette.green : Palette.muted;
+            }
+        }
+
+        // Tarjeta principal
+        Rectangle {
+            height: 168px;
+            border-radius: 20px;
+            background: Palette.surface;
+            border-width: 1px;
+            border-color: Palette.border;
+
+            HorizontalLayout {
+                padding: 22px;
+                spacing: 18px;
+
+                Rectangle {
+                    width: 86px;
+                    height: 86px;
+                    border-radius: 43px;
+                    background: AppState.running ? Palette.green-soft : #eef2ef;
+
+                    ring := Rectangle {
+                        width: 86px;
+                        height: 86px;
+                        border-radius: 43px;
+                        border-width: 2px;
+                        border-color: AppState.running ? Palette.green : Palette.border;
+                        opacity: AppState.running && AppState.pulse ? 0.55 : 0.0;
+                        animate opacity { duration: 900ms; easing: ease-in-out; }
+                    }
+
+                    dot := Rectangle {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        width: 26px;
+                        height: 26px;
+                        border-radius: 13px;
+                        background: AppState.running ? Palette.green : Palette.muted;
+                    }
+                }
+
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 6px;
+
+                    status := Text {
+                        text: AppState.running ? "Conexión activa" : "Proxy detenido";
+                        color: Palette.text;
+                        font-size: 24px;
+                        font-weight: 700;
+                    }
+                    Text {
+                        text: AppState.running
+                            ? "Tráfico pasando por proxy.upr.edu.cu:8080"
+                            : "Pulsa Conectar para iniciar el proxy del sistema";
+                        color: Palette.muted;
+                        font-size: 13px;
+                        wrap: word-wrap;
+                    }
+                    Text {
+                        text: AppState.requests + " solicitudes en esta sesión";
+                        color: Palette.muted;
+                        font-size: 11px;
+                    }
+                }
+
+                Rectangle { horizontal-stretch: 1; }
+
+                VerticalLayout {
+                    width: 220px;
+                    alignment: center;
+                    spacing: 10px;
+
+                    ActionButton {
+                        label: AppState.running ? "Desconectar" : "Conectar";
+                        primary: true;
+                        clicked => { root.toggle(); }
+                    }
+                    ActionButton {
+                        label: AppState.logs-open ? "Ocultar registro" : "Ver registro";
+                        primary: false;
+                        clicked => { AppState.logs-open = !AppState.logs-open; }
+                    }
+                }
+            }
+        }
+
+        // Panel de registro
+        Rectangle {
+            visible: AppState.logs-open;
+            height: 300px;
+            border-radius: 18px;
+            background: Palette.surface;
+            border-width: 1px;
+            border-color: Palette.border;
+            clip: true;
+
+            VerticalLayout {
+                padding: 16px;
+                spacing: 10px;
+
+                HorizontalLayout {
+                    Text {
+                        text: "Registro de la sesión";
+                        color: Palette.text;
+                        font-size: 14px;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                    }
+                    Rectangle { horizontal-stretch: 1; }
+                    Chip { label: "solo memoria"; tone: Palette.muted; }
+                    ActionButton {
+                        label: "Limpiar";
+                        primary: false;
+                        width: 90px;
+                        height: 32px;
+                        clicked => { root.clear-logs(); }
+                    }
+                }
+
+                Rectangle {
+                    height: 1px;
+                    background: Palette.border;
+                }
+
+                ScrollView {
+                    VerticalLayout {
+                        alignment: start;
+                        for line in AppState.log-lines : Text {
+                            text: line;
+                            color: Palette.text;
+                            font-size: 11px;
+                            font-family: "monospace";
+                            height: 20px;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+        }
+
+        Rectangle { vertical-stretch: 1; background: transparent; }
+
+        Text {
+            text: "UPR Proxy Desktop · spike · 0.0.0";
+            color: Palette.muted;
+            font-size: 10px;
+            horizontal-alignment: center;
+        }
+    }
+
+    // Pulso del anillo mientras hay conexión.
+    Timer {
+        interval: 900ms;
+        running: AppState.running;
+        triggered => {
+            AppState.pulse = !AppState.pulse;
+        }
+    }
+
+    states [
+        connected when AppState.running : {
+            status.text: "Conexión activa";
+            dot.background: Palette.green;
+            in {
+                animate dot.background { duration: 240ms; easing: ease-out; }
+            }
+            out {
+                animate dot.background { duration: 240ms; easing: ease-out; }
+            }
+        }
+        idle when !AppState.running : {
+            status.text: "Proxy detenido";
+            dot.background: Palette.muted;
+        }
+    ]
+}
+
+export component SpikeTray inherits SystemTrayIcon {
+    in-out property <bool> running: false;
+    icon: @image-url("icons/tray.svg");
+    tooltip: "UPR Proxy";
+    title: "UPR Proxy";
+
+    callback open();
+    callback toggle();
+    callback quit();
+
+    clicked => { root.open(); }
+
+    Menu {
+        MenuItem {
+            title: "Abrir UPR Proxy";
+            activated => { root.open(); }
+        }
+        MenuSeparator { }
+        MenuItem {
+            title: root.running ? "Desconectar" : "Conectar";
+            activated => { root.toggle(); }
+        }
+        MenuSeparator { }
+        MenuItem {
+            title: "Salir";
+            activated => { root.quit(); }
+        }
+    }
+}

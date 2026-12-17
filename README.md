@@ -2,11 +2,13 @@
 
 [![CI](https://github.com/storm2801/upr-proxy-desktop/actions/workflows/ci.yml/badge.svg)](https://github.com/storm2801/upr-proxy-desktop/actions/workflows/ci.yml)
 [![Release](https://github.com/storm2801/upr-proxy-desktop/actions/workflows/release.yml/badge.svg)](https://github.com/storm2801/upr-proxy-desktop/actions/workflows/release.yml)
-![Versión](https://img.shields.io/badge/versi%C3%B3n-0.1.8-1E7D44)
+![Versión](https://img.shields.io/badge/versi%C3%B3n-0.3.0-1E7D44)
+![Hecho con Slint](https://img.shields.io/badge/hecho%20con-Slint-2379F4)
 ![Plataformas](https://img.shields.io/badge/plataformas-macOS%20%7C%20Linux%20%7C%20Windows-1E7D44)
 
 Proxy local para la red de la Universidad de Pinar del Río (UPR), escrito en Rust
-y multiplataforma: macOS, Linux y Windows.
+y multiplataforma: macOS, Linux y Windows. La interfaz está hecha con
+[Slint](https://slint.dev).
 
 El proxy de la UPR pide autenticación Basic y solo permite salir por
 `proxy.upr.edu.cu:8080`. Esta aplicación levanta un proxy local sin
@@ -22,8 +24,8 @@ Este repositorio es la versión de escritorio. La app Android vive en
 
 ## Estado
 
-`0.1.8`. Aplicación de escritorio completa; el actualizador firmado queda para
-la siguiente versión.
+`0.3.0`. Aplicación de escritorio completa con interfaz Slint; el actualizador
+firmado queda para la siguiente versión.
 
 - [x] Proxy local HTTP `CONNECT`
 - [x] Proxy local SOCKS5 en el mismo puerto
@@ -60,10 +62,10 @@ Si el repo es privado, `install-macos.sh` usa `gh` autenticado
 (`gh auth login`). También puedes descargar e instalar a mano sin cuarentena:
 
 ```sh
-gh release download desktop-v0.1.8 --repo storm2801/upr-proxy-desktop \
-  --pattern UPR-Proxy-0.1.8-macos.zip --pattern SHA256SUMS.txt
+gh release download desktop-v0.3.0 --repo storm2801/upr-proxy-desktop \
+  --pattern UPR-Proxy-0.3.0-macos.zip --pattern SHA256SUMS.txt
 shasum -a 256 -c SHA256SUMS.txt --ignore-missing
-ditto -x -k UPR-Proxy-0.1.8-macos.zip /tmp/upr-unzip
+ditto -x -k UPR-Proxy-0.3.0-macos.zip /tmp/upr-unzip
 xattr -cr "/tmp/upr-unzip/UPR Proxy.app"
 ditto "/tmp/upr-unzip/UPR Proxy.app" "/Applications/UPR Proxy.app"
 ```
@@ -74,12 +76,12 @@ Cuando el repo sea público, también vale sin `gh`:
 curl -fsSL https://raw.githubusercontent.com/storm2801/upr-proxy-desktop/main/scripts/install-macos.sh | bash
 ```
 
-**Instalador DMG/PKG.** Descarga `UPR-Proxy-0.1.8-macos.dmg` desde
+**Instalador DMG/PKG.** Descarga `UPR-Proxy-0.3.0-macos.dmg` desde
 [Releases](https://github.com/storm2801/upr-proxy-desktop/releases), ábrelo y
 ejecuta el `.pkg` que contiene. El instalador copia la app a `/Aplicaciones` y
 la registra en Launchpad y Spotlight; no hace falta arrastrar nada.
 
-También se publica `UPR-Proxy-0.1.8-macos.pkg` suelto y el ZIP de la `.app`.
+También se publica `UPR-Proxy-0.3.0-macos.pkg` suelto y el ZIP de la `.app`.
 
 La firma es **ad-hoc**, no notarizada: macOS bloquea la primera apertura con
 «Apple could not verify…». Pulsa **Done**, abre **Ajustes del Sistema →
@@ -88,7 +90,7 @@ Privacidad y seguridad**, baja hasta Seguridad y pulsa **Abrir de todos modos**
 desde Terminal:
 
 ```sh
-sudo installer -pkg "/Volumes/UPR Proxy 0.1.8/UPR-Proxy-0.1.8-macos.pkg" -target /
+sudo installer -pkg "/Volumes/UPR Proxy 0.3.0/UPR-Proxy-0.3.0-macos.pkg" -target /
 ```
 
 Quitar la cuarentena de la app ya instalada:
@@ -112,17 +114,18 @@ Cada release incluye `SHA256SUMS.txt` para verificar las descargas.
 
 ### Windows
 
-Descarga `UPR-Proxy-0.1.8-windows-x64-setup.exe` y ejecútalo: instala la app y
-la CLI, crea los accesos directos del menú Inicio y del escritorio, y añade un
-desinstalador. También hay un ZIP portable sin instalación. Requiere Windows 10
-u 11 de 64 bits.
+Descarga `UPR-Proxy-0.3.0-windows-setup.exe` y ejecútalo: instala la app y la
+CLI, crea los accesos directos del menú Inicio y del escritorio, y añade un
+desinstalador. El mismo instalador instala x64 en Windows de 64 bits y x86 en
+Windows de 32 bits. También hay ZIP portables `upr-proxy-desktop-windows-x86_64.zip`
+y `upr-proxy-desktop-windows-i686.zip`. Requiere Windows 10 u 11 (x64 o 32 bits).
 
 ### Linux
 
-Descarga `upr-proxy-desktop_0.1.8_amd64.deb` e instálalo con:
+Descarga `upr-proxy-desktop_0.3.0_amd64.deb` e instálalo con:
 
 ```sh
-sudo apt install ./upr-proxy-desktop_0.1.8_amd64.deb
+sudo apt install ./upr-proxy-desktop_0.3.0_amd64.deb
 ```
 
 Crea el lanzador **UPR Proxy** en el menú de aplicaciones y los comandos
@@ -162,12 +165,11 @@ datos transferidos y el tiempo activo.
   salir.
 
 La interfaz de escritorio comparte la identidad visual de la app móvil (logo,
-verde, tarjetas), pero usa un diseño de ventana: cabecera con degradado, tarjetas
-separadas de Cuenta, Red y Sistema, tipografía Inter, métricas en cuadrícula,
-interruptores para las preferencias del sistema y copia de la dirección local con
-un clic. La disposición es adaptable: una columna en ventanas estrechas (desde
-460 px de ancho) y dos columnas centradas a partir de 900 px, con un ancho
-máximo de 1180 px en pantallas grandes.
+verde, tarjetas), pero usa un diseño de ventana en Slint: cabecera con degradado
+y estado animado, tarjetas de Cuenta, Red, Acciones rápidas y Sistema, métricas
+en cuadrícula, interruptores animados, registro superpuesto en memoria y diálogo
+«Acerca de» con la atribución de Slint. Si la ventana es más pequeña que
+1040×820, el contenido se desplaza.
 
 ### Bandeja y arranque automático
 
@@ -227,8 +229,9 @@ upr-proxy-cli --diagnose
 ```
 
 Las peticiones HTTP planas van directas al proxy de la UPR (no dentro de un túnel
-`CONNECT`), porque Squid suele rechazar túneles al puerto 80. Si el nombre
-`proxy.upr.edu.cu` no resuelve, se prueba la IP de respaldo `10.2.1.80`.
+`CONNECT`), porque Squid suele rechazar túneles al puerto 80. Para hosts de la
+UPR (como `proxy.upr.edu.cu` o `upstream-proxy.upr.edu.cu`) se prueba primero la
+IP de respaldo `10.2.1.80` y, si falla, el nombre configurado.
 
 ## Proxy del sistema
 

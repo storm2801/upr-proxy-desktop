@@ -31,14 +31,16 @@ directas al proxy (con `Proxy-Authorization`), porque Squid suele rechazar
 | `crates/core::prefs` | listo | Preferencias no secretas persistentes |
 | `crates/core::upstream` | listo | `CONNECT` + Basic auth, errores tipados |
 | `crates/core::server` | listo | Servidor local HTTP `CONNECT` + SOCKS5 |
+| `crates/core::transparent` | listo | Captura transparente de TLS/443 en Linux |
 | `crates/core::creds` | listo | Llavero del sistema (`keyring`) |
 | `crates/core::portal` | listo | Auto-login del portal cautivo |
 | `crates/core::probe` | listo | Diagnóstico de conectividad |
 | `crates/core::network` | listo | Detección de la red UPR |
 | `crates/core::sysproxy` | listo | Activar/restaurar proxy del SO |
 | `crates/core::autostart` | listo | Arranque automático del sistema |
+| `crates/app` | listo | Estado, preferencias y tareas en segundo plano sin UI |
 | `apps/cli` | listo | Modo sin interfaz |
-| `apps/desktop` | listo | `eframe`, bandeja, estado y métricas |
+| `apps/desktop` | listo | Interfaz Slint, bandeja, estado y métricas |
 
 ## Decisiones
 
@@ -75,23 +77,35 @@ con los DNS de la UPR y usar un mapa tipo `198.18.0.0/16` como en Android.
 
 ### Respaldo por IP y métricas
 
-Si `proxy.upr.edu.cu` no resuelve o no acepta la conexión, el cliente reintenta
-contra `10.2.1.80` con el mismo puerto. Un `407` no se reintenta: es un problema
-de credenciales.
+Para cualquier host de la UPR (`proxy.upr.edu.cu`, `upstream-proxy.upr.edu.cu` o
+cualquier subdominio de `upr.edu.cu`), el cliente prueba primero `10.2.1.80` con
+el mismo puerto y, si falla la red, el nombre configurado. Cada candidato tiene
+su propio tiempo límite. Un `407` no se reintenta: es un problema de
+credenciales.
 
 `RunningServer` publica contadores atómicos (conexiones, activas, bytes y tiempo
 activo) que la ventana lee cada segundo sin bloquear la interfaz.
 
-### Bandeja sin bloquear la interfaz
+### Captura transparente TLS (Linux)
 
-`tray-icon` exige crear el icono en el hilo principal con el bucle de eventos ya
-en marcha, así que la app lo construye en el primer fotograma de `eframe`. Los
-eventos del menú se recogen cada 250 ms con `request_repaint_after`. Si el
-sistema no soporta bandeja, la ventana sigue funcionando igual.
+En Linux, la preferencia `transparent_proxy` (activada por defecto) añade un
+segundo oyente en el puerto `18443`. La app instala con `pkexec` cadenas propias
+en `iptables` e `ip6tables` que redirigen TCP/443 hacia ese oyente y rechazan
+UDP/443 para que las apps prefieran TCP. El servidor lee el `ClientHello`, saca
+el SNI con `wire::tls_sni` y abre un `CONNECT` al proxy de la UPR con ese
+nombre; después reenvía los bytes tal cual, sin descifrar TLS.
 
-En macOS el icono va como plantilla: se genera una silueta negra desde el alfa
-del logo y el sistema la colorea. En Linux se usa el backend KSNI (D-Bus puro)
-para no exigir GTK ni `libappindicator` al compilar.
+Un vigilante lanzado con `pkexec` retira las reglas cuando la app termina,
+incluso si muere de golpe. Al desconectar se quitan también desde la app sin
+bloquear la interfaz, y el enganche de pánico y `AppCore::drop` limpian como
+último seguro. En Windows y macOS el módulo compila como no-op y la opción no
+aparece en la interfaz.
+
+### Bandeja del sistema
+
+La bandeja usa `SystemTrayIcon` de Slint (`AppTray` en `apps/desktop/ui/app.slint`),
+con un icono SVG y un menú con Abrir, Conectar/Desconectar, Portal y Salir. Los
+callbacks llegan al mismo hilo de la interfaz que el resto de la aplicación.
 
 ### Salida segura
 
@@ -99,20 +113,24 @@ La ventana se oculta en vez de cerrarse cuando la bandeja está disponible. La
 salida real (menú **Salir** o cierre forzado por el SO) pasa por `on_exit`, que
 detiene el proxy y restaura el proxy del sistema antes de terminar.
 
-### Interfaz adaptable
+### Interfaz Slint
 
-La interfaz de escritorio vive en tres módulos: `theme.rs` concentra la paleta,
-la tipografía (Inter en tres pesos) y los puntos de ruptura; `widgets.rs` define
-las tarjetas, campos, botones e interruptores con el mismo dibujo en macOS, Linux
-y Windows; `main.rs` conserva el estado de la app y las vistas.
+La lógica de aplicación vive en `crates/app` (`AppCore`) sin depender de la
+interfaz. La UI solo lee el estado y llama a comandos públicos; los resultados
+asíncronos llegan con `AppCore::poll`, que la interfaz consulta con un `Timer`
+de 120 ms.
 
-El ancho de la ventana decide la disposición: por debajo de 900 px se usa una
-columna con márgenes de 16 px; a partir de 900 px se usan dos columnas (estado y
-sistema a la izquierda, cuenta y red a la derecha) con márgenes de 24 px y un
-contenido máximo de 1180 px centrado. La cabecera acorta la píldora de estado y
-oculta el subtítulo si no cabe, de modo que la ventana mínima de 460 px no
-solapa texto. Las tarjetas de métricas y los interruptores calculan su altura a
-partir del texto ajustado, no de valores fijos.
+`apps/desktop/ui/app.slint` concentra la ventana, los componentes reutilizables
+(botón, campo, interruptor, casilla, métrica, tarjeta), el panel de registro y
+el diálogo «Acerca de» con `AboutSlint`. El pegamento en Rust está en
+`apps/desktop/src/main.rs`: copia los campos de texto al núcleo antes de cada
+acción, sincroniza estado y métricas a un global `UiState`, y atiende los
+callbacks de ventana y bandeja.
+
+En Windows se compila solo el renderizador por software de Slint (menos tamaño
+y sin depender de OpenGL). En macOS y Linux se mantiene femtovg con respaldo
+software (`SLINT_BACKEND=winit-software`). La feature de accesibilidad de Slint
+queda desactivada para reducir el tamaño del ejecutable.
 
 ## Empaquetado
 
