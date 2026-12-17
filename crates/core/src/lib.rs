@@ -13,6 +13,7 @@ pub mod prefs;
 pub mod probe;
 pub mod server;
 pub mod sysproxy;
+pub mod transparent;
 pub mod upstream;
 
 mod wire;

@@ -151,6 +151,8 @@ datos transferidos y el tiempo activo.
 
 - **Configurar el proxy del sistema al conectar**: apunta HTTP y HTTPS del SO a
   `127.0.0.1:8081` y lo restaura al detener.
+- **Capturar todo el tráfico HTTPS** (Linux): redirige TCP/443 al proxy local
+  para que WhatsApp y Telegram funcionen aunque ignoren el proxy del sistema.
 - **Iniciar sesión en el portal al conectar**: intenta el login cautivo antes de
   usar el proxy.
 - **Probar**: abre un túnel real contra el proxy UPR y clasifica el resultado.
@@ -248,6 +250,22 @@ GNOME:
 
 ```sh
 gsettings set org.gnome.system.proxy mode none
+```
+
+## Captura transparente (Linux)
+
+Esta opción hace lo que `VpnService` hace en la app Android: intercepta el
+tráfico sin pedirle a cada app que use un proxy. `iptables` e `ip6tables`
+redirigen TCP al puerto 443 hacia `127.0.0.1:18443`. El proxy local lee el
+nombre del SNI del `ClientHello`, abre un `CONNECT` al proxy de la UPR con ese
+nombre y reenvía el saludo tal cual. No se descifra TLS ni se cambia ninguna
+variable de entorno. UDP/443 se rechaza para que las apps prefieran TCP.
+
+La instalación de reglas pide permiso con `pkexec`. Un vigilante las retira
+cuando la app termina, incluso si cerró de golpe. Para quitarlas a mano:
+
+```sh
+pkexec sh -c 'iptables -t nat -D OUTPUT -j UPR_PROXY; iptables -t nat -F UPR_PROXY; iptables -t nat -X UPR_PROXY; iptables -D OUTPUT -j UPR_PROXY_BLOCK; iptables -F UPR_PROXY_BLOCK; iptables -X UPR_PROXY_BLOCK; ip6tables -t nat -D OUTPUT -j UPR_PROXY_V6; ip6tables -t nat -F UPR_PROXY_V6; ip6tables -t nat -X UPR_PROXY_V6; ip6tables -D OUTPUT -j UPR_PROXY_BLOCK_V6; ip6tables -F UPR_PROXY_BLOCK_V6; ip6tables -X UPR_PROXY_BLOCK_V6'
 ```
 
 ## Desarrollo
