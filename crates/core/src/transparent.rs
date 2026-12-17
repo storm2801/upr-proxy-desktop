@@ -1,0 +1,161 @@
+//! Captura transparente de TLS en Linux.
+//!
+//! El equivalente al `VpnService` de la app Android: el tráfico TCP al puerto
+//! 443 se redirige al proxy local, que abre un `CONNECT` con el proxy de la
+//! UPR usando el nombre del SNI. Ninguna app necesita variables de entorno.
+//!
+//! Las reglas viven en cadenas propias y las quita un vigilante cuando el
+//! proceso termina, incluso si la app murió de golpe.
+
+use std::io;
+use std::process::{Child, Command, Stdio};
+
+use thiserror::Error;
+
+/// Puerto donde el proxy local atiende las conexiones redirigidas.
+pub(crate) const TLS_PORT: u16 = 18443;
+
+/// Error al instalar la captura transparente.
+#[derive(Debug, Error)]
+pub enum TransparentError {
+    #[error("no se pudo ejecutar pkexec: {0}")]
+    Spawn(#[from] io::Error),
+    #[error("iptables rechazó las reglas de captura: {0}")]
+    Rejected(String),
+}
+
+/// Reglas de captura activas. Al soltarse restauran iptables e ip6tables.
+pub struct TransparentProxy {
+    #[cfg(target_os = "linux")]
+    watchdog: Option<Child>,
+}
+
+impl TransparentProxy {
+    /// Instala las reglas. Requiere `pkexec` y una política de polkit que
+    /// permita ejecutar `sh` como root.
+    pub fn enable() -> Result<Self, TransparentError> {
+        #[cfg(target_os = "linux")]
+        {
+            // Una ejecución anterior pudo dejar reglas huérfanas.
+            let _ = run(cleanup_script());
+            let output = run(&setup_script()).map_err(TransparentError::Spawn)?;
+            if !output.status.success() {
+                let detail = String::from_utf8_lossy(&output.stderr).trim().to_string();
+                let _ = run(cleanup_script());
+                return Err(TransparentError::Rejected(detail));
+            }
+
+            let watchdog = Command::new("pkexec")
+                .arg("sh")
+                .arg("-c")
+                .arg(watchdog_script())
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+                .ok();
+
+            Ok(Self { watchdog })
+        }
+
+        #[cfg(not(target_os = "linux"))]
+        {
+            Ok(Self {})
+        }
+    }
+
+    /// Quita las reglas. Idempotente: no falla si ya se fueron.
+    pub fn disable(&mut self) {
+        #[cfg(target_os = "linux")]
+        {
+            if let Some(child) = self.watchdog.as_mut() {
+                let _ = child.kill();
+                let _ = child.wait();
+            }
+            self.watchdog = None;
+            cleanup_sync();
+        }
+    }
+}
+
+impl Drop for TransparentProxy {
+    fn drop(&mut self) {
+        self.disable();
+    }
+}
+
+/// Restaura iptables e ip6tables sin depender del estado de la app.
+///
+/// Lo llama también el enganche de pánico antes de cerrar.
+pub fn cleanup_sync() {
+    #[cfg(target_os = "linux")]
+    {
+        let _ = run(cleanup_script());
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn run(script: &str) -> io::Result<std::process::Output> {
+    Command::new("pkexec")
+        .arg("sh")
+        .arg("-c")
+        .arg(script)
+        .output()
+}
+
+#[cfg(target_os = "linux")]
+fn cleanup_script() -> &'static str {
+    r#"
+iptables -t nat -D OUTPUT -j UPR_PROXY 2>/dev/null || true
+iptables -t nat -F UPR_PROXY 2>/dev/null || true
+iptables -t nat -X UPR_PROXY 2>/dev/null || true
+iptables -D OUTPUT -j UPR_PROXY_BLOCK 2>/dev/null || true
+iptables -F UPR_PROXY_BLOCK 2>/dev/null || true
+iptables -X UPR_PROXY_BLOCK 2>/dev/null || true
+ip6tables -t nat -D OUTPUT -j UPR_PROXY_V6 2>/dev/null || true
+ip6tables -t nat -F UPR_PROXY_V6 2>/dev/null || true
+ip6tables -t nat -X UPR_PROXY_V6 2>/dev/null || true
+ip6tables -D OUTPUT -j UPR_PROXY_BLOCK_V6 2>/dev/null || true
+ip6tables -F UPR_PROXY_BLOCK_V6 2>/dev/null || true
+ip6tables -X UPR_PROXY_BLOCK_V6 2>/dev/null || true
+"#
+}
+
+#[cfg(target_os = "linux")]
+fn setup_script() -> String {
+    format!(
+        r#"{}
+iptables -t nat -N UPR_PROXY 2>/dev/null || true
+iptables -t nat -F UPR_PROXY
+iptables -t nat -A UPR_PROXY -d 127.0.0.0/8 -j RETURN
+iptables -t nat -A UPR_PROXY -p tcp --dport 443 -j REDIRECT --to-ports {port}
+iptables -t nat -C OUTPUT -j UPR_PROXY 2>/dev/null || iptables -t nat -A OUTPUT -j UPR_PROXY
+iptables -t nat -C OUTPUT -j UPR_PROXY || exit 1
+iptables -N UPR_PROXY_BLOCK 2>/dev/null || true
+iptables -F UPR_PROXY_BLOCK
+iptables -A UPR_PROXY_BLOCK -p udp --dport 443 -j REJECT --reject-with icmp-port-unreachable
+iptables -C OUTPUT -j UPR_PROXY_BLOCK 2>/dev/null || iptables -A OUTPUT -j UPR_PROXY_BLOCK
+ip6tables -t nat -N UPR_PROXY_V6 2>/dev/null || true
+ip6tables -t nat -F UPR_PROXY_V6
+ip6tables -t nat -A UPR_PROXY_V6 -d ::1/128 -j RETURN
+ip6tables -t nat -A UPR_PROXY_V6 -p tcp --dport 443 -j REDIRECT --to-ports {port}
+ip6tables -t nat -C OUTPUT -j UPR_PROXY_V6 2>/dev/null || ip6tables -t nat -A OUTPUT -j UPR_PROXY_V6
+ip6tables -N UPR_PROXY_BLOCK_V6 2>/dev/null || true
+ip6tables -F UPR_PROXY_BLOCK_V6
+ip6tables -A UPR_PROXY_BLOCK_V6 -p udp --dport 443 -j REJECT --reject-with icmp-port-unreachable
+ip6tables -C OUTPUT -j UPR_PROXY_BLOCK_V6 2>/dev/null || ip6tables -A OUTPUT -j UPR_PROXY_BLOCK_V6
+exit 0
+"#,
+        cleanup_script(),
+        port = TLS_PORT
+    )
+}
+
+#[cfg(target_os = "linux")]
+fn watchdog_script() -> String {
+    format!(
+        "while kill -0 {} 2>/dev/null; do sleep 2; done\n{}",
+        std::process::id(),
+        cleanup_script()
+    )
+}

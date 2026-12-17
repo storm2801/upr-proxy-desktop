@@ -21,6 +21,8 @@ pub struct Prefs {
     pub upstream_port: u16,
     pub local_port: u16,
     pub use_system_proxy: bool,
+    /// Captura transparente de TLS:443 para apps que ignoran el proxy del sistema.
+    pub transparent_proxy: bool,
     pub portal_on_start: bool,
     pub close_to_tray: bool,
 }
@@ -32,6 +34,7 @@ impl Default for Prefs {
             upstream_port: DEFAULT_UPSTREAM_PORT,
             local_port: DEFAULT_LISTEN_PORT,
             use_system_proxy: true,
+            transparent_proxy: cfg!(target_os = "linux"),
             portal_on_start: true,
             close_to_tray: true,
         }
