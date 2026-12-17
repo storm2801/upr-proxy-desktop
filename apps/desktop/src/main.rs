@@ -505,10 +505,7 @@ fn copy_text(text: &str) -> Result<(), String> {
         command
     };
     #[cfg(all(unix, not(target_os = "macos")))]
-    let mut command = {
-        let mut command = Command::new("wl-copy");
-        command
-    };
+    let mut command = Command::new("wl-copy");
 
     let mut child = command
         .stdin(Stdio::piped())
