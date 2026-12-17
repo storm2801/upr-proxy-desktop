@@ -99,6 +99,21 @@ La ventana se oculta en vez de cerrarse cuando la bandeja está disponible. La
 salida real (menú **Salir** o cierre forzado por el SO) pasa por `on_exit`, que
 detiene el proxy y restaura el proxy del sistema antes de terminar.
 
+### Interfaz adaptable
+
+La interfaz de escritorio vive en tres módulos: `theme.rs` concentra la paleta,
+la tipografía (Inter en tres pesos) y los puntos de ruptura; `widgets.rs` define
+las tarjetas, campos, botones e interruptores con el mismo dibujo en macOS, Linux
+y Windows; `main.rs` conserva el estado de la app y las vistas.
+
+El ancho de la ventana decide la disposición: por debajo de 900 px se usa una
+columna con márgenes de 16 px; a partir de 900 px se usan dos columnas (estado y
+sistema a la izquierda, cuenta y red a la derecha) con márgenes de 24 px y un
+contenido máximo de 1180 px centrado. La cabecera acorta la píldora de estado y
+oculta el subtítulo si no cabe, de modo que la ventana mínima de 460 px no
+solapa texto. Las tarjetas de métricas y los interruptores calculan su altura a
+partir del texto ajustado, no de valores fijos.
+
 ## Empaquetado
 
 `scripts/bundle-macos.sh` compila `aarch64-apple-darwin` y `x86_64-apple-darwin`,

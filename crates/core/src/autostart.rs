@@ -59,20 +59,16 @@ fn executable() -> Result<PathBuf, AutostartError> {
 
 #[cfg(any(target_os = "macos", target_os = "linux", test))]
 fn write_file(path: &PathBuf, contents: &str) -> Result<(), AutostartError> {
-    path.parent()
-        .map(|parent| {
-            std::fs::create_dir_all(parent).map_err(|source| AutostartError::Io {
-                path: parent.to_path_buf(),
-                source,
-            })
-        })
-        .transpose()
-        .and_then(|_| {
-            std::fs::write(path, contents).map_err(|source| AutostartError::Io {
-                path: path.clone(),
-                source,
-            })
-        })
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|source| AutostartError::Io {
+            path: parent.to_path_buf(),
+            source,
+        })?;
+    }
+    std::fs::write(path, contents).map_err(|source| AutostartError::Io {
+        path: path.clone(),
+        source,
+    })
 }
 
 #[cfg(any(target_os = "macos", target_os = "linux"))]
@@ -98,14 +94,16 @@ fn escape_xml(text: &str) -> String {
 /// `$`, `\` y el código de campo `%`.
 #[cfg(any(target_os = "linux", test))]
 fn desktop_quote(argument: &str) -> String {
-    let body = argument.chars().flat_map(|ch| {
-        let escape = matches!(ch, '"' | '`' | '$' | '\\' | '%').then_some('\\');
-        escape.into_iter().chain(std::iter::once(ch))
-    });
-    std::iter::once('"')
-        .chain(body)
-        .chain(std::iter::once('"'))
-        .collect()
+    let mut out = String::with_capacity(argument.len() + 4);
+    out.push('"');
+    for ch in argument.chars() {
+        if matches!(ch, '"' | '`' | '$' | '\\' | '%') {
+            out.push('\\');
+        }
+        out.push(ch);
+    }
+    out.push('"');
+    out
 }
 
 #[cfg(any(target_os = "macos", target_os = "windows"))]
@@ -196,36 +194,42 @@ mod platform {
     }
 }
 
+/// Nombre del archivo `.desktop` de arranque automático.
+///
+/// `APP_ID` ya termina en `.desktop`, así que hay que evitar añadir el sufijo
+/// dos veces (`cu.upr.proxy.desktop.desktop`).
 #[cfg(any(target_os = "linux", test))]
 fn desktop_file_name() -> String {
-    format!(
-        "{}.desktop",
-        APP_ID.strip_suffix(".desktop").unwrap_or(APP_ID)
-    )
+    if APP_ID.ends_with(".desktop") {
+        APP_ID.to_string()
+    } else {
+        format!("{APP_ID}.desktop")
+    }
 }
 
-#[cfg(target_os = "linux")]
+/// Nombre con doble sufijo que escribían las versiones anteriores.
+#[cfg(any(target_os = "linux", test))]
 fn legacy_desktop_file_name() -> String {
     format!("{APP_ID}.desktop")
 }
 
+/// Contenido del archivo de arranque automático.
 #[cfg(any(target_os = "linux", test))]
 fn desktop_entry(executable: &str) -> String {
-    [
-        "[Desktop Entry]".to_string(),
-        "Type=Application".to_string(),
-        "Version=1.0".to_string(),
-        "Name=UPR Proxy".to_string(),
-        "Comment=Proxy local de la Universidad de Pinar del Río".to_string(),
-        format!("Exec={} {HIDDEN_FLAG}", desktop_quote(executable)),
-        format!("TryExec={}", desktop_quote(executable)),
-        "Terminal=false".to_string(),
-        "StartupNotify=false".to_string(),
-        "X-GNOME-Autostart-enabled=true".to_string(),
-        "Categories=Network;".to_string(),
-        String::new(),
-    ]
-    .join("\n")
+    format!(
+        "[Desktop Entry]\n\
+         Type=Application\n\
+         Version=1.0\n\
+         Name=UPR Proxy\n\
+         Comment=Proxy local de la Universidad de Pinar del Río\n\
+         Exec={exec} {HIDDEN_FLAG}\n\
+         TryExec={executable}\n\
+         Terminal=false\n\
+         StartupNotify=false\n\
+         X-GNOME-Autostart-enabled=true\n\
+         Categories=Network;\n",
+        exec = desktop_quote(executable),
+    )
 }
 
 #[cfg(target_os = "linux")]
@@ -233,56 +237,42 @@ mod platform {
     use super::*;
 
     fn autostart_dir() -> Result<PathBuf, AutostartError> {
-        std::env::var_os("XDG_CONFIG_HOME")
+        let base = std::env::var_os("XDG_CONFIG_HOME")
             .map(PathBuf::from)
-            .or_else(|| home_dir().ok().map(|home| home.join(".config")))
-            .ok_or(AutostartError::NoHome)
-            .map(|base| base.join("autostart"))
-    }
-
-    fn desktop_path() -> Result<PathBuf, AutostartError> {
-        autostart_dir().map(|dir| dir.join(desktop_file_name()))
+            .unwrap_or(home_dir()?.join(".config"));
+        Ok(base.join("autostart"))
     }
 
     fn desktop_paths() -> Result<Vec<PathBuf>, AutostartError> {
-        autostart_dir().map(|dir| {
-            [desktop_file_name(), legacy_desktop_file_name()]
-                .into_iter()
-                .map(|name| dir.join(name))
-                .fold(Vec::new(), |mut paths, path| {
-                    if !paths.contains(&path) {
-                        paths.push(path);
-                    }
-                    paths
-                })
-        })
+        let dir = autostart_dir()?;
+        let current = dir.join(desktop_file_name());
+        let legacy = dir.join(legacy_desktop_file_name());
+        if current == legacy {
+            Ok(vec![current])
+        } else {
+            Ok(vec![current, legacy])
+        }
     }
 
     pub fn is_enabled() -> Result<bool, AutostartError> {
-        desktop_paths().map(|paths| paths.iter().any(|path| path.is_file()))
+        Ok(desktop_paths()?.iter().any(|path| path.is_file()))
     }
 
     pub fn enable() -> Result<(), AutostartError> {
-        desktop_path().and_then(|path| {
-            executable()
-                .map(|exe| desktop_entry(&exe.display().to_string()))
-                .and_then(|entry| write_file(&path, &entry))
-        })
+        let path = autostart_dir()?.join(desktop_file_name());
+        let exe = executable()?.display().to_string();
+        write_file(&path, &desktop_entry(&exe))
     }
 
     pub fn disable() -> Result<(), AutostartError> {
-        desktop_paths().and_then(|paths| {
-            paths.into_iter().try_fold((), |_, path| {
-                std::fs::remove_file(&path).or_else(|error| {
-                    (error.kind() == std::io::ErrorKind::NotFound)
-                        .then_some(())
-                        .ok_or(AutostartError::Io {
-                            path,
-                            source: error,
-                        })
-                })
-            })
-        })
+        for path in desktop_paths()? {
+            match std::fs::remove_file(&path) {
+                Ok(()) => {}
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                Err(source) => return Err(AutostartError::Io { path, source }),
+            }
+        }
+        Ok(())
     }
 }
 
@@ -395,23 +385,25 @@ mod tests {
     }
 
     #[test]
+    fn linux_desktop_file_name_has_single_suffix() {
+        assert_eq!(desktop_file_name(), "cu.upr.proxy.desktop");
+        assert_eq!(legacy_desktop_file_name(), "cu.upr.proxy.desktop.desktop");
+    }
+
+    #[test]
+    fn linux_desktop_entry_quotes_exec_but_not_tryexec() {
+        let entry = desktop_entry("/opt/UPR Proxy/upr-proxy-desktop");
+        assert!(entry.contains("Exec=\"/opt/UPR Proxy/upr-proxy-desktop\" --hidden\n"));
+        assert!(entry.contains("TryExec=/opt/UPR Proxy/upr-proxy-desktop\n"));
+        assert!(!entry.contains("TryExec=\""));
+        assert!(entry.ends_with("Categories=Network;\n"));
+    }
+
+    #[test]
     fn escapes_xml_values() {
         assert_eq!(
             escape_xml("/App & <UPR> \"Proxy\""),
             "/App &amp; &lt;UPR&gt; &quot;Proxy&quot;"
         );
-    }
-
-    #[test]
-    fn linux_desktop_file_name_has_single_suffix() {
-        assert_eq!(desktop_file_name(), "cu.upr.proxy.desktop");
-    }
-
-    #[test]
-    fn linux_desktop_entry_quotes_exec_and_tryexec() {
-        let entry = desktop_entry("/opt/UPR Proxy/upr-proxy-desktop");
-        assert!(entry.contains("Exec=\"/opt/UPR Proxy/upr-proxy-desktop\" --hidden\n"));
-        assert!(entry.contains("TryExec=\"/opt/UPR Proxy/upr-proxy-desktop\"\n"));
-        assert!(entry.ends_with("Categories=Network;\n"));
     }
 }
