@@ -149,7 +149,7 @@ fn main() -> Result<(), slint::PlatformError> {
     // En macOS `title` se dibuja como texto junto al icono; se deja vacío para
     // mostrar solo el logo. En Linux identifica la bandeja para el escritorio.
     #[cfg(not(target_os = "macos"))]
-    tray.set_title("UPR Proxy".into());
+    tray.set_tray_title("UPR Proxy".into());
     window.global::<Theme>().set_light(core.light_mode);
     let core = Rc::new(RefCell::new(core));
 
