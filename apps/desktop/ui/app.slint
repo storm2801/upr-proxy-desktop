@@ -1844,11 +1844,16 @@ export component AppWindow inherits Window {
 }
 
 export component AppTray inherits SystemTrayIcon {
-    icon: @image-url("icons/tray.svg");
-    tooltip: "UPR Proxy Desktop";
-    title: "UPR Proxy " + UiState.version;
-
     in-out property <bool> running: false;
+    // En macOS `title` se muestra como texto junto al icono; se deja vacío
+    // para que la bandeja muestre solo el logo. En Linux identifica la bandeja.
+    in-out property <string> tray-title: "";
+
+    icon: root.running
+        ? @image-url("icons/tray-connected.png")
+        : @image-url("icons/tray-disconnected.png");
+    tooltip: root.running ? "UPR Proxy · Conectado" : "UPR Proxy · Desconectado";
+    title: root.tray-title;
 
     callback open();
     callback toggle();
