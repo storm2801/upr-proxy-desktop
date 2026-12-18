@@ -3,6 +3,32 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Versionado semántico independiente del repositorio Android.
 
+## [0.5.1] - 2026-12-17
+
+### Añadido
+
+- Haz de luz tipo BorderBeam en el borde de la tarjeta hero con degradado
+  mint, adaptado a Slint con `Path` y `stroke-dash-offset`. Se sincroniza con
+  la deriva de los halos para compartir el mismo ciclo de animación y se
+  detiene cuando las animaciones están en pausa.
+- Máscara de contraseña propia con asteriscos acordes al tema y cursor
+  personalizado, manteniendo la edición, el foco y el botón «Mostrar
+  contraseña».
+- Las capturas automáticas de depuración (`UPR_PROXY_SCREENSHOT`) ya no leen
+  el llavero del sistema.
+
+### Corregido
+
+- Alineación vertical de puntos de estado, iconos, chips, casillas,
+  interruptores y botones de acción rápida en cabecera, hero, métricas,
+  Conexión y Ajustes.
+- Ancho igual para las tres tarjetas de métricas.
+- Filas de Ajustes repartidas de forma uniforme, sin sangrado lateral y con
+  separadores alineados al contenido.
+- Pie y filas de Conexión distribuidos según la altura disponible; campo de
+  contraseña y casilla «Mostrar contraseña» alineados con el resto de
+  controles.
+
 ## [0.5.0] - 2026-12-17
 
 ### Cambiado
