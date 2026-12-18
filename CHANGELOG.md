@@ -3,6 +3,13 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Versionado semántico independiente del repositorio Android.
 
+## [Unreleased]
+
+### Eliminado
+
+- Haz de luz tipo BorderBeam en el borde de la tarjeta hero. Se conservan los
+  halos lentos y el resto de animaciones ambientales.
+
 ## [0.5.1] - 2026-12-17
 
 ### Añadido

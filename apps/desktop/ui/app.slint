@@ -442,90 +442,6 @@ component GridBackdrop inherits Rectangle {
     }
 }
 
-// Contorno redondeado para el haz de luz del borde.
-component BeamPath inherits Path {
-    in property <length> offset;
-    width: 100%;
-    height: 100%;
-    viewbox-x: 0;
-    viewbox-y: 0;
-    viewbox-width: root.width / 1px;
-    viewbox-height: root.height / 1px;
-    fill: transparent;
-    stroke-line-cap: round;
-    stroke-line-join: round;
-    stroke-dash-array: [150px, 6000px];
-    stroke-dash-offset: root.offset;
-
-    MoveTo { x: 22; y: 1; }
-    LineTo { x: root.width / 1px - 22; y: 1; }
-    ArcTo {
-        x: root.width / 1px - 1;
-        y: 22;
-        radius-x: 21;
-        radius-y: 21;
-        sweep: true;
-        large-arc: false;
-    }
-    LineTo { x: root.width / 1px - 1; y: root.height / 1px - 22; }
-    ArcTo {
-        x: root.width / 1px - 22;
-        y: root.height / 1px - 1;
-        radius-x: 21;
-        radius-y: 21;
-        sweep: true;
-        large-arc: false;
-    }
-    LineTo { x: 22; y: root.height / 1px - 1; }
-    ArcTo {
-        x: 1;
-        y: root.height / 1px - 22;
-        radius-x: 21;
-        radius-y: 21;
-        sweep: true;
-        large-arc: false;
-    }
-    LineTo { x: 1; y: 22; }
-    ArcTo {
-        x: 22;
-        y: 1;
-        radius-x: 21;
-        radius-y: 21;
-        sweep: true;
-        large-arc: false;
-    }
-    Close { }
-}
-
-// Halo luminoso que recorre el borde de la tarjeta hero.
-component BeamBorder inherits Rectangle {
-    // Se sincroniza con la deriva de los halos para compartir el mismo ciclo de animación.
-    in property <bool> phase: false;
-
-    background: transparent;
-    private property <length> perimeter: (root.width + root.height) * 2 - 44px;
-    private property <length> beam-offset: root.phase ? -root.perimeter : 0px;
-    animate beam-offset { duration: 4600ms; iteration-count: 1; easing: linear; }
-
-    BeamPath {
-        offset: root.beam-offset;
-        stroke-width: 8px;
-        stroke: @linear-gradient(135deg, #00df8138 0%, #8ff0d238 30%, #f1f7f63d 50%, #2cc29538 72%, #00df8138 100%);
-        opacity: 0.8;
-    }
-    BeamPath {
-        offset: root.beam-offset;
-        stroke-width: 3.5px;
-        stroke: @linear-gradient(135deg, #00df8199 0%, #8ff0d2b3 30%, #f1f7f6cc 50%, #2cc295b3 72%, #00df8199 100%);
-        opacity: 0.9;
-    }
-    BeamPath {
-        offset: root.beam-offset;
-        stroke-width: 1.5px;
-        stroke: @linear-gradient(135deg, #00df81e6 0%, #a8f5dd 30%, #ffffff 50%, #2cc295e6 72%, #00df81e6 100%);
-    }
-}
-
 export component AppWindow inherits Window {
     title: "UPR Proxy " + UiState.version;
     width: 1060px;
@@ -1107,12 +1023,6 @@ export component AppWindow inherits Window {
                             }
                         }
                     }
-                    }
-
-                    if UiState.animations-active : BeamBorder {
-                        width: 100%;
-                        height: 100%;
-                        phase: root.bg-phase;
                     }
                 }
 
