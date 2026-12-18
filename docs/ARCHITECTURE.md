@@ -165,8 +165,12 @@ desaparece marca la captura como detenida y muestra el error.
 ### Bandeja del sistema
 
 La bandeja usa `SystemTrayIcon` de Slint (`AppTray` en `apps/desktop/ui/app.slint`),
-con un icono SVG y un menú con Abrir, Conectar/Desconectar, Portal y Salir. Los
-callbacks llegan al mismo hilo de la interfaz que el resto de la aplicación.
+con un menú con Abrir, Conectar/Desconectar, Portal y Salir. Los callbacks llegan
+al mismo hilo de la interfaz que el resto de la aplicación. El icono muestra solo
+el logo de la app y cambia según el estado: gris con insignia «X» cuando está
+desconectado y verde con insignia de verificación cuando está conectado. En macOS
+no se muestra texto junto al icono (`title` vacío); en Windows y Linux el icono y
+el tooltip reflejan el mismo estado.
 
 ### Salida segura
 

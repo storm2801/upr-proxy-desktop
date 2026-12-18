@@ -3,6 +3,16 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Versionado semántico independiente del repositorio Android.
 
+## [Unreleased]
+
+### Cambiado
+
+- Icono de bandeja rediseñado en macOS, Windows y Linux: muestra solo el logo
+  de la app, sin el texto «UPR Proxy» en la barra de menús de macOS. El icono
+  indica el estado sin abrir la ventana: gris con insignia «X» al estar
+  desconectado y verde con marca de verificación al estar conectado. El tooltip
+  también refleja el estado.
+
 ## [0.5.3] - 2026-12-18
 
 ### Añadido
