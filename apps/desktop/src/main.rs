@@ -218,6 +218,11 @@ fn main() -> Result<(), slint::PlatformError> {
         ui.set_requests(core.stats.connections as i32);
         ui.set_bytes(format_bytes(core.stats.bytes_up + core.stats.bytes_down).into());
         ui.set_uptime(format_uptime(core.stats.uptime).into());
+        // Las animaciones ambientales se pausan con la ventana oculta o minimizada.
+        let animations_active = window.window().is_visible() && !window.window().is_minimized();
+        if ui.get_animations_active() != animations_active {
+            ui.set_animations_active(animations_active);
+        }
         tray.set_running(core.is_running());
     }
 
