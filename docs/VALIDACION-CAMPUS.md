@@ -91,6 +91,8 @@ networksetup -setsecurewebproxystate "Wi-Fi" off
 ## 6. Bandeja y arranque
 
 - [ ] Cerrar la ventana: se oculta y el proxy sigue activo.
+- [ ] La bandeja muestra solo el logo, sin texto: gris con insignia «X»
+      desconectado y verde con marca de verificación conectado.
 - [ ] Desde la bandeja: **Desconectar**, **Conectar**, **Iniciar sesión en el
       portal**, **Salir**.
 - [ ] Al salir desde la bandeja, el proxy del sistema queda restaurado.
@@ -145,3 +147,17 @@ atiende; la app falla ese túnel y el resto sigue funcionando:
   conexión falla y la app reintenta por IPv4.
 - IP literal (`157.240.3.55:443`, etc.): Squid puede rechazar `CONNECT` a una
   IP literal; la app lo avisa en el registro.
+
+## Resultados · macOS `0.5.4` (2026-12-18)
+
+Revisión real de la bandeja en la barra de menús de macOS con la app de
+desarrollo y upstream simulado en `127.0.0.1:18080` (sin tocar el proxy del
+sistema ni `prefs.json`).
+
+| Comprobación | Resultado |
+| --- | --- |
+| Icono sin texto | OK: solo el logo, sin «UPR Proxy» junto al icono |
+| Estado desconectado | OK: icono gris con insignia «X» |
+| Estado conectado | OK: icono verde con marca de verificación |
+| Tooltip | OK: «UPR Proxy · Conectado» / «UPR Proxy · Desconectado» |
+| Tamaño y alineación | OK: mismo tamaño visual que los iconos del sistema |

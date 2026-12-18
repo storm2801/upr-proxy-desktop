@@ -12,7 +12,7 @@ body:
     id: version
     attributes:
       label: Versión de UPR Proxy Desktop
-      placeholder: "0.5.3"
+      placeholder: "0.5.4"
     validations:
       required: true
   - type: dropdown
