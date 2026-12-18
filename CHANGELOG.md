@@ -3,6 +3,32 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Versionado semántico independiente del repositorio Android.
 
+## [Unreleased]
+
+### Añadido
+
+- Captura transparente completa en Windows y macOS mediante un túnel TUN
+  (`tun` + `netstack-smoltcp`) creado por un ayudante elevado con el mismo
+  ejecutable (`--capture-helper` / `--capture-watchdog`). Captura el tráfico
+  IPv4 de todas las apps, excluye redes locales, DNS y el proxy de la UPR, y lo
+  encadena al proxy de la UPR: TLS por SNI, HTTP plano, Telegram MTProto y UDP
+  directo (QUIC en 443 se descarta para forzar TCP).
+- Vigilante de limpieza que borra las rutas si el ayudante muere de golpe, e
+  IPC por `127.0.0.1` con testigo aleatorio; las credenciales nunca van en la
+  línea de comandos ni en disco.
+- Interruptor de captura transparente visible y activado por defecto también en
+  Windows y macOS, con contadores de tráfico capturado sumados a la interfaz.
+- `wintun.dll` (Wintun 0.14.1, con su licencia) incluido en el instalador de
+  Windows y en los ZIP portables, con verificación SHA-256 en la release.
+
+### Cambiado
+
+- La captura transparente en macOS comparte la misma arquitectura que Windows;
+  el texto de la opción ahora describe el túnel TUN y el aviso de permisos.
+- Requiere Rust 1.91 o superior por `netstack-smoltcp`.
+- Documentación de arquitectura, uso y validación de Windows actualizada con
+  la captura TUN y sus limitaciones (IPv6, TLS sin SNI y TCP no-TLS directo).
+
 ## [0.3.0] - 2026-12-17
 
 ### Añadido

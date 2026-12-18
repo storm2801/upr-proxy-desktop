@@ -5,13 +5,14 @@ members = ["crates/core", "crates/app", "apps/cli", "apps/desktop"]
 [workspace.package]
 version = "0.3.0"
 edition = "2024"
-rust-version = "1.85"
+rust-version = "1.91"
 license = "MIT"
 authors = ["storm2801"]
 repository = "https://github.com/storm2801/upr-proxy-desktop"
 
 [workspace.dependencies]
 base64 = "0.22"
+getrandom = "0.4"
 clap = { version = "4.5", features = ["derive", "env"] }
 if-addrs = "0.13"
 keyring = { version = "3", features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust"] }

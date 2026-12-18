@@ -294,6 +294,7 @@ impl AppCore {
     }
 
     fn start_server(&mut self, config: Config) {
+        let capture_config = config.clone();
         let proxy = ProxyServer::new(config).with_transparent_tls(self.transparent_proxy);
         match self.runtime.block_on(proxy.start()) {
             Ok(server) => {
@@ -302,24 +303,24 @@ impl AppCore {
                 self.server = Some(server);
                 tracing::info!(%local_addr, "proxy local iniciado");
 
+                let mut capture_note = String::new();
+                let mut capture_failed = false;
                 if self.transparent_proxy {
-                    match transparent::TransparentProxy::enable() {
+                    match transparent::TransparentProxy::enable(&capture_config) {
                         Ok(capture) => {
                             self.transparent = Some(capture);
                             TRANSPARENT_ACTIVE.store(true, Ordering::SeqCst);
-                            tracing::info!("captura transparente TLS activada");
+                            capture_note = " Captura transparente activada.".to_string();
+                            tracing::info!("captura transparente activada");
                         }
                         Err(error) => {
+                            capture_note =
+                                format!(" No se pudo activar la captura transparente: {error}.");
+                            capture_failed = true;
                             tracing::warn!(%error, "no se pudo activar la captura transparente");
                         }
                     }
                 }
-
-                let capture = if self.transparent.is_some() {
-                    " Captura HTTPS transparente activada."
-                } else {
-                    ""
-                };
 
                 if self.use_system_proxy {
                     match sysproxy::enable(local_addr) {
@@ -328,14 +329,14 @@ impl AppCore {
                             self.system_proxy_on = true;
                             tracing::info!(%local_addr, "proxy del sistema activado");
                             self.status = format!(
-                                "Escuchando en http://{local_addr}. Proxy del sistema activado.{capture}"
+                                "Escuchando en http://{local_addr}. Proxy del sistema activado.{capture_note}"
                             );
-                            self.status_is_error = false;
+                            self.status_is_error = capture_failed;
                         }
                         Err(error) => {
                             tracing::warn!(%error, %local_addr, "no se pudo activar el proxy del sistema");
                             self.status = format!(
-                                "Escuchando en http://{local_addr}, pero no se pudo cambiar el proxy del sistema: {error}.{capture}"
+                                "Escuchando en http://{local_addr}, pero no se pudo cambiar el proxy del sistema: {error}.{capture_note}"
                             );
                             self.status_is_error = true;
                             self.save_prefs();
@@ -344,8 +345,8 @@ impl AppCore {
                     }
                 } else {
                     tracing::info!("proxy del sistema desactivado en las preferencias");
-                    self.status = format!("Escuchando en http://{local_addr}.{capture}");
-                    self.status_is_error = false;
+                    self.status = format!("Escuchando en http://{local_addr}.{capture_note}");
+                    self.status_is_error = capture_failed;
                 }
 
                 self.save_prefs();
@@ -534,6 +535,37 @@ impl AppCore {
     pub fn poll(&mut self) -> bool {
         if let Some(server) = &self.server {
             self.stats = server.stats();
+        }
+        if let Some(capture) = &self.transparent {
+            let extra = capture.stats();
+            if let Some(server) = &self.server {
+                let base = server.stats();
+                self.stats = ProxyStats {
+                    connections: base.connections + extra.connections,
+                    active: base.active + extra.active,
+                    bytes_up: base.bytes_up + extra.bytes_up,
+                    bytes_down: base.bytes_down + extra.bytes_down,
+                    uptime: base.uptime.max(extra.uptime),
+                };
+            }
+        }
+
+        if self
+            .transparent
+            .as_ref()
+            .is_some_and(|capture| !capture.is_alive())
+        {
+            self.transparent = None;
+            TRANSPARENT_ACTIVE.store(false, Ordering::SeqCst);
+            self.status = match &self.server {
+                Some(server) => format!(
+                    "Escuchando en http://{}. La captura transparente se detuvo inesperadamente.",
+                    server.local_addr()
+                ),
+                None => "La captura transparente se detuvo inesperadamente.".to_string(),
+            };
+            self.status_is_error = true;
+            tracing::warn!("la captura transparente se detuvo inesperadamente");
         }
 
         while let Ok(message) = self.rx.try_recv() {

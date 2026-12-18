@@ -70,7 +70,41 @@ impl Args {
     }
 }
 
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+fn run_capture_role() -> Option<i32> {
+    use upr_proxy_core::tunnel::{HELPER_FLAG, WATCHDOG_FLAG};
+    let raw: Vec<String> = std::env::args().collect();
+    if let Some(position) = raw.iter().position(|argument| argument == HELPER_FLAG) {
+        let Some(port) = raw
+            .get(position + 1)
+            .and_then(|value| value.parse::<u16>().ok())
+        else {
+            return Some(2);
+        };
+        let Some(token) = raw.get(position + 2) else {
+            return Some(2);
+        };
+        return Some(upr_proxy_core::tunnel::run_helper_cli(port, token));
+    }
+    if let Some(position) = raw.iter().position(|argument| argument == WATCHDOG_FLAG) {
+        let Some(spec) = raw.get(position + 1) else {
+            return Some(2);
+        };
+        return Some(upr_proxy_core::tunnel::run_watchdog_cli(spec));
+    }
+    None
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+fn run_capture_role() -> Option<i32> {
+    None
+}
+
 fn main() -> Result<(), slint::PlatformError> {
+    if let Some(code) = run_capture_role() {
+        std::process::exit(code);
+    }
+
     let args = Args::parse();
 
     if args.help {
@@ -117,7 +151,7 @@ fn main() -> Result<(), slint::PlatformError> {
     let ui = window.global::<UiState>();
     ui.set_version(env!("CARGO_PKG_VERSION").into());
     ui.set_platform(platform().into());
-    ui.set_show_transparent_proxy(cfg!(target_os = "linux"));
+    ui.set_show_transparent_proxy(true);
     {
         let core = core.borrow();
         ui.set_user(core.user.clone().into());
