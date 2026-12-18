@@ -52,6 +52,7 @@ export global UiState {
 
     in-out property <string> user: "";
     in-out property <string> password: "";
+    in-out property <string> password-mask: "";
     in-out property <bool> show-password: false;
     in-out property <string> upstream-host: "proxy.upr.edu.cu";
     in-out property <string> upstream-port: "8080";
@@ -145,7 +146,8 @@ component ToggleRow inherits Rectangle {
     in-out property <bool> checked: false;
     callback toggled(bool);
 
-    height: 54px;
+    min-height: 54px;
+    preferred-height: 54px;
     background: transparent;
 
     row-touch := TouchArea {
@@ -157,9 +159,9 @@ component ToggleRow inherits Rectangle {
     }
 
     Rectangle {
-        x: 0px;
+        x: -8px;
         y: 4px;
-        width: 100%;
+        width: parent.width + 16px;
         height: parent.height - 8px;
         border-radius: 10px;
         background: #f1f7f6;
@@ -168,8 +170,6 @@ component ToggleRow inherits Rectangle {
     }
 
     HorizontalLayout {
-        padding-left: 8px;
-        padding-right: 8px;
         spacing: 12px;
 
         VerticalLayout {
@@ -193,25 +193,30 @@ component ToggleRow inherits Rectangle {
 
         Rectangle { horizontal-stretch: 1; }
 
-        track := Rectangle {
+        VerticalLayout {
             width: 44px;
-            height: 24px;
-            border-radius: 12px;
-            background: root.checked ? P.caribbean : #093a33;
-            border-width: 1px;
-            border-color: root.checked ? P.caribbean : #aacbc429;
-            animate background { duration: 180ms; easing: ease-out; }
-            animate border-color { duration: 180ms; easing: ease-out; }
+            alignment: center;
 
-            knob := Rectangle {
-                width: 18px;
-                height: 18px;
-                border-radius: 9px;
-                y: 2px;
-                x: root.checked ? parent.width - self.width - 2px : 2px;
-                background: root.checked ? P.rich-black : #8ca8a2;
-                animate x { duration: 180ms; easing: ease-in-out; }
+            track := Rectangle {
+                width: 44px;
+                height: 24px;
+                border-radius: 12px;
+                background: root.checked ? P.caribbean : #093a33;
+                border-width: 1px;
+                border-color: root.checked ? P.caribbean : #aacbc429;
                 animate background { duration: 180ms; easing: ease-out; }
+                animate border-color { duration: 180ms; easing: ease-out; }
+
+                knob := Rectangle {
+                    width: 18px;
+                    height: 18px;
+                    border-radius: 9px;
+                    y: 2px;
+                    x: root.checked ? parent.width - self.width - 2px : 2px;
+                    background: root.checked ? P.rich-black : #8ca8a2;
+                    animate x { duration: 180ms; easing: ease-in-out; }
+                    animate background { duration: 180ms; easing: ease-out; }
+                }
             }
         }
     }
@@ -223,31 +228,36 @@ component CheckRow inherits Rectangle {
     in-out property <bool> checked: false;
     callback toggled(bool);
 
-    height: 30px;
+    height: 32px;
     background: transparent;
 
     HorizontalLayout {
         spacing: 8px;
 
-        box := Rectangle {
+        VerticalLayout {
             width: 17px;
-            height: 17px;
-            border-radius: 5px;
-            background: root.checked ? P.caribbean : #f1f7f60a;
-            border-width: 1px;
-            border-color: root.checked ? P.caribbean : #aacbc43d;
-            animate background { duration: 140ms; easing: ease-out; }
-            animate border-color { duration: 140ms; easing: ease-out; }
+            alignment: center;
 
-            Text {
-                text: "✓";
-                color: P.rich-black;
-                font-size: 11px;
-                font-weight: 700;
-                horizontal-alignment: TextHorizontalAlignment.center;
-                vertical-alignment: TextVerticalAlignment.center;
-                opacity: root.checked ? 1.0 : 0.0;
-                animate opacity { duration: 140ms; easing: ease-out; }
+            box := Rectangle {
+                width: 17px;
+                height: 17px;
+                border-radius: 5px;
+                background: root.checked ? P.caribbean : #f1f7f60a;
+                border-width: 1px;
+                border-color: root.checked ? P.caribbean : #aacbc43d;
+                animate background { duration: 140ms; easing: ease-out; }
+                animate border-color { duration: 140ms; easing: ease-out; }
+
+                Text {
+                    text: "✓";
+                    color: P.rich-black;
+                    font-size: 11px;
+                    font-weight: 700;
+                    horizontal-alignment: TextHorizontalAlignment.center;
+                    vertical-alignment: TextVerticalAlignment.center;
+                    opacity: root.checked ? 1.0 : 0.0;
+                    animate opacity { duration: 140ms; easing: ease-out; }
+                }
             }
         }
 
@@ -274,7 +284,9 @@ component Field inherits Rectangle {
     in property <string> placeholder;
     in property <bool> masked: false;
     in property <bool> enabled: true;
+    in property <string> mask-text: "";
     in-out property <string> value;
+    callback edited(string);
 
     height: 40px;
     border-radius: 12px;
@@ -285,6 +297,38 @@ component Field inherits Rectangle {
     animate border-color { duration: 140ms; easing: ease-out; }
     animate opacity { duration: 140ms; easing: ease-out; }
 
+    // Posición del cursor nativo, usada para dibujar un cursor propio cuando la máscara oculta el texto.
+    private property <length> caret-x: 0px;
+    private property <bool> caret-on: true;
+
+    Timer {
+        interval: 530ms;
+        running: input.has-focus && root.masked && root.enabled;
+        triggered => { root.caret-on = !root.caret-on; }
+    }
+
+    if root.masked && !root.value.is-empty : Text {
+        x: 13px;
+        y: 2px;
+        width: parent.width - 26px;
+        height: parent.height;
+        text: root.mask-text;
+        color: #d9f4ec;
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: 1px;
+        vertical-alignment: TextVerticalAlignment.center;
+    }
+
+    if root.masked && input.has-focus && root.caret-on : Rectangle {
+        x: 13px + root.caret-x;
+        y: (parent.height - 17px) / 2;
+        width: 1.5px;
+        height: 17px;
+        border-radius: 1px;
+        background: P.caribbean;
+    }
+
     input := TextInput {
         x: 13px;
         y: 0px;
@@ -292,12 +336,16 @@ component Field inherits Rectangle {
         height: parent.height;
         text <=> root.value;
         enabled: root.enabled;
-        input-type: root.masked ? InputType.password : InputType.text;
-        color: P.white;
+        input-type: InputType.text;
+        color: root.masked ? transparent : P.white;
+        selection-foreground-color: root.masked ? transparent : P.rich-black;
+        selection-background-color: root.masked ? transparent : #2cc29566;
         font-size: 13px;
         font-weight: 500;
         vertical-alignment: TextVerticalAlignment.center;
         single-line: true;
+        edited => { root.caret-on = true; root.edited(root.value); }
+        cursor-position-changed(pos) => { root.caret-x = pos.x; root.caret-on = true; }
     }
 
     if value.is-empty && !input.has-focus : Text {
@@ -347,12 +395,16 @@ component StatTile inherits Rectangle {
         HorizontalLayout {
             spacing: 7px;
 
-            Rectangle {
+            VerticalLayout {
                 width: 6px;
-                height: 6px;
-                border-radius: 3px;
-                background: root.dot-color;
-                y: (parent.height - self.height) / 2;
+                alignment: center;
+
+                Rectangle {
+                    width: 6px;
+                    height: 6px;
+                    border-radius: 3px;
+                    background: root.dot-color;
+                }
             }
             Text {
                 text: root.label;
@@ -390,6 +442,90 @@ component GridBackdrop inherits Rectangle {
     }
 }
 
+// Contorno redondeado para el haz de luz del borde.
+component BeamPath inherits Path {
+    in property <length> offset;
+    width: 100%;
+    height: 100%;
+    viewbox-x: 0;
+    viewbox-y: 0;
+    viewbox-width: root.width / 1px;
+    viewbox-height: root.height / 1px;
+    fill: transparent;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+    stroke-dash-array: [150px, 6000px];
+    stroke-dash-offset: root.offset;
+
+    MoveTo { x: 22; y: 1; }
+    LineTo { x: root.width / 1px - 22; y: 1; }
+    ArcTo {
+        x: root.width / 1px - 1;
+        y: 22;
+        radius-x: 21;
+        radius-y: 21;
+        sweep: true;
+        large-arc: false;
+    }
+    LineTo { x: root.width / 1px - 1; y: root.height / 1px - 22; }
+    ArcTo {
+        x: root.width / 1px - 22;
+        y: root.height / 1px - 1;
+        radius-x: 21;
+        radius-y: 21;
+        sweep: true;
+        large-arc: false;
+    }
+    LineTo { x: 22; y: root.height / 1px - 1; }
+    ArcTo {
+        x: 1;
+        y: root.height / 1px - 22;
+        radius-x: 21;
+        radius-y: 21;
+        sweep: true;
+        large-arc: false;
+    }
+    LineTo { x: 1; y: 22; }
+    ArcTo {
+        x: 22;
+        y: 1;
+        radius-x: 21;
+        radius-y: 21;
+        sweep: true;
+        large-arc: false;
+    }
+    Close { }
+}
+
+// Halo luminoso que recorre el borde de la tarjeta hero.
+component BeamBorder inherits Rectangle {
+    // Se sincroniza con la deriva de los halos para compartir el mismo ciclo de animación.
+    in property <bool> phase: false;
+
+    background: transparent;
+    private property <length> perimeter: (root.width + root.height) * 2 - 44px;
+    private property <length> beam-offset: root.phase ? -root.perimeter : 0px;
+    animate beam-offset { duration: 4600ms; iteration-count: 1; easing: linear; }
+
+    BeamPath {
+        offset: root.beam-offset;
+        stroke-width: 8px;
+        stroke: @linear-gradient(135deg, #00df8138 0%, #8ff0d238 30%, #f1f7f63d 50%, #2cc29538 72%, #00df8138 100%);
+        opacity: 0.8;
+    }
+    BeamPath {
+        offset: root.beam-offset;
+        stroke-width: 3.5px;
+        stroke: @linear-gradient(135deg, #00df8199 0%, #8ff0d2b3 30%, #f1f7f6cc 50%, #2cc295b3 72%, #00df8199 100%);
+        opacity: 0.9;
+    }
+    BeamPath {
+        offset: root.beam-offset;
+        stroke-width: 1.5px;
+        stroke: @linear-gradient(135deg, #00df81e6 0%, #a8f5dd 30%, #ffffff 50%, #2cc295e6 72%, #00df81e6 100%);
+    }
+}
+
 export component AppWindow inherits Window {
     title: "UPR Proxy " + UiState.version;
     width: 1060px;
@@ -413,6 +549,7 @@ export component AppWindow inherits Window {
     callback portal-login();
     callback open-intranet();
     callback save-credentials();
+    callback password-edited(string);
     callback save-prefs();
     callback set-autostart(bool);
     callback copy-logs();
@@ -492,8 +629,7 @@ export component AppWindow inherits Window {
             Image {
                 source: @image-url("../assets/app-icon.png");
                 width: 30px;
-                height: 30px;
-                y: (parent.height - self.height) / 2;
+                height: 36px;
                 image-fit: contain;
             }
 
@@ -505,72 +641,85 @@ export component AppWindow inherits Window {
                 vertical-alignment: TextVerticalAlignment.center;
             }
 
-            Rectangle {
-                width: desktop-label.preferred-width + 18px;
-                height: 20px;
-                border-radius: 10px;
-                background: #2cc2951a;
-                border-width: 1px;
-                border-color: #2cc29538;
-                y: (parent.height - self.height) / 2;
+            VerticalLayout {
+                alignment: center;
 
-                desktop-label := Text {
-                    text: "DESKTOP";
-                    color: P.meadow;
-                    font-size: 8.8px;
-                    font-weight: 600;
-                    letter-spacing: 1.3px;
-                    x: 9px;
-                    y: 0px;
-                    height: parent.height;
-                    vertical-alignment: TextVerticalAlignment.center;
+                Rectangle {
+                    width: desktop-label.preferred-width + 18px;
+                    height: 20px;
+                    border-radius: 10px;
+                    background: #2cc2951a;
+                    border-width: 1px;
+                    border-color: #2cc29538;
+
+                    desktop-label := Text {
+                        text: "DESKTOP";
+                        color: P.meadow;
+                        font-size: 8.8px;
+                        font-weight: 600;
+                        letter-spacing: 1.3px;
+                        x: 9px;
+                        y: 0px;
+                        height: parent.height;
+                        vertical-alignment: TextVerticalAlignment.center;
+                    }
                 }
             }
 
             Rectangle { horizontal-stretch: 1; }
 
             // Indicador de estado compacto.
-            Rectangle {
-                height: 26px;
-                border-radius: 13px;
-                width: head-state.preferred-width + 34px;
-                y: (parent.height - self.height) / 2;
-                background: #f1f7f608;
-                border-width: 1px;
-                border-color: root.lit ? #00df8159 : (root.failed ? #ff6b5e59 : P.line);
+            VerticalLayout {
+                alignment: center;
 
-                HorizontalLayout {
-                    padding-left: 11px;
-                    padding-right: 11px;
-                    spacing: 7px;
-                    alignment: center;
+                Rectangle {
+                    height: 26px;
+                    border-radius: 13px;
+                    width: head-state.preferred-width + 40px;
+                    background: #f1f7f608;
+                    border-width: 1px;
+                    border-color: root.lit ? #00df8159 : (root.failed ? #ff6b5e59 : P.line);
 
-                    Rectangle {
-                        width: 7px;
-                        height: 7px;
-                        border-radius: 4px;
-                        background: root.failed ? P.red
-                            : root.lit ? P.caribbean
-                            : UiState.tone == "busy" ? P.meadow
-                            : P.stone;
-                        animate background { duration: 300ms; easing: ease-out; }
-                    }
-                    head-state := Text {
-                        text: UiState.title;
-                        color: root.lit ? #c9f7e6 : (root.failed ? P.red-soft : P.pistachio);
-                        font-size: 10.8px;
-                        font-weight: 500;
-                        vertical-alignment: TextVerticalAlignment.center;
+                    HorizontalLayout {
+                        padding-left: 11px;
+                        padding-right: 11px;
+                        spacing: 7px;
+
+                        VerticalLayout {
+                            width: 7px;
+                            alignment: center;
+
+                            Rectangle {
+                                width: 7px;
+                                height: 7px;
+                                border-radius: 4px;
+                                background: root.failed ? P.red
+                                    : root.lit ? P.caribbean
+                                    : UiState.tone == "busy" ? P.meadow
+                                    : P.stone;
+                                animate background { duration: 300ms; easing: ease-out; }
+                            }
+                        }
+                        head-state := Text {
+                            text: UiState.title;
+                            color: root.lit ? #c9f7e6 : (root.failed ? P.red-soft : P.pistachio);
+                            font-size: 10.8px;
+                            font-weight: 500;
+                            vertical-alignment: TextVerticalAlignment.center;
+                        }
                     }
                 }
             }
 
-            ActionButton {
-                label: UiState.logs-open ? "Cerrar registro" : "Registro";
-                width: 108px;
-                height: 32px;
-                y: (parent.height - self.height) / 2;
-                clicked => { UiState.logs-open = !UiState.logs-open; }
+            VerticalLayout {
+                alignment: center;
+
+                ActionButton {
+                    label: UiState.logs-open ? "Cerrar registro" : "Registro";
+                    width: 108px;
+                    height: 32px;
+                    clicked => { UiState.logs-open = !UiState.logs-open; }
+                }
             }
         }
 
@@ -587,12 +736,19 @@ export component AppWindow inherits Window {
                 // Tarjeta hero
                 Rectangle {
                     vertical-stretch: 1;
-                    border-radius: 22px;
-                    background: @linear-gradient(150deg, #052c27 0%, #032221 42%, #021614 100%);
-                    border-width: 1px;
-                    border-color: root.lit ? #2cc29580 : (root.failed ? #ff6b5e66 : P.line);
-                    clip: true;
-                    animate border-color { duration: 500ms; easing: ease-out; }
+                    background: transparent;
+
+                    Rectangle {
+                        x: 0px;
+                        y: 0px;
+                        width: 100%;
+                        height: 100%;
+                        border-radius: 22px;
+                        background: @linear-gradient(150deg, #052c27 0%, #032221 42%, #021614 100%);
+                        border-width: 1px;
+                        border-color: root.lit ? #2cc29580 : (root.failed ? #ff6b5e66 : P.line);
+                        clip: true;
+                        animate border-color { duration: 500ms; easing: ease-out; }
 
                     // Iluminación de la tarjeta al conectar.
                     Rectangle {
@@ -678,13 +834,16 @@ export component AppWindow inherits Window {
                             height: 26px;
                             spacing: 8px;
 
-                            Image {
-                                source: @image-url("../assets/logo.png");
-                                width: 22px;
-                                height: 22px;
-                                y: (parent.height - self.height) / 2;
-                                image-fit: contain;
-                                colorize: root.lit ? P.rich-black : P.caribbean;
+                            VerticalLayout {
+                                alignment: center;
+
+                                Image {
+                                    source: @image-url("../assets/logo.png");
+                                    width: 22px;
+                                    height: 22px;
+                                    image-fit: contain;
+                                    colorize: root.lit ? P.rich-black : P.caribbean;
+                                }
                             }
                             Text {
                                 text: "UPR PROXY DESKTOP";
@@ -698,38 +857,46 @@ export component AppWindow inherits Window {
                             Rectangle { horizontal-stretch: 1; }
 
                             // Estado del proxy del sistema.
-                            Rectangle {
-                                height: 24px;
-                                width: sysproxy-text.preferred-width + 28px;
-                                border-radius: 12px;
-                                background: root.lit ? #021b1a17 : #f1f7f60a;
-                                border-width: 1px;
-                                border-color: root.lit ? #021b1a26 : #aacbc424;
+                            VerticalLayout {
+                                alignment: center;
 
-                                HorizontalLayout {
-                                    padding-left: 10px;
-                                    padding-right: 10px;
-                                    spacing: 6px;
-                                    alignment: center;
+                                Rectangle {
+                                    height: 24px;
+                                    width: sysproxy-text.preferred-width + 36px;
+                                    border-radius: 12px;
+                                    background: root.lit ? #021b1a17 : #f1f7f60a;
+                                    border-width: 1px;
+                                    border-color: root.lit ? #021b1a26 : #aacbc424;
 
-                                    Rectangle {
-                                        width: 6px;
-                                        height: 6px;
-                                        border-radius: 3px;
-                                        background: root.lit
-                                            ? (UiState.system-proxy-on ? P.rich-black : #021b1a66)
-                                            : (UiState.system-proxy-on ? P.caribbean : P.stone);
-                                        animate background { duration: 300ms; easing: ease-out; }
-                                    }
-                                    sysproxy-text := Text {
-                                        text: UiState.system-proxy-on ? "Proxy del sistema activo"
-                                            : UiState.running ? "Proxy del sistema inactivo"
-                                            : "Proxy del sistema —";
-                                        color: root.lit ? #021b1ad9 : P.pistachio;
-                                        font-size: 10px;
-                                        font-weight: 500;
-                                        vertical-alignment: TextVerticalAlignment.center;
-                                        animate color { duration: 400ms; easing: ease-out; }
+                                    HorizontalLayout {
+                                        padding-left: 10px;
+                                        padding-right: 10px;
+                                        spacing: 6px;
+
+                                        VerticalLayout {
+                                            width: 6px;
+                                            alignment: center;
+
+                                            Rectangle {
+                                                width: 6px;
+                                                height: 6px;
+                                                border-radius: 3px;
+                                                background: root.lit
+                                                    ? (UiState.system-proxy-on ? P.rich-black : #021b1a66)
+                                                    : (UiState.system-proxy-on ? P.caribbean : P.stone);
+                                                animate background { duration: 300ms; easing: ease-out; }
+                                            }
+                                        }
+                                        sysproxy-text := Text {
+                                            text: UiState.system-proxy-on ? "Proxy del sistema activo"
+                                                : UiState.running ? "Proxy del sistema inactivo"
+                                                : "Proxy del sistema —";
+                                            color: root.lit ? #021b1ad9 : P.pistachio;
+                                            font-size: 10px;
+                                            font-weight: 500;
+                                            vertical-alignment: TextVerticalAlignment.center;
+                                            animate color { duration: 400ms; easing: ease-out; }
+                                        }
                                     }
                                 }
                             }
@@ -940,6 +1107,13 @@ export component AppWindow inherits Window {
                             }
                         }
                     }
+                    }
+
+                    if UiState.animations-active : BeamBorder {
+                        width: 100%;
+                        height: 100%;
+                        phase: root.bg-phase;
+                    }
                 }
 
                 // Métricas
@@ -950,19 +1124,19 @@ export component AppWindow inherits Window {
                     StatTile {
                         label: "SOLICITUDES";
                         value: UiState.requests + "";
-                        horizontal-stretch: 1;
+                        width: 132px;
                     }
                     StatTile {
                         label: "TRÁFICO";
                         value: UiState.bytes;
                         dot-color: P.meadow;
-                        horizontal-stretch: 1;
+                        width: 132px;
                     }
                     StatTile {
                         label: "TIEMPO ACTIVO";
                         value: UiState.uptime;
                         dot-color: P.pistachio;
-                        horizontal-stretch: 1;
+                        width: 132px;
                     }
                 }
             }
@@ -987,6 +1161,7 @@ export component AppWindow inherits Window {
                         width: parent.width - 36px;
                         height: parent.height - 32px;
                         spacing: 10px;
+                        alignment: space-between;
 
                         // Encabezado con acciones rápidas.
                         HorizontalLayout {
@@ -1012,31 +1187,43 @@ export component AppWindow inherits Window {
                             }
                             Rectangle { horizontal-stretch: 1; }
 
-                            ActionButton {
-                                label: "Probar";
-                                enabled: !UiState.busy;
-                                width: 68px;
-                                height: 30px;
-                                font-size: 11px;
-                                radius: 10px;
-                                clicked => { root.probe(); }
+                            VerticalLayout {
+                                alignment: center;
+
+                                ActionButton {
+                                    label: "Probar";
+                                    enabled: !UiState.busy;
+                                    width: 68px;
+                                    height: 30px;
+                                    font-size: 11px;
+                                    radius: 10px;
+                                    clicked => { root.probe(); }
+                                }
                             }
-                            ActionButton {
-                                label: "Portal";
-                                enabled: !UiState.busy;
-                                width: 68px;
-                                height: 30px;
-                                font-size: 11px;
-                                radius: 10px;
-                                clicked => { root.portal-login(); }
+                            VerticalLayout {
+                                alignment: center;
+
+                                ActionButton {
+                                    label: "Portal";
+                                    enabled: !UiState.busy;
+                                    width: 68px;
+                                    height: 30px;
+                                    font-size: 11px;
+                                    radius: 10px;
+                                    clicked => { root.portal-login(); }
+                                }
                             }
-                            ActionButton {
-                                label: "Intranet";
-                                width: 76px;
-                                height: 30px;
-                                font-size: 11px;
-                                radius: 10px;
-                                clicked => { root.open-intranet(); }
+                            VerticalLayout {
+                                alignment: center;
+
+                                ActionButton {
+                                    label: "Intranet";
+                                    width: 76px;
+                                    height: 30px;
+                                    font-size: 11px;
+                                    radius: 10px;
+                                    clicked => { root.open-intranet(); }
+                                }
                             }
                         }
 
@@ -1118,7 +1305,9 @@ export component AppWindow inherits Window {
                                 Field {
                                     placeholder: "contraseña";
                                     masked: !UiState.show-password;
+                                    mask-text: UiState.password-mask;
                                     value <=> UiState.password;
+                                    edited(text) => { root.password-edited(text); }
                                 }
                             }
                         }
@@ -1149,13 +1338,17 @@ export component AppWindow inherits Window {
                             height: 18px;
                             spacing: 7px;
 
-                            Rectangle {
+                            VerticalLayout {
                                 width: 5px;
-                                height: 5px;
-                                border-radius: 3px;
-                                y: (parent.height - self.height) / 2;
-                                background: UiState.running ? P.meadow : P.caribbean;
-                                animate background { duration: 300ms; easing: ease-out; }
+                                alignment: center;
+
+                                Rectangle {
+                                    width: 5px;
+                                    height: 5px;
+                                    border-radius: 3px;
+                                    background: UiState.running ? P.meadow : P.caribbean;
+                                    animate background { duration: 300ms; easing: ease-out; }
+                                }
                             }
                             Text {
                                 text: UiState.running
@@ -1206,10 +1399,11 @@ export component AppWindow inherits Window {
 
                         VerticalLayout {
                             vertical-stretch: 1;
-                            alignment: start;
+                            alignment: stretch;
                             spacing: 0px;
 
                             ToggleRow {
+                                vertical-stretch: 1;
                                 label: "Usar proxy del sistema";
                                 hint: "El sistema operativo envía el tráfico por el proxy local.";
                                 checked: UiState.use-system-proxy;
@@ -1221,6 +1415,7 @@ export component AppWindow inherits Window {
                             Rectangle { height: 1px; background: P.line-soft; }
 
                             if UiState.show-transparent-proxy : ToggleRow {
+                                vertical-stretch: 1;
                                 label: "Capturar tráfico de todas las apps";
                                 hint: "Túnel TUN como la app Android. Pide permisos de administrador al conectar.";
                                 checked: UiState.transparent-proxy;
@@ -1235,6 +1430,7 @@ export component AppWindow inherits Window {
                             }
 
                             ToggleRow {
+                                vertical-stretch: 1;
                                 label: "Portal al conectar";
                                 hint: "Si el proxy no responde en la red UPR, inicia sesión en el portal.";
                                 checked: UiState.portal-on-start;
@@ -1246,6 +1442,7 @@ export component AppWindow inherits Window {
                             Rectangle { height: 1px; background: P.line-soft; }
 
                             ToggleRow {
+                                vertical-stretch: 1;
                                 label: "Cerrar a la bandeja";
                                 hint: "Al cerrar la ventana, la app sigue en la bandeja.";
                                 checked: UiState.close-to-tray;
@@ -1257,6 +1454,7 @@ export component AppWindow inherits Window {
                             Rectangle { height: 1px; background: P.line-soft; }
 
                             ToggleRow {
+                                vertical-stretch: 1;
                                 label: "Arranque automático";
                                 hint: "Inicia la app oculta con el proxy conectado al encender.";
                                 checked: UiState.autostart;
