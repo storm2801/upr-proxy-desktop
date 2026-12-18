@@ -146,6 +146,7 @@ fn main() -> Result<(), slint::PlatformError> {
 
     let window = AppWindow::new()?;
     let tray = Rc::new(AppTray::new()?);
+    window.global::<Theme>().set_light(core.light_mode);
     let core = Rc::new(RefCell::new(core));
 
     let ui = window.global::<UiState>();
@@ -172,6 +173,10 @@ fn main() -> Result<(), slint::PlatformError> {
     #[cfg(debug_assertions)]
     if std::env::var_os("UPR_PROXY_SHOW_ABOUT").is_some() {
         ui.set_about_open(true);
+    }
+    #[cfg(debug_assertions)]
+    if std::env::var_os("UPR_PROXY_LIGHT").is_some() {
+        window.global::<Theme>().set_light(true);
     }
 
     let log_model = Rc::new(VecModel::<SharedString>::from(Vec::<SharedString>::new()));
@@ -312,6 +317,14 @@ fn main() -> Result<(), slint::PlatformError> {
                 core.borrow_mut().fail(error);
             }
             sync_all();
+        });
+    }
+    {
+        let core = core.clone();
+        window.on_theme_toggled(move |light| {
+            let mut core = core.borrow_mut();
+            core.light_mode = light;
+            core.save_prefs();
         });
     }
     {

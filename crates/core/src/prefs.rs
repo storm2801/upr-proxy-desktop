@@ -25,6 +25,8 @@ pub struct Prefs {
     pub transparent_proxy: bool,
     pub portal_on_start: bool,
     pub close_to_tray: bool,
+    /// Tema claro de la interfaz. El modo oscuro es el predeterminado.
+    pub light_mode: bool,
 }
 
 impl Default for Prefs {
@@ -37,6 +39,7 @@ impl Default for Prefs {
             transparent_proxy: true,
             portal_on_start: true,
             close_to_tray: true,
+            light_mode: false,
         }
     }
 }
@@ -143,5 +146,37 @@ fn xdg_dir(variable: &str, fallback: &str) -> Option<PathBuf> {
     match std::env::var_os(variable) {
         Some(dir) if !dir.is_empty() => Some(PathBuf::from(dir)),
         _ => Some(home()?.join(fallback)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn old_prefs_default_to_dark_theme() {
+        let json = r#"{
+            "upstream_host": "proxy.upr.edu.cu",
+            "upstream_port": 8080,
+            "local_port": 8081,
+            "use_system_proxy": true,
+            "transparent_proxy": true,
+            "portal_on_start": true,
+            "close_to_tray": true
+        }"#;
+        let prefs: Prefs = serde_json::from_str(json).expect("json válido");
+        assert!(!prefs.light_mode);
+    }
+
+    #[test]
+    fn light_theme_roundtrips() {
+        let prefs = Prefs {
+            light_mode: true,
+            ..Prefs::default()
+        };
+        let raw = serde_json::to_string(&prefs).expect("serializa");
+        let back: Prefs = serde_json::from_str(&raw).expect("deserializa");
+        assert!(back.light_mode);
+        assert_eq!(prefs, back);
     }
 }

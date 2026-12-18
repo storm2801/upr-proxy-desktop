@@ -41,6 +41,83 @@ export global P {
     out property <color> red-soft: #ffb4aa;
 }
 
+// Tema de la interfaz. El modo oscuro es el predeterminado y conserva la paleta
+// Green Future original; el modo claro solo cambia fondos y textos, no acentos.
+export global Theme {
+    in-out property <bool> light: false;
+
+    // Fondos.
+    out property <color> window-top: light ? #f7fbf9 : #042724;
+    out property <color> window-mid: light ? #eff7f4 : #021b1a;
+    out property <color> window-bottom: light ? #e4efeb : #011211;
+
+    out property <color> card-top: light ? #ffffff : #052a26;
+    out property <color> card-mid: light ? #f8fbfa : #032221;
+    out property <color> card-bottom: light ? #eef6f3 : #021b1a;
+
+    out property <color> hero-top: light ? #ffffff : #052c27;
+    out property <color> hero-mid: light ? #f7fbfa : #032221;
+    out property <color> hero-bottom: light ? #edf6f2 : #021614;
+
+    out property <color> modal-top: light ? #ffffff : #062e29;
+    out property <color> modal-mid: light ? #f7fbfa : #032221;
+    out property <color> modal-bottom: light ? #eaf3ef : #021614;
+
+    out property <color> panel: light ? #ffffff : #011413;
+    out property <color> panel-disabled: light ? #ffffffb3 : #01141399;
+    out property <color> panel-soft: light ? #f3f9f6 : #01100f;
+
+    // Bordes.
+    out property <color> border: light ? #0b453a1f : #aacbc424;
+    out property <color> border-soft: light ? #0b453a10 : #aacbc414;
+    out property <color> border-strong: light ? #0b453a26 : #aacbc433;
+
+    // Textos.
+    out property <color> text: light ? #062e29 : #f1f7f6;
+    out property <color> text-soft: light ? #41615a : #aacbc4;
+    out property <color> text-soft-dim: light ? #41615acc : #aacbc4cc;
+    out property <color> text-hint: light ? #5f7d76 : #8ca8a2;
+    out property <color> text-stone: light ? #748b86 : #707d7d;
+    out property <color> field-text: light ? #24413b : #d9f4ec;
+    out property <color> ok-soft: light ? #0b7a5c : #2cc295;
+    out property <color> focus: light ? #0b8f68 : #00df81;
+
+    // Detalles.
+    out property <color> grid-line: light ? #0b453a0f : #2cc2950a;
+    out property <color> hover: light ? #062e29 : #f1f7f6;
+    out property <color> hover-soft: light ? #0b453a10 : #ffffff0a;
+    out property <color> track-soft: light ? #0b453a14 : #f1f7f614;
+    out property <color> ring: light ? #2cc29559 : #2cc29538;
+
+    // Botones.
+    out property <color> ghost-bg: light ? #0b453a08 : #f1f7f60a;
+    out property <color> ghost-border: light ? #0b453a26 : #aacbc42b;
+    out property <color> box-border: light ? #0b453a33 : #aacbc43d;
+    out property <color> accent-bg: light ? #00b56a14 : #2cc2951f;
+    out property <color> accent-border: light ? #00b56a40 : #2cc2954a;
+    out property <color> accent-text: light ? #0b7a5c : #8fefd1;
+    out property <color> ink-bg: light ? #062e29 : #021b1a;
+    out property <color> ink-text: #f1f7f6;
+
+    // Insignias y conmutadores.
+    out property <color> badge-bg: light ? #00b56a1a : #2cc2951a;
+    out property <color> badge-border: light ? #00b56a33 : #2cc29538;
+    out property <color> badge-text: light ? #0b7a5c : #2cc295;
+    out property <color> pill-bg: light ? #0b453a08 : #f1f7f608;
+    out property <color> track-off: light ? #d7e6e1 : #093a33;
+    out property <color> track-off-border: light ? #0b453a26 : #aacbc429;
+    out property <color> knob-off: light ? #ffffff : #8ca8a2;
+
+    // Estados.
+    out property <color> status-lit-text: light ? #0b6b4f : #c9f7e6;
+    out property <color> pill-lit-bg: light ? #00df8112 : #f1f7f608;
+    out property <color> pill-lit-border: light ? #00b56a66 : #00df8159;
+    out property <color> red-text: light ? #b42318 : #ffb4aa;
+
+    // Capas modales.
+    out property <color> overlay: light ? #0b2a2566 : #000c0bb8;
+}
+
 export global UiState {
     in-out property <bool> running: false;
     in-out property <bool> busy: false;
@@ -94,15 +171,16 @@ component ActionButton inherits Rectangle {
     opacity: root.enabled ? 1.0 : 0.5;
     background: root.kind == "primary"
         ? @linear-gradient(100deg, P.caribbean 0%, P.meadow 100%)
-        : root.kind == "ink" ? P.rich-black
+        : root.kind == "ink" ? Theme.ink-bg
         : root.kind == "soft" ? P.basil
-        : root.kind == "accent" ? #2cc2951f
-        : #f1f7f60a;
+        : root.kind == "accent" ? Theme.accent-bg
+        : Theme.ghost-bg;
     border-width: root.kind == "primary" || root.kind == "ink" ? 0px : 1px;
     border-color: root.kind == "soft" ? #2cc2953d
-        : root.kind == "accent" ? #2cc2954a
-        : #aacbc42b;
-    animate background { duration: 140ms; easing: ease-out; }
+        : root.kind == "accent" ? Theme.accent-border
+        : Theme.ghost-border;
+    animate background { duration: 240ms; easing: ease-in-out; }
+    animate border-color { duration: 240ms; easing: ease-in-out; }
     animate opacity { duration: 140ms; easing: ease-out; }
 
     Rectangle {
@@ -111,22 +189,25 @@ component ActionButton inherits Rectangle {
         width: 100%;
         height: 100%;
         border-radius: root.radius;
-        background: #ffffff;
+        background: Theme.hover;
         opacity: (touch.has-hover && root.enabled)
             ? (root.kind == "primary" ? 0.14 : 0.06)
             : 0.0;
         animate opacity { duration: 140ms; easing: ease-out; }
+        animate background { duration: 240ms; easing: ease-in-out; }
     }
 
     Text {
         text: root.label;
         color: root.kind == "primary" ? P.rich-black
-            : root.kind == "accent" ? #8fefd1
-            : P.white;
+            : root.kind == "ink" ? Theme.ink-text
+            : root.kind == "accent" ? Theme.accent-text
+            : Theme.text;
         font-size: root.font-size;
         font-weight: 600;
         horizontal-alignment: TextHorizontalAlignment.center;
         vertical-alignment: TextVerticalAlignment.center;
+        animate color { duration: 280ms; easing: ease-in-out; }
     }
 
     touch := TouchArea {
@@ -164,9 +245,10 @@ component ToggleRow inherits Rectangle {
         width: parent.width + 16px;
         height: parent.height - 8px;
         border-radius: 10px;
-        background: #f1f7f6;
+        background: Theme.hover;
         opacity: row-touch.has-hover ? 0.04 : 0.0;
         animate opacity { duration: 140ms; easing: ease-out; }
+        animate background { duration: 280ms; easing: ease-in-out; }
     }
 
     HorizontalLayout {
@@ -178,16 +260,18 @@ component ToggleRow inherits Rectangle {
 
             Text {
                 text: root.label;
-                color: P.white;
+                color: Theme.text;
                 font-size: 12.5px;
                 font-weight: 600;
+                animate color { duration: 280ms; easing: ease-in-out; }
             }
             Text {
                 text: root.hint;
-                color: P.hint;
+                color: Theme.text-hint;
                 font-size: 10.8px;
                 font-weight: 400;
                 wrap: word-wrap;
+                animate color { duration: 280ms; easing: ease-in-out; }
             }
         }
 
@@ -201,11 +285,11 @@ component ToggleRow inherits Rectangle {
                 width: 44px;
                 height: 24px;
                 border-radius: 12px;
-                background: root.checked ? P.caribbean : #093a33;
+                background: root.checked ? P.caribbean : Theme.track-off;
                 border-width: 1px;
-                border-color: root.checked ? P.caribbean : #aacbc429;
-                animate background { duration: 180ms; easing: ease-out; }
-                animate border-color { duration: 180ms; easing: ease-out; }
+                border-color: root.checked ? P.caribbean : Theme.track-off-border;
+                animate background { duration: 260ms; easing: ease-in-out; }
+                animate border-color { duration: 260ms; easing: ease-in-out; }
 
                 knob := Rectangle {
                     width: 18px;
@@ -213,9 +297,9 @@ component ToggleRow inherits Rectangle {
                     border-radius: 9px;
                     y: 2px;
                     x: root.checked ? parent.width - self.width - 2px : 2px;
-                    background: root.checked ? P.rich-black : #8ca8a2;
+                    background: root.checked ? P.rich-black : Theme.knob-off;
                     animate x { duration: 180ms; easing: ease-in-out; }
-                    animate background { duration: 180ms; easing: ease-out; }
+                    animate background { duration: 260ms; easing: ease-in-out; }
                 }
             }
         }
@@ -242,11 +326,11 @@ component CheckRow inherits Rectangle {
                 width: 17px;
                 height: 17px;
                 border-radius: 5px;
-                background: root.checked ? P.caribbean : #f1f7f60a;
+                background: root.checked ? P.caribbean : Theme.ghost-bg;
                 border-width: 1px;
-                border-color: root.checked ? P.caribbean : #aacbc43d;
-                animate background { duration: 140ms; easing: ease-out; }
-                animate border-color { duration: 140ms; easing: ease-out; }
+                border-color: root.checked ? P.caribbean : Theme.box-border;
+                animate background { duration: 240ms; easing: ease-in-out; }
+                animate border-color { duration: 240ms; easing: ease-in-out; }
 
                 Text {
                     text: "✓";
@@ -263,10 +347,11 @@ component CheckRow inherits Rectangle {
 
         Text {
             text: root.label;
-            color: P.pistachio;
+            color: Theme.text-soft;
             font-size: 11.5px;
             font-weight: 500;
             vertical-alignment: TextVerticalAlignment.center;
+            animate color { duration: 280ms; easing: ease-in-out; }
         }
     }
 
@@ -290,11 +375,12 @@ component Field inherits Rectangle {
 
     height: 40px;
     border-radius: 12px;
-    background: enabled ? P.field : #01141399;
+    background: enabled ? Theme.panel : Theme.panel-disabled;
     border-width: 1px;
-    border-color: input.has-focus ? P.caribbean : P.line;
+    border-color: input.has-focus ? Theme.focus : Theme.border;
     opacity: enabled ? 1.0 : 0.55;
-    animate border-color { duration: 140ms; easing: ease-out; }
+    animate background { duration: 280ms; easing: ease-in-out; }
+    animate border-color { duration: 240ms; easing: ease-in-out; }
     animate opacity { duration: 140ms; easing: ease-out; }
 
     // Posición del cursor nativo, usada para dibujar un cursor propio cuando la máscara oculta el texto.
@@ -313,11 +399,12 @@ component Field inherits Rectangle {
         width: parent.width - 26px;
         height: parent.height;
         text: root.mask-text;
-        color: #d9f4ec;
+        color: Theme.field-text;
         font-size: 13px;
         font-weight: 700;
         letter-spacing: 1px;
         vertical-alignment: TextVerticalAlignment.center;
+        animate color { duration: 280ms; easing: ease-in-out; }
     }
 
     if root.masked && input.has-focus && root.caret-on : Rectangle {
@@ -337,7 +424,7 @@ component Field inherits Rectangle {
         text <=> root.value;
         enabled: root.enabled;
         input-type: InputType.text;
-        color: root.masked ? transparent : P.white;
+        color: root.masked ? transparent : Theme.text;
         selection-foreground-color: root.masked ? transparent : P.rich-black;
         selection-background-color: root.masked ? transparent : #2cc29566;
         font-size: 13px;
@@ -354,10 +441,11 @@ component Field inherits Rectangle {
         width: parent.width - 26px;
         height: parent.height;
         text: root.placeholder;
-        color: P.stone;
+        color: Theme.text-stone;
         font-size: 13px;
         font-weight: 400;
         vertical-alignment: TextVerticalAlignment.center;
+        animate color { duration: 280ms; easing: ease-in-out; }
     }
 
 }
@@ -370,10 +458,12 @@ component StatTile inherits Rectangle {
 
     height: 92px;
     border-radius: 18px;
-    background: @linear-gradient(155deg, #052a26 0%, #032221 52%, #021b1a 100%);
+    background: @linear-gradient(155deg, Theme.card-top 0%, Theme.card-mid 52%, Theme.card-bottom 100%);
     border-width: 1px;
-    border-color: P.line;
+    border-color: Theme.border;
     clip: true;
+    animate background { duration: 320ms; easing: ease-in-out; }
+    animate border-color { duration: 320ms; easing: ease-in-out; }
 
     Rectangle {
         x: parent.width - 96px;
@@ -408,18 +498,20 @@ component StatTile inherits Rectangle {
             }
             Text {
                 text: root.label;
-                color: #8ca8a2;
+                color: Theme.text-hint;
                 font-size: 10.2px;
                 font-weight: 500;
                 letter-spacing: 0.7px;
                 vertical-alignment: TextVerticalAlignment.center;
+                animate color { duration: 280ms; easing: ease-in-out; }
             }
         }
         Text {
             text: root.value;
-            color: P.white;
+            color: Theme.text;
             font-size: 20px;
             font-weight: 600;
+            animate color { duration: 280ms; easing: ease-in-out; }
         }
     }
 }
@@ -431,14 +523,16 @@ component GridBackdrop inherits Rectangle {
         y: 0px;
         width: 1px;
         height: parent.height;
-        background: #2cc2950a;
+        background: Theme.grid-line;
+        animate background { duration: 320ms; easing: ease-in-out; }
     }
     for j in 16 : Rectangle {
         x: 0px;
         y: j * 52px;
         width: parent.width;
         height: 1px;
-        background: #2cc2950a;
+        background: Theme.grid-line;
+        animate background { duration: 320ms; easing: ease-in-out; }
     }
 }
 
@@ -446,7 +540,7 @@ export component AppWindow inherits Window {
     title: "UPR Proxy " + UiState.version;
     width: 1060px;
     height: 780px;
-    background: P.rich-black;
+    background: Theme.window-top;
     icon: @image-url("../assets/app-icon.png");
     default-font-family: "Outfit";
 
@@ -461,6 +555,7 @@ export component AppWindow inherits Window {
 
     callback connect();
     callback disconnect();
+    callback theme-toggled(bool);
     callback probe();
     callback portal-login();
     callback open-intranet();
@@ -474,17 +569,23 @@ export component AppWindow inherits Window {
     callback tray-portal();
     callback tray-quit();
 
+    // Los widgets estándar (ScrollView, AboutSlint) siguen el tema activo.
+    private property <bool> light-active: Theme.light;
     init => {
-        // Fuerza widgets estándar (ScrollView, AboutSlint) en modo oscuro.
-        Palette.color-scheme = ColorScheme.dark;
+        Palette.color-scheme = root.light-active ? ColorScheme.light : ColorScheme.dark;
     }
+    changed light-active => {
+        Palette.color-scheme = root.light-active ? ColorScheme.light : ColorScheme.dark;
+    }
+
 
     // --- Escena de fondo -----------------------------------------------------
 
     Rectangle {
         width: 100%;
         height: 100%;
-        background: @linear-gradient(160deg, #042724 0%, #021b1a 46%, #011211 100%);
+        background: @linear-gradient(160deg, Theme.window-top 0%, Theme.window-mid 46%, Theme.window-bottom 100%);
+        animate background { duration: 320ms; easing: ease-in-out; }
     }
 
     GridBackdrop {
@@ -551,10 +652,11 @@ export component AppWindow inherits Window {
 
             Text {
                 text: "UPR Proxy";
-                color: P.white;
+                color: Theme.text;
                 font-size: 17px;
                 font-weight: 600;
                 vertical-alignment: TextVerticalAlignment.center;
+                animate color { duration: 280ms; easing: ease-in-out; }
             }
 
             VerticalLayout {
@@ -564,13 +666,15 @@ export component AppWindow inherits Window {
                     width: desktop-label.preferred-width + 18px;
                     height: 20px;
                     border-radius: 10px;
-                    background: #2cc2951a;
+                    background: Theme.badge-bg;
                     border-width: 1px;
-                    border-color: #2cc29538;
+                    border-color: Theme.badge-border;
+                    animate background { duration: 280ms; easing: ease-in-out; }
+                    animate border-color { duration: 280ms; easing: ease-in-out; }
 
                     desktop-label := Text {
                         text: "DESKTOP";
-                        color: P.meadow;
+                        color: Theme.badge-text;
                         font-size: 8.8px;
                         font-weight: 600;
                         letter-spacing: 1.3px;
@@ -578,11 +682,62 @@ export component AppWindow inherits Window {
                         y: 0px;
                         height: parent.height;
                         vertical-alignment: TextVerticalAlignment.center;
+                        animate color { duration: 280ms; easing: ease-in-out; }
                     }
                 }
             }
 
             Rectangle { horizontal-stretch: 1; }
+
+            // Conmutador de tema claro/oscuro.
+            VerticalLayout {
+                alignment: center;
+
+                Rectangle {
+                    width: 32px;
+                    height: 32px;
+                    border-radius: 16px;
+                    background: theme-touch.has-hover ? Theme.hover-soft : Theme.ghost-bg;
+                    border-width: 1px;
+                    border-color: Theme.ghost-border;
+                    animate background { duration: 220ms; easing: ease-out; }
+                    animate border-color { duration: 320ms; easing: ease-in-out; }
+
+                    theme-touch := TouchArea {
+                        clicked => {
+                            Theme.light = !Theme.light;
+                            root.theme-toggled(Theme.light);
+                        }
+                        mouse-cursor: pointer;
+                    }
+
+                    Image {
+                        source: @image-url("icons/moon.svg");
+                        width: 16px;
+                        height: 16px;
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        colorize: Theme.text-soft;
+                        opacity: Theme.light ? 0.0 : 1.0;
+                        transform-rotation: Theme.light ? -70deg : 0deg;
+                        animate opacity { duration: 260ms; easing: ease-in-out; }
+                        animate transform-rotation { duration: 460ms; easing: ease-in-out; }
+                    }
+
+                    Image {
+                        source: @image-url("icons/sun.svg");
+                        width: 16px;
+                        height: 16px;
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        colorize: Theme.accent-text;
+                        opacity: Theme.light ? 1.0 : 0.0;
+                        transform-rotation: Theme.light ? 0deg : 70deg;
+                        animate opacity { duration: 260ms; easing: ease-in-out; }
+                        animate transform-rotation { duration: 460ms; easing: ease-in-out; }
+                    }
+                }
+            }
 
             // Indicador de estado compacto.
             VerticalLayout {
@@ -592,9 +747,12 @@ export component AppWindow inherits Window {
                     height: 26px;
                     border-radius: 13px;
                     width: head-state.preferred-width + 40px;
-                    background: #f1f7f608;
+                    background: root.lit ? Theme.pill-lit-bg : Theme.pill-bg;
                     border-width: 1px;
-                    border-color: root.lit ? #00df8159 : (root.failed ? #ff6b5e59 : P.line);
+                    border-color: root.lit ? Theme.pill-lit-border
+                        : (root.failed ? (Theme.light ? #d92d2066 : #ff6b5e59) : Theme.border);
+                    animate background { duration: 280ms; easing: ease-in-out; }
+                    animate border-color { duration: 320ms; easing: ease-in-out; }
 
                     HorizontalLayout {
                         padding-left: 11px;
@@ -618,7 +776,8 @@ export component AppWindow inherits Window {
                         }
                         head-state := Text {
                             text: UiState.title;
-                            color: root.lit ? #c9f7e6 : (root.failed ? P.red-soft : P.pistachio);
+                            color: root.lit ? Theme.status-lit-text
+                                : (root.failed ? Theme.red-text : Theme.text-soft);
                             font-size: 10.8px;
                             font-weight: 500;
                             vertical-alignment: TextVerticalAlignment.center;
@@ -660,10 +819,11 @@ export component AppWindow inherits Window {
                         width: 100%;
                         height: 100%;
                         border-radius: 22px;
-                        background: @linear-gradient(150deg, #052c27 0%, #032221 42%, #021614 100%);
+                        background: @linear-gradient(150deg, Theme.hero-top 0%, Theme.hero-mid 42%, Theme.hero-bottom 100%);
                         border-width: 1px;
-                        border-color: root.lit ? #2cc29580 : (root.failed ? #ff6b5e66 : P.line);
+                        border-color: root.lit ? #2cc29580 : (root.failed ? #ff6b5e66 : Theme.border);
                         clip: true;
+                        animate background { duration: 320ms; easing: ease-in-out; }
                         animate border-color { duration: 500ms; easing: ease-out; }
 
                     // Iluminación de la tarjeta al conectar.
@@ -719,7 +879,7 @@ export component AppWindow inherits Window {
                         height: 210px;
                         border-radius: 105px;
                         border-width: 1.5px;
-                        border-color: root.lit ? #021b1a24 : #2cc29538;
+                        border-color: root.lit ? #021b1a24 : Theme.ring;
                         background: transparent;
                         animate border-color { duration: 500ms; easing: ease-out; }
                     }
@@ -763,7 +923,7 @@ export component AppWindow inherits Window {
                             }
                             Text {
                                 text: "UPR PROXY DESKTOP";
-                                color: root.lit ? #021b1abf : #aacbc4cc;
+                                color: root.lit ? #021b1abf : Theme.text-soft-dim;
                                 font-size: 10px;
                                 font-weight: 600;
                                 letter-spacing: 1.4px;
@@ -780,9 +940,10 @@ export component AppWindow inherits Window {
                                     height: 24px;
                                     width: sysproxy-text.preferred-width + 36px;
                                     border-radius: 12px;
-                                    background: root.lit ? #021b1a17 : #f1f7f60a;
+                                    background: root.lit ? #021b1a17 : Theme.ghost-bg;
                                     border-width: 1px;
-                                    border-color: root.lit ? #021b1a26 : #aacbc424;
+                                    border-color: root.lit ? #021b1a26 : Theme.border;
+                                    animate background { duration: 280ms; easing: ease-in-out; }
 
                                     HorizontalLayout {
                                         padding-left: 10px;
@@ -807,7 +968,7 @@ export component AppWindow inherits Window {
                                             text: UiState.system-proxy-on ? "Proxy del sistema activo"
                                                 : UiState.running ? "Proxy del sistema inactivo"
                                                 : "Proxy del sistema —";
-                                            color: root.lit ? #021b1ad9 : P.pistachio;
+                                            color: root.lit ? #021b1ad9 : Theme.text-soft;
                                             font-size: 10px;
                                             font-weight: 500;
                                             vertical-alignment: TextVerticalAlignment.center;
@@ -964,8 +1125,8 @@ export component AppWindow inherits Window {
                         Text {
                             text: UiState.title;
                             color: root.lit ? P.rich-black
-                                : root.failed ? P.red-soft
-                                : P.white;
+                                : root.failed ? Theme.red-text
+                                : Theme.text;
                             font-size: 25px;
                             font-weight: 600;
                             horizontal-alignment: TextHorizontalAlignment.center;
@@ -976,8 +1137,8 @@ export component AppWindow inherits Window {
                             text: UiState.status;
                             width: 100%;
                             color: root.lit ? #021b1ad9
-                                : root.failed ? P.red-soft
-                                : P.pistachio;
+                                : root.failed ? Theme.red-text
+                                : Theme.text-soft;
                             font-size: 11.8px;
                             font-weight: 400;
                             horizontal-alignment: TextHorizontalAlignment.center;
@@ -990,8 +1151,9 @@ export component AppWindow inherits Window {
                         Rectangle {
                             height: 3px;
                             border-radius: 2px;
-                            background: root.lit ? #021b1a1f : #f1f7f614;
+                            background: root.lit ? #021b1a1f : Theme.track-soft;
                             clip: true;
+                            animate background { duration: 280ms; easing: ease-in-out; }
                             opacity: UiState.tone == "busy" ? 1.0 : 0.0;
                             animate opacity { duration: 180ms; easing: ease-out; }
 
@@ -1060,10 +1222,12 @@ export component AppWindow inherits Window {
                 Rectangle {
                     height: 282px;
                     border-radius: 20px;
-                    background: @linear-gradient(155deg, #052a26 0%, #032221 52%, #021b1a 100%);
+                    background: @linear-gradient(155deg, Theme.card-top 0%, Theme.card-mid 52%, Theme.card-bottom 100%);
                     border-width: 1px;
-                    border-color: P.line;
+                    border-color: Theme.border;
                     clip: true;
+                    animate background { duration: 320ms; easing: ease-in-out; }
+                    animate border-color { duration: 320ms; easing: ease-in-out; }
 
                     VerticalLayout {
                         x: 18px;
@@ -1084,13 +1248,14 @@ export component AppWindow inherits Window {
 
                                 Text {
                                     text: "Conexión";
-                                    color: P.white;
+                                    color: Theme.text;
                                     font-size: 15px;
                                     font-weight: 600;
+                                    animate color { duration: 280ms; easing: ease-in-out; }
                                 }
                                 Text {
                                     text: "Servidor y credenciales de la UPR";
-                                    color: P.hint;
+                                    color: Theme.text-hint;
                                     font-size: 10.8px;
                                     font-weight: 400;
                                 }
@@ -1148,10 +1313,11 @@ export component AppWindow inherits Window {
 
                                 Text {
                                     text: "Servidor de la UPR";
-                                    color: P.pistachio;
+                                    color: Theme.text-soft;
                                     font-size: 10.5px;
                                     font-weight: 500;
                                     letter-spacing: 0.3px;
+                                    animate color { duration: 280ms; easing: ease-in-out; }
                                 }
                                 Field {
                                     placeholder: "proxy.upr.edu.cu";
@@ -1166,10 +1332,11 @@ export component AppWindow inherits Window {
 
                                 Text {
                                     text: "Puerto";
-                                    color: P.pistachio;
+                                    color: Theme.text-soft;
                                     font-size: 10.5px;
                                     font-weight: 500;
                                     letter-spacing: 0.3px;
+                                    animate color { duration: 280ms; easing: ease-in-out; }
                                 }
                                 Field {
                                     placeholder: "8080";
@@ -1190,10 +1357,11 @@ export component AppWindow inherits Window {
 
                                 Text {
                                     text: "Usuario";
-                                    color: P.pistachio;
+                                    color: Theme.text-soft;
                                     font-size: 10.5px;
                                     font-weight: 500;
                                     letter-spacing: 0.3px;
+                                    animate color { duration: 280ms; easing: ease-in-out; }
                                 }
                                 Field {
                                     placeholder: "usuario";
@@ -1207,10 +1375,11 @@ export component AppWindow inherits Window {
 
                                 Text {
                                     text: "Contraseña";
-                                    color: P.pistachio;
+                                    color: Theme.text-soft;
                                     font-size: 10.5px;
                                     font-weight: 500;
                                     letter-spacing: 0.3px;
+                                    animate color { duration: 280ms; easing: ease-in-out; }
                                 }
                                 Field {
                                     placeholder: "contraseña";
@@ -1264,7 +1433,7 @@ export component AppWindow inherits Window {
                                 text: UiState.running
                                     ? "Detén el proxy para cambiar el servidor."
                                     : "Proxy local en 127.0.0.1:8081";
-                                color: UiState.running ? P.meadow : P.hint;
+                                color: UiState.running ? Theme.ok-soft : Theme.text-hint;
                                 font-size: 10.5px;
                                 font-weight: 500;
                                 vertical-alignment: TextVerticalAlignment.center;
@@ -1278,10 +1447,12 @@ export component AppWindow inherits Window {
                 Rectangle {
                     vertical-stretch: 1;
                     border-radius: 20px;
-                    background: @linear-gradient(155deg, #052a26 0%, #032221 52%, #021b1a 100%);
+                    background: @linear-gradient(155deg, Theme.card-top 0%, Theme.card-mid 52%, Theme.card-bottom 100%);
                     border-width: 1px;
-                    border-color: P.line;
+                    border-color: Theme.border;
                     clip: true;
+                    animate background { duration: 320ms; easing: ease-in-out; }
+                    animate border-color { duration: 320ms; easing: ease-in-out; }
 
                     VerticalLayout {
                         x: 18px;
@@ -1295,13 +1466,14 @@ export component AppWindow inherits Window {
 
                             Text {
                                 text: "Ajustes";
-                                color: P.white;
+                                color: Theme.text;
                                 font-size: 15px;
                                 font-weight: 600;
+                                animate color { duration: 280ms; easing: ease-in-out; }
                             }
                             Text {
                                 text: "Sistema, captura de tráfico y arranque";
-                                color: P.hint;
+                                color: Theme.text-hint;
                                 font-size: 10.8px;
                                 font-weight: 400;
                             }
@@ -1322,7 +1494,7 @@ export component AppWindow inherits Window {
                                     root.save-prefs();
                                 }
                             }
-                            Rectangle { height: 1px; background: P.line-soft; }
+                            Rectangle { height: 1px; background: Theme.border-soft; }
 
                             if UiState.show-transparent-proxy : ToggleRow {
                                 vertical-stretch: 1;
@@ -1336,7 +1508,7 @@ export component AppWindow inherits Window {
                             }
                             if UiState.show-transparent-proxy : Rectangle {
                                 height: 1px;
-                                background: P.line-soft;
+                                background: Theme.border-soft;
                             }
 
                             ToggleRow {
@@ -1349,7 +1521,7 @@ export component AppWindow inherits Window {
                                     root.save-prefs();
                                 }
                             }
-                            Rectangle { height: 1px; background: P.line-soft; }
+                            Rectangle { height: 1px; background: Theme.border-soft; }
 
                             ToggleRow {
                                 vertical-stretch: 1;
@@ -1361,7 +1533,7 @@ export component AppWindow inherits Window {
                                     root.save-prefs();
                                 }
                             }
-                            Rectangle { height: 1px; background: P.line-soft; }
+                            Rectangle { height: 1px; background: Theme.border-soft; }
 
                             ToggleRow {
                                 vertical-stretch: 1;
@@ -1383,7 +1555,7 @@ export component AppWindow inherits Window {
 
             Text {
                 text: "UPR Proxy Desktop · " + UiState.platform + " · versión " + UiState.version;
-                color: P.stone;
+                color: Theme.text-stone;
                 font-size: 10.2px;
                 vertical-alignment: TextVerticalAlignment.center;
             }
@@ -1397,7 +1569,7 @@ export component AppWindow inherits Window {
 
                 about-link := Text {
                     text: "Acerca de";
-                    color: about-touch.has-hover ? P.white : P.pistachio;
+                    color: about-touch.has-hover ? Theme.text : Theme.text-soft;
                     font-size: 10.2px;
                     font-weight: 500;
                     vertical-alignment: TextVerticalAlignment.center;
@@ -1412,7 +1584,7 @@ export component AppWindow inherits Window {
     if UiState.logs-open : Rectangle {
         width: 100%;
         height: 100%;
-        background: #000c0bb8;
+        background: Theme.overlay;
 
         TouchArea {
             clicked => { UiState.logs-open = false; }
@@ -1424,9 +1596,9 @@ export component AppWindow inherits Window {
             x: (parent.width - self.width) / 2;
             y: (parent.height - self.height) / 2;
             border-radius: 22px;
-            background: @linear-gradient(160deg, #062e29 0%, #032221 45%, #021614 100%);
+            background: @linear-gradient(160deg, Theme.modal-top 0%, Theme.modal-mid 45%, Theme.modal-bottom 100%);
             border-width: 1px;
-            border-color: #aacbc433;
+            border-color: Theme.border-strong;
             drop-shadow-blur: 40px;
             drop-shadow-offset-y: 16px;
             drop-shadow-color: #00000080;
@@ -1456,13 +1628,13 @@ export component AppWindow inherits Window {
 
                         Text {
                             text: "Registro de la sesión";
-                            color: P.white;
+                            color: Theme.text;
                             font-size: 17px;
                             font-weight: 600;
                         }
                         Text {
                             text: "Solo se muestra el registro de esta sesión; no se guarda en disco.";
-                            color: P.hint;
+                            color: Theme.text-hint;
                             font-size: 10.8px;
                             font-weight: 400;
                         }
@@ -1484,15 +1656,16 @@ export component AppWindow inherits Window {
                     }
                 }
 
-                Rectangle { height: 1px; background: P.line-soft; }
+                Rectangle { height: 1px; background: Theme.border-soft; }
 
                 Rectangle {
                     vertical-stretch: 1;
                     border-radius: 14px;
-                    background: #01100f;
+                    background: Theme.panel-soft;
                     border-width: 1px;
-                    border-color: P.line-soft;
+                    border-color: Theme.border-soft;
                     clip: true;
+                    animate background { duration: 320ms; easing: ease-in-out; }
 
                     ScrollView {
                         width: 100%;
@@ -1505,14 +1678,14 @@ export component AppWindow inherits Window {
 
                             if UiState.log-lines.length == 0 : Text {
                                 text: "Aún no hay registros en esta sesión.";
-                                color: P.stone;
+                                color: Theme.text-stone;
                                 font-size: 11.5px;
                                 font-weight: 400;
                             }
 
                             for line in UiState.log-lines : Text {
                                 text: line;
-                                color: P.pistachio;
+                                color: Theme.text-soft;
                                 font-size: 11px;
                                 font-family: "monospace";
                                 wrap: word-wrap;
@@ -1529,7 +1702,7 @@ export component AppWindow inherits Window {
     if UiState.about-open : Rectangle {
         width: 100%;
         height: 100%;
-        background: #000c0bb8;
+        background: Theme.overlay;
 
         TouchArea {
             clicked => { UiState.about-open = false; }
@@ -1541,9 +1714,9 @@ export component AppWindow inherits Window {
             x: (parent.width - self.width) / 2;
             y: (parent.height - self.height) / 2;
             border-radius: 22px;
-            background: @linear-gradient(160deg, #062e29 0%, #032221 45%, #021614 100%);
+            background: @linear-gradient(160deg, Theme.modal-top 0%, Theme.modal-mid 45%, Theme.modal-bottom 100%);
             border-width: 1px;
-            border-color: #aacbc433;
+            border-color: Theme.border-strong;
             drop-shadow-blur: 40px;
             drop-shadow-offset-y: 16px;
             drop-shadow-color: #00000080;
@@ -1590,13 +1763,13 @@ export component AppWindow inherits Window {
 
                         Text {
                             text: "UPR Proxy Desktop";
-                            color: P.white;
+                            color: Theme.text;
                             font-size: 19px;
                             font-weight: 600;
                         }
                         Text {
                             text: "Versión " + UiState.version + " · " + UiState.platform;
-                            color: P.meadow;
+                            color: Theme.ok-soft;
                             font-size: 11.5px;
                             font-weight: 500;
                         }
@@ -1605,7 +1778,7 @@ export component AppWindow inherits Window {
 
                 Text {
                     text: "Proxy local y acceso al portal de la red de la UPR.";
-                    color: P.pistachio;
+                    color: Theme.text-soft;
                     font-size: 12px;
                     font-weight: 400;
                     wrap: word-wrap;
@@ -1614,16 +1787,16 @@ export component AppWindow inherits Window {
                 Rectangle {
                     height: 1px;
                     width: 100%;
-                    background: P.line-soft;
+                    background: Theme.border-soft;
                 }
 
                 Rectangle {
                     width: 100%;
                     height: 152px;
                     border-radius: 14px;
-                    background: #01100f;
+                    background: Theme.panel-soft;
                     border-width: 1px;
-                    border-color: P.line-soft;
+                    border-color: Theme.border-soft;
 
                     slint-about := AboutSlint {
                         x: (parent.width - self.width) / 2;
