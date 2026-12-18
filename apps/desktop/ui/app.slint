@@ -447,8 +447,8 @@ export component AppWindow inherits Window {
         height: 680px;
         border-radius: 340px;
         background: @radial-gradient(circle, #00df8129 0%, #00df8114 38%, #00df8100 70%);
-        animate x { duration: 4200ms; easing: ease-in-out; }
-        animate y { duration: 4200ms; easing: ease-in-out; }
+        animate x { duration: 4600ms; easing: ease-in-out; }
+        animate y { duration: 4600ms; easing: ease-in-out; }
     }
 
     // Halo inferior izquierdo.
@@ -459,8 +459,8 @@ export component AppWindow inherits Window {
         height: 620px;
         border-radius: 310px;
         background: @radial-gradient(circle, #2cc2951f 0%, #2cc2950d 42%, #2cc29500 70%);
-        animate x { duration: 4200ms; easing: ease-in-out; }
-        animate y { duration: 4200ms; easing: ease-in-out; }
+        animate x { duration: 4600ms; easing: ease-in-out; }
+        animate y { duration: 4600ms; easing: ease-in-out; }
     }
 
     // Halo central que respira con la conexión.
@@ -805,11 +805,11 @@ export component AppWindow inherits Window {
                                 background: transparent;
                                 opacity: root.pulse-phase ? 0.0
                                     : (UiState.running && UiState.animations-active ? 0.6 : 0.0);
-                                animate width { duration: root.pulse-phase ? 2000ms : 0ms; easing: ease-out; }
-                                animate height { duration: root.pulse-phase ? 2000ms : 0ms; easing: ease-out; }
-                                animate border-radius { duration: root.pulse-phase ? 2000ms : 0ms; easing: ease-out; }
+                                animate width { duration: root.pulse-phase ? 2200ms : 0ms; easing: ease-out; }
+                                animate height { duration: root.pulse-phase ? 2200ms : 0ms; easing: ease-out; }
+                                animate border-radius { duration: root.pulse-phase ? 2200ms : 0ms; easing: ease-out; }
                                 animate opacity {
-                                    duration: root.pulse-phase ? 2000ms : 160ms;
+                                    duration: root.pulse-phase ? 2200ms : 160ms;
                                     easing: ease-out;
                                 }
                             }
@@ -1542,14 +1542,14 @@ export component AppWindow inherits Window {
 
     // Deriva lenta de los halos del fondo.
     Timer {
-        interval: 8000ms;
+        interval: 14000ms;
         running: UiState.animations-active;
         triggered => { root.bg-phase = !root.bg-phase; }
     }
 
     // Pulso del orbe mientras hay conexión.
     Timer {
-        interval: 3200ms;
+        interval: 5200ms;
         running: UiState.animations-active && UiState.running;
         triggered => { root.pulse-phase = !root.pulse-phase; }
     }
