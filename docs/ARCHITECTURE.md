@@ -18,6 +18,9 @@ aplicación  ->  127.0.0.1:8081  ->  proxy.upr.edu.cu:8080  ->  internet
               sin auth)
 ```
 
+Diagrama animado del flujo completo:
+[`docs/assets/flow.svg`](assets/flow.svg).
+
 El proxy local escucha solo en loopback. Las peticiones HTTPS se abren como
 túneles `CONNECT` contra el upstream. Las peticiones HTTP planas se reenvían
 directas al proxy (con `Proxy-Authorization`), porque Squid suele rechazar

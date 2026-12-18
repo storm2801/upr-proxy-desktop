@@ -1,0 +1,45 @@
+name: Proponer una mejora
+description: Idea o cambio para UPR Proxy Desktop.
+title: "[Mejora] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Cuéntanos el problema antes de la solución. Revisa también el repositorio
+        Android si la idea es solo para la app móvil: https://github.com/storm2801/upr-proxy
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problema o necesidad
+      placeholder: "Cuando uso la app en..., me gustaría..."
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Propuesta
+    validations:
+      required: true
+  - type: dropdown
+    id: platforms
+    attributes:
+      label: Plataformas afectadas
+      multiple: true
+      options:
+        - macOS
+        - Windows
+        - Linux
+        - CLI
+        - Documentación
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternativas consideradas
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Confirmación
+      options:
+        - label: He leído CONTRIBUTING.md y esta idea no expone credenciales ni datos personales.
+          required: false

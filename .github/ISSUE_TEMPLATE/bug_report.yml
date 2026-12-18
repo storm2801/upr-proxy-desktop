@@ -1,0 +1,68 @@
+name: Reportar un error
+description: Algo no funciona en UPR Proxy Desktop.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Gracias por reportar. No incluyas credenciales, tokens ni datos personales.
+        Si el fallo es de seguridad, usa el aviso privado de seguridad del repositorio.
+  - type: input
+    id: version
+    attributes:
+      label: Versión de UPR Proxy Desktop
+      placeholder: "0.5.2"
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Sistema operativo
+      options:
+        - macOS (Apple Silicon)
+        - macOS (Intel)
+        - Windows 11 x64
+        - Windows 10 x64
+        - Windows 10/11 x86
+        - Linux x86_64
+        - Otro
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Pasos para reproducir
+      placeholder: |
+        1. Abrir la app...
+        2. Pulsar Conectar...
+        3. Ver el error...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Resultado esperado
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Resultado actual
+      description: Copia el mensaje exacto si aparece en pantalla o en el registro.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Contexto adicional
+      description: Capturas, si afecta a la captura transparente, proxy del sistema, portal o bandeja.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Comprobaciones
+      options:
+        - label: He tachado credenciales y datos personales de logs y capturas.
+          required: true
+        - label: He comprobado que ya existe un issue parecido.
+          required: false

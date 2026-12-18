@@ -1,194 +1,322 @@
-# UPR Proxy Desktop
+<div align="center">
+
+<img src="docs/assets/banner.svg" alt="UPR Proxy Desktop: tu red universitaria, sin fricción" width="100%">
+
+<br>
 
 [![CI](https://github.com/storm2801/upr-proxy-desktop/actions/workflows/ci.yml/badge.svg)](https://github.com/storm2801/upr-proxy-desktop/actions/workflows/ci.yml)
 [![Release](https://github.com/storm2801/upr-proxy-desktop/actions/workflows/release.yml/badge.svg)](https://github.com/storm2801/upr-proxy-desktop/actions/workflows/release.yml)
-![Versión](https://img.shields.io/badge/versi%C3%B3n-0.5.1-1E7D44)
-![Hecho con Slint](https://img.shields.io/badge/hecho%20con-Slint-2379F4)
-![Plataformas](https://img.shields.io/badge/plataformas-macOS%20%7C%20Linux%20%7C%20Windows-1E7D44)
+[![Última versión](https://img.shields.io/github/v/release/storm2801/upr-proxy-desktop?label=release&color=2cc295)](https://github.com/storm2801/upr-proxy-desktop/releases/latest)
+[![Licencia MIT](https://img.shields.io/github/license/storm2801/upr-proxy-desktop?color=2cc295)](LICENSE)
+[![Rust 1.91+](https://img.shields.io/badge/Rust-1.91%2B-2cc295?logo=rust&logoColor=white)](https://www.rust-lang.org)
+[![UI Slint](https://img.shields.io/badge/UI-Slint-2379F4)](https://slint.dev)
+[![Plataformas](https://img.shields.io/badge/plataformas-macOS%20%7C%20Windows%20%7C%20Linux-2cc295)](#instalación)
 
-Proxy local para la red de la Universidad de Pinar del Río (UPR), escrito en Rust
-y multiplataforma: macOS, Linux y Windows. La interfaz está hecha con
-[Slint](https://slint.dev).
+**Proxy local para la red de la Universidad de Pinar del Río (UPR), escrito en Rust y con interfaz Slint.**
 
-El proxy de la UPR pide autenticación Basic y solo permite salir por
-`proxy.upr.edu.cu:8080`. Esta aplicación levanta un proxy local sin
-autenticación en `127.0.0.1:8081` y encadena todo el tráfico al upstream con tus
-credenciales del portal.
+</div>
 
-## Créditos
+## ¿Qué es?
 
-- **@storm2801** — idea, desarrollo y aplicación original para Android.
+La red de la UPR obliga a salir por `proxy.upr.edu.cu:8080` con autenticación
+Basic del portal. Muchas herramientas (git, cargo, npm, algunas apps) no
+manejan bien proxies autenticados o ignoran el proxy del sistema.
 
-Este repositorio es la versión de escritorio. La app Android vive en
-[storm2801/upr-proxy](https://github.com/storm2801/upr-proxy).
+**UPR Proxy Desktop** levanta un proxy local sin autenticación en
+`127.0.0.1:8081` y encadena todo el tráfico al proxy de la UPR con tus
+credenciales del portal. Funciona en **macOS, Windows y Linux** y comparte
+lógica con la app Android original.
 
-## Estado
+> **¿Buscas la app móvil o el APK?**
+> La aplicación Android vive en otro repositorio:
+> **[storm2801/upr-proxy](https://github.com/storm2801/upr-proxy)**. El APK
+> firmado se descarga desde sus
+> [Releases](https://github.com/storm2801/upr-proxy/releases/latest). Este
+> repositorio es solo la versión de escritorio.
 
-`0.5.1`. Aplicación de escritorio completa con interfaz Slint rediseñada
-(bento oscuro, tipografía Outfit, máscara de contraseña propia y haz de luz en
-la tarjeta hero); el actualizador firmado queda para la siguiente versión.
+### Funciones principales
 
-- [x] Proxy local HTTP `CONNECT`
-- [x] Proxy local SOCKS5 en el mismo puerto
-- [x] Autenticación Basic contra el proxy de la UPR
-- [x] Error de credenciales tipado, nunca un falso "conectado"
-- [x] Credenciales en el llavero del sistema
-- [x] Auto-login del portal cautivo
-- [x] Ventana gráfica con estado, métricas y accesos rápidos
-- [x] Activación y restauración del proxy del sistema
-- [x] Captura transparente de todas las apps en Windows y macOS (túnel TUN con `wintun.dll`/`utun`) y en Linux (`iptables`)
-- [x] Bandeja del sistema con menú rápido
-- [x] Arranque automático al iniciar sesión (macOS, GNOME, Windows)
-- [x] Instaladores: PKG/DMG en macOS, `.deb` en Linux y Setup `.exe` en Windows
-- [x] `.app` universal, ZIP y firma ad-hoc
-- [ ] Actualizador firmado
+- Proxy local **HTTP `CONNECT` + SOCKS5** en el mismo puerto `127.0.0.1:8081`.
+- Autenticación **Basic** contra el proxy de la UPR, con respaldo por IP
+  `10.2.1.80`.
+- **Verificación previa real** antes de conectar: si el upstream responde
+  `407`, se muestra el error y nunca aparece un falso «Conectado».
+- Credenciales guardadas únicamente en el **llavero del sistema** (Keychain,
+  Credential Manager, Secret Service).
+- **Auto-login del portal cautivo** cuando la red aún no autoriza la salida.
+- **Proxy del sistema** activado y restaurado automáticamente.
+- **Captura transparente** de todas las apps: túnel TUN con `wintun.dll`/`utun`
+  en Windows y macOS, y reglas `iptables`/`ip6tables` en Linux.
+- Enrutado de **Telegram MTProto** por el proxy de la UPR.
+- **Bandeja del sistema**, arranque automático y modo oculto `--hidden`.
+- Interfaz Slint con estética bento oscura, métricas en vivo, registro en
+  memoria y diálogo «Acerca de».
+- Instaladores: **PKG/DMG/ZIP** en macOS, **Setup `.exe` y ZIP portables** en
+  Windows, **`.deb` y `.tar.gz`** en Linux.
+
+> **Estado actual:** `0.5.2`. La aplicación de escritorio está completa; el
+> actualizador firmado queda para una versión posterior. La validación real en
+> Windows 10/11 x64/x86 y en la red del campus está pendiente (ver
+> [Validación](#validación)).
+
+## Cómo funciona
+
+<div align="center">
+  <img src="docs/assets/flow.svg" alt="Diagrama animado del flujo de tráfico de UPR Proxy Desktop" width="100%">
+</div>
+
+```mermaid
+flowchart LR
+    A["Aplicaciones<br/>navegador · git · Telegram"] -->|"HTTP · HTTPS · SOCKS5"| B["Proxy local<br/>127.0.0.1:8081"]
+    B -->|"CONNECT + Basic auth"| C["Proxy UPR<br/>proxy.upr.edu.cu:8080"]
+    C --> D["Internet<br/>red UPR"]
+    T["Captura transparente<br/>TUN / iptables"] -->|"TLS SNI · HTTP · MTProto"| B
+    P["Portal cautivo"] -.->|"auto-login si hace falta"| B
+    S["Proxy del sistema"] -.->|"HTTP y HTTPS"| A
+```
+
+1. **Tus apps hablan con `127.0.0.1:8081` sin autenticación.** Un solo puerto
+   atiende HTTP `CONNECT` y SOCKS5: se distinguen por el primer byte (`0x05` es
+   SOCKS5; una letra ASCII es HTTP).
+2. **Primero se prueba el upstream de verdad.** La app abre un `CONNECT` real
+   al proxy de la UPR con las credenciales configuradas. Si responde `407`, se
+   muestra un error tipado y no se activa ni el proxy local ni el del sistema.
+   Si falla la red o el portal y el auto-login está activo, intenta autenticar
+   el portal cautivo y solo entonces arranca.
+3. **El proxy local encadena al upstream con Basic auth.** Las peticiones HTTPS
+   se abren como túneles `CONNECT` sin descifrar TLS. Las peticiones HTTP planas
+   se reenvían directas al proxy con `Proxy-Authorization` y URI absoluta.
+4. **La captura transparente recoge lo que ignora el proxy.** En Windows y
+   macOS un ayudante elevado crea un túnel TUN IPv4 y un stack en espacio de
+   usuario; en Linux se redirige TCP/443 con `iptables`. El TLS se clasifica
+   por SNI, el HTTP plano se reenvía con autenticación, Telegram MTProto se
+   traduce a su centro de datos y el resto de TCP/UDP se reenvía directo.
+5. **El proxy del sistema se restaura siempre.** Al desconectar, salir o
+   incluso ante un pánico, la app revierte la configuración de red. En TUN, un
+   vigilante elevado borra las rutas si el ayudante muere de golpe.
+
+```mermaid
+stateDiagram-v2
+    state "Sin conexión" as Idle
+    state "Procesando" as Busy
+    state "Conectado" as Running
+    state "Error de conexión" as Error
+    [*] --> Idle
+    Idle --> Busy: Conectar
+    Busy --> Running: prueba OK
+    Busy --> Error: 407 / sin red / permiso denegado
+    Running --> Idle: Desconectar
+    Error --> Busy: corregir y reintentar
+```
+
+Más detalle técnico en [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Interfaz
+
+<div align="center">
+  <img src="docs/assets/demo.gif" alt="Demostración animada de la interfaz: inicio, conectado y acerca de" width="820">
+</div>
+
+| Sin conexión | Conectado |
+| --- | --- |
+| ![Interfaz sin conexión](docs/assets/screenshots/inicio.webp) | ![Interfaz conectada con métricas](docs/assets/screenshots/conectado.webp) |
+
+<div align="center">
+  <img src="docs/assets/screenshots/acerca-de.webp" alt="Diálogo Acerca de con la versión y atribución de Slint" width="70%">
+</div>
+
+La ventana está pensada como un panel de control:
+
+- **Tarjeta hero** con el estado actual, orbe animado y botón Conectar/Desconectar.
+- **Conexión** con servidor, puerto, usuario, contraseña enmascarada con
+  asteriscos, botón «Mostrar contraseña» y acciones rápidas **Probar**,
+  **Portal** e **Intranet**.
+- **Métricas en vivo**: solicitudes, tráfico transferido y tiempo activo.
+- **Ajustes** claros: proxy del sistema, captura transparente, portal al
+  conectar, cerrar a la bandeja y arranque automático.
+- **Registro de la sesión** superpuesto, en memoria y sin escritura en disco.
+- **Bandeja del sistema** con Abrir, Conectar/Desconectar, Portal y Salir.
+- **Animaciones ligeras** pausadas cuando la ventana está oculta o minimizada.
+- Si la ventana baja de `1040×820`, el contenido se desplaza.
 
 ## Instalación
 
+Todas las descargas oficiales están en
+[Releases](https://github.com/storm2801/upr-proxy-desktop/releases/latest) e
+incluyen `SHA256SUMS.txt` para verificar la integridad.
+
+| Plataforma | Artefacto principal | Otros artefactos |
+| --- | --- | --- |
+| macOS 11+ (universal) | `UPR-Proxy-0.5.2-macos.zip` | `UPR-Proxy-0.5.2-macos.dmg`, `UPR-Proxy-0.5.2-macos.pkg` |
+| Windows 10/11 x64 | `UPR-Proxy-0.5.2-windows-setup.exe` | `upr-proxy-desktop-windows-x86_64.zip` |
+| Windows 10/11 x86 | `UPR-Proxy-0.5.2-windows-setup.exe` | `upr-proxy-desktop-windows-i686.zip` |
+| Linux x86_64 | `upr-proxy-desktop_0.5.2_amd64.deb` | `upr-proxy-desktop-linux-x86_64.tar.gz` |
+
 ### macOS
 
-**Instalación gratis, sin cuenta Apple Developer y sin avisos de Gatekeeper.**
-Con el repositorio clonado:
-
-```sh
-scripts/install-macos.sh
-```
-
-El script descarga el ZIP oficial de la release, verifica su SHA-256, extrae
-`UPR Proxy.app`, borra la cuarentena y la copia a `/Aplicaciones` (o a
-`~/Aplicaciones` si no hay permisos). Después la registra en Launchpad/Spotlight
-y la abre. No necesita firma de pago: evita el aviso porque el archivo no se
-descarga desde el navegador.
-
-Si el repo es privado, `install-macos.sh` usa `gh` autenticado
-(`gh auth login`). También puedes descargar e instalar a mano sin cuarentena:
-
-```sh
-gh release download desktop-v0.5.1 --repo storm2801/upr-proxy-desktop \
-  --pattern UPR-Proxy-0.5.1-macos.zip --pattern SHA256SUMS.txt
-shasum -a 256 -c SHA256SUMS.txt --ignore-missing
-ditto -x -k UPR-Proxy-0.5.1-macos.zip /tmp/upr-unzip
-xattr -cr "/tmp/upr-unzip/UPR Proxy.app"
-ditto "/tmp/upr-unzip/UPR Proxy.app" "/Applications/UPR Proxy.app"
-```
-
-Cuando el repo sea público, también vale sin `gh`:
+**Instalación recomendada, sin cuenta Apple Developer.** El repositorio es
+público, así que funciona sin `gh` ni autenticación:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/storm2801/upr-proxy-desktop/main/scripts/install-macos.sh | bash
 ```
 
-**Instalador DMG/PKG.** Descarga `UPR-Proxy-0.5.1-macos.dmg` desde
-[Releases](https://github.com/storm2801/upr-proxy-desktop/releases), ábrelo y
-ejecuta el `.pkg` que contiene. El instalador copia la app a `/Aplicaciones` y
-la registra en Launchpad y Spotlight; no hace falta arrastrar nada.
-
-También se publica `UPR-Proxy-0.5.1-macos.pkg` suelto y el ZIP de la `.app`.
-
-La firma es **ad-hoc**, no notarizada: macOS bloquea la primera apertura con
-«Apple could not verify…». Pulsa **Done**, abre **Ajustes del Sistema →
-Privacidad y seguridad**, baja hasta Seguridad y pulsa **Abrir de todos modos**
-(en macOS 15+ ya no basta con clic derecho → Abrir). También puedes instalarlo
-desde Terminal:
+O con el repositorio clonado:
 
 ```sh
-sudo installer -pkg "/Volumes/UPR Proxy 0.5.1/UPR-Proxy-0.5.1-macos.pkg" -target /
+scripts/install-macos.sh
 ```
 
-Quitar la cuarentena de la app ya instalada:
+El script descarga la última release (o la indicada con `UPR_PROXY_TAG`),
+verifica su SHA-256, extrae `UPR Proxy.app`, elimina la cuarentena y la copia a
+`/Applications` (o a `~/Applications` si no hay permisos). Después la registra
+en Launchpad/Spotlight y la abre. Opciones: `--local` para usar un ZIP de
+`dist/`, `--no-open` para no abrirla al terminar.
+
+**Instalación manual con ZIP:**
+
+```sh
+gh release download desktop-v0.5.2 --repo storm2801/upr-proxy-desktop \
+  --pattern UPR-Proxy-0.5.2-macos.zip --pattern SHA256SUMS.txt
+shasum -a 256 -c SHA256SUMS.txt --ignore-missing
+ditto -x -k UPR-Proxy-0.5.2-macos.zip /tmp/upr-unzip
+xattr -cr "/tmp/upr-unzip/UPR Proxy.app"
+ditto "/tmp/upr-unzip/UPR Proxy.app" "/Applications/UPR Proxy.app"
+```
+
+Si no tienes `gh`, descarga el ZIP desde la página de Releases y repite los
+últimos tres comandos.
+
+**Instalador DMG/PKG.** Descarga `UPR-Proxy-0.5.2-macos.dmg`, ábrelo y ejecuta
+el `.pkg` que contiene; copia la app a `/Applications` y la registra en
+Launchpad/Spotlight. También se publican el `.pkg` suelto y el ZIP de la
+`.app`.
+
+```sh
+sudo installer -pkg "/Volumes/UPR Proxy 0.5.2/UPR-Proxy-0.5.2-macos.pkg" -target /
+```
+
+**Gatekeeper.** La firma es **ad-hoc**, no notarizada. Si descargas el DMG/PKG
+desde el navegador, macOS puede bloquear la primera apertura con «Apple could
+not verify…». Pulsa **Done**, abre **Ajustes del Sistema → Privacidad y
+seguridad**, baja hasta Seguridad y pulsa **Abrir de todos modos** (en macOS
+15+ ya no basta con clic derecho → Abrir). También puedes quitar la cuarentena:
 
 ```sh
 xattr -dr com.apple.quarantine "/Applications/UPR Proxy.app"
 ```
 
-La versión instalada en `/Aplicaciones` funciona sin ese aviso. Las releases
-firmadas con Developer ID y notarizadas por Apple se generan automáticamente
-cuando el repositorio tiene configurados los secretos de firma (ver
-[Empaquetado y firma](#empaquetado-y-firma)).
+Con `scripts/install-macos.sh` no aparece ese aviso porque el archivo no se
+descarga desde el navegador. Las releases firmadas con Developer ID y
+notarizadas por Apple se generan automáticamente si el repositorio tiene
+configurados los secretos de firma (ver [Empaquetado y firma](#empaquetado-y-firma)).
 
-Otras apps de GitHub no piden cuenta de pago porque suelen distribuirse por
-Homebrew, con `curl`, compiladas desde el código fuente o firmadas por un
-desarrollador con cuenta Apple Developer; la nuestra se puede instalar gratis
-con `scripts/install-macos.sh`.
-
-Requiere macOS 11 o superior. El binario es universal (Apple Silicon e Intel).
-Cada release incluye `SHA256SUMS.txt` para verificar las descargas.
+Requiere **macOS 11 o superior**. El binario es universal (Apple Silicon e
+Intel).
 
 ### Windows
 
-Descarga `UPR-Proxy-0.5.1-windows-setup.exe` y ejecútalo: instala la app y la
-CLI, crea los accesos directos del menú Inicio y del escritorio, y añade un
-desinstalador. El mismo instalador instala x64 en Windows de 64 bits y x86 en
-Windows de 32 bits. También hay ZIP portables `upr-proxy-desktop-windows-x86_64.zip`
-y `upr-proxy-desktop-windows-i686.zip`. Requiere Windows 10 u 11 (x64 o 32 bits).
+Descarga **`UPR-Proxy-0.5.2-windows-setup.exe`** y ejecútalo. El instalador:
 
-El instalador y los ZIP portables incluyen `wintun.dll` (Wintun 0.14.1 de
-WireGuard LLC; ver `WINTUN-LICENSE.txt`) junto al ejecutable. Es necesario para
-el túnel TUN de la captura transparente. Al conectar con la captura activa,
-Windows pedirá permisos de administrador (UAC). Para ejecutar desde el código
-fuente, copia `wintun.dll` junto al `.exe` compilado (por ejemplo en
-`target\debug\` o `target\release\`). El ayudante carga siempre la DLL desde el
-directorio del ejecutable, nunca desde el directorio de trabajo.
+- instala la app gráfica y la CLI;
+- elige x64 en Windows de 64 bits y x86 en Windows de 32 bits;
+- crea accesos directos en el menú Inicio y el escritorio;
+- incluye `wintun.dll` (Wintun 0.14.1 de WireGuard LLC, ver
+  `WINTUN-LICENSE.txt`) y un desinstalador.
+
+También hay versiones portables sin instalador:
+`upr-proxy-desktop-windows-x86_64.zip` y
+`upr-proxy-desktop-windows-i686.zip`. Ambas incluyen `wintun.dll` junto al
+ejecutable.
+
+Al conectar con la captura transparente activa, Windows pedirá permisos de
+administrador (UAC). Para ejecutar desde el código fuente, copia `wintun.dll`
+junto al `.exe` compilado (`target\debug\` o `target\release\`); el ayudante
+carga siempre la DLL desde el directorio del ejecutable, nunca desde el
+directorio de trabajo.
+
+Requiere **Windows 10 u 11** (x64 o 32 bits).
 
 ### Linux
 
-Descarga `upr-proxy-desktop_0.5.1_amd64.deb` e instálalo con:
+Descarga `upr-proxy-desktop_0.5.2_amd64.deb` e instálalo con:
 
 ```sh
-sudo apt install ./upr-proxy-desktop_0.5.1_amd64.deb
+sudo apt install ./upr-proxy-desktop_0.5.2_amd64.deb
 ```
 
 Crea el lanzador **UPR Proxy** en el menú de aplicaciones y los comandos
 `upr-proxy-desktop` y `upr-proxy-cli`. En otras distribuciones x86_64 usa el
 `tar.gz`, que incluye `install.sh` para instalar en `~/.local` sin permisos de
-administrador.
+administrador:
 
-En Linux el icono de bandeja usa D-Bus (KSNI); en GNOME puede requerir la
-extensión *AppIndicator*.
+```sh
+tar -xzf upr-proxy-desktop-linux-x86_64.tar.gz
+cd upr-proxy-desktop-linux-x86_64
+./install.sh
+```
+
+El icono de bandeja usa D-Bus (KSNI); en GNOME puede requerir la extensión
+*AppIndicator*. La captura transparente usa `iptables`/`ip6tables` y pide
+permisos con `pkexec`.
 
 ### Desde el código
 
+Requisitos: **Rust 1.91 o superior** (el repositorio fija la herramienta con
+`rust-toolchain.toml`). En Linux instala antes las dependencias del sistema:
+
 ```sh
+sudo apt-get install -y libdbus-1-dev libfontconfig1-dev pkg-config
+```
+
+Compila y ejecuta la app de escritorio:
+
+```sh
+git clone https://github.com/storm2801/upr-proxy-desktop.git
+cd upr-proxy-desktop
 cargo run -p upr-proxy-desktop
 ```
 
+Si la ventana no se dibuja en un equipo con tarjeta gráfica antigua o máquina
+virtual, prueba el renderizador por software:
+
+```sh
+SLINT_BACKEND=winit-software cargo run -p upr-proxy-desktop
+```
+
+La CLI se ejecuta con `cargo run -p upr-proxy-cli -- --help`.
+
 ## Uso
 
-Escribe el usuario y la contraseña, guarda las credenciales en el llavero y
-pulsa **Conectar**. La ventana muestra el estado, las conexiones activas, los
-datos transferidos y el tiempo activo.
+1. Abre la app y escribe tu **usuario** y **contraseña** del portal.
+2. Pulsa **Guardar credenciales** para guardarlas en el llavero del sistema.
+3. Deja activas las opciones que necesites y pulsa **Conectar**.
+4. La tarjeta hero muestra el estado, las métricas y el botón
+   **Desconectar**. Si las credenciales son incorrectas verás un error claro y
+   la app **no** se marcará como conectada.
 
-![Interfaz de UPR Proxy](docs/captura.png)
+Opciones de **Ajustes**:
 
-- **Configurar el proxy del sistema al conectar**: apunta HTTP y HTTPS del SO a
-  `127.0.0.1:8081` y lo restaura al detener.
-- **Capturar tráfico de todas las apps** (Windows, macOS y Linux): encadena el
-  tráfico de las aplicaciones y del navegador al proxy de la UPR aunque ignoren
-  el proxy del sistema, como hace la app Android. En Windows y macOS crea un
-  túnel TUN y pide permisos de administrador al conectar; en Linux usa
-  `iptables`/`ip6tables`.
-- **Iniciar sesión en el portal al conectar**: intenta el login cautivo antes de
-  usar el proxy.
-- **Probar**: abre un túnel real contra el proxy UPR y clasifica el resultado.
+| Opción | Qué hace |
+| --- | --- |
+| **Usar proxy del sistema** | Apunta HTTP y HTTPS del SO a `127.0.0.1:8081` y lo restaura al detener. |
+| **Capturar tráfico de todas las apps** | Túnel TUN en Windows/macOS o `iptables` en Linux para apps que ignoran el proxy del sistema. Pide permisos de administrador al conectar. |
+| **Portal al conectar** | Si el proxy no responde en la red UPR, intenta el login cautivo antes de arrancar. |
+| **Cerrar a la bandeja** | El botón de cerrar oculta la ventana en vez de salir; la app sigue en la bandeja. |
+| **Arranque automático** | Inicia la app oculta con el proxy conectado al iniciar sesión. |
+
+Acciones rápidas de la tarjeta **Conexión**:
+
+- **Probar**: abre un túnel real contra el proxy UPR y clasifica el resultado
+  (OK, credenciales rechazadas, sin red/portal).
 - **Portal**: login manual del portal cautivo.
 - **Intranet**: abre `http://intranet.upr.edu.cu/` en el navegador.
-- **Arrancar al iniciar sesión**: crea el elemento de inicio del sistema.
-- **Cerrar la ventana a la bandeja**: el botón de cerrar oculta la ventana en vez
-  de salir. El menú de la bandeja permite abrir, conectar, entrar al portal y
-  salir.
-
-La interfaz de escritorio comparte la identidad visual de la app móvil (logo,
-verde, tarjetas), pero usa un diseño de ventana en Slint: cabecera con degradado
-y estado animado, tarjetas de Cuenta, Red, Acciones rápidas y Sistema, métricas
-en cuadrícula, interruptores animados, registro superpuesto en memoria y diálogo
-«Acerca de» con la atribución de Slint. Si la ventana es más pequeña que
-1040×820, el contenido se desplaza.
 
 ### Bandeja y arranque automático
 
-El menú de la bandeja muestra el estado y permite conectar o desconectar sin
-abrir la ventana. Al salir desde la bandeja, la app restaura el proxy del
-sistema antes de cerrarse.
+El menú de la bandeja muestra el estado y permite **Abrir**,
+**Conectar/Desconectar**, **Portal** y **Salir** sin abrir la ventana. Al salir
+desde la bandeja se restaura el proxy del sistema antes de cerrarse.
 
 El arranque automático también se controla desde la CLI:
 
@@ -196,6 +324,77 @@ El arranque automático también se controla desde la CLI:
 upr-proxy-cli --autostart status
 upr-proxy-cli --autostart on
 upr-proxy-cli --autostart off
+```
+
+## Captura transparente
+
+La captura transparente intercepta el tráfico de todas las apps sin pedirle a
+cada una que use un proxy. **No es una VPN ni evita las restricciones de la red
+de la UPR:** solo encadena las conexiones al proxy de la UPR, igual que el
+proxy del sistema y que `VpnService` en la app Android.
+
+### Windows y macOS
+
+Al conectar con la opción activada, la app pide permisos de administrador (UAC
+en Windows, contraseña de administrador en macOS) y lanza un ayudante elevado
+con el mismo ejecutable. El ayudante crea un túnel TUN IPv4 y un stack de red en
+espacio de usuario:
+
+- **Windows:** adaptador WinTun (`wintun.dll`), rutas con `route.exe` y sockets
+  atados a la interfaz física con `IP_UNICAST_IF`.
+- **macOS:** interfaz `utun`, rutas con `route` y sockets atados a la interfaz
+  física con `IP_BOUND_IF`.
+
+El túnel captura el tráfico IPv4 salvo redes locales (`10.0.0.0/8`,
+`172.16.0.0/12`, `192.168.0.0/16`, `169.254.0.0/16`, `224.0.0.0/4`) y rutas
+puntuales a los DNS del equipo y al proxy de la UPR. Luego:
+
+- **TLS con SNI** (cualquier puerto): abre un `CONNECT` al proxy de la UPR con
+  el nombre del SNI, sin descifrar TLS.
+- **HTTP plano en el puerto 80**: reenvía la petición al proxy con
+  `Proxy-Authorization` y URI absoluta.
+- **Telegram MTProto en el 443**: abre el túnel por el proxy de la UPR probando
+  primero la IP literal y luego el alias del centro de datos.
+- **TCP no-TLS** que no es Telegram: se reenvía directo por la interfaz física
+  para no romper SSH, correo u otros protocolos.
+- **UDP**: se reenvía directo; UDP/443 (QUIC) se descarta a propósito para que
+  el navegador vuelva a TLS sobre TCP y pase por el proxy.
+- **IPv6** no se captura: el TUN solo configura IPv4, como en Android.
+
+Las credenciales viajan solo por un socket TCP en `127.0.0.1` hasta el ayudante,
+nunca por la línea de comandos ni por archivos. Un vigilante hijo elevado borra
+las rutas si el ayudante muere de golpe. Al desconectar, el ayudante quita las
+rutas en orden y cierra el TUN.
+
+Limitaciones conocidas:
+
+- Solo IPv4; si la red ofrece IPv6 y una app lo prefiere, esa conexión puede ir
+  directa.
+- TLS sin SNI (por ejemplo, `https://` con IP literal) y TCP no-TLS que no sea
+  Telegram siguen directo.
+- Si otra VPN o configuración cambia las rutas por defecto, la captura puede
+  rechazarse o dejar de funcionar; desconecta esa VPN antes de usarla.
+- Al conectar se pide permiso de administrador cada vez que se inicia la
+  captura.
+
+Si algo queda a medias tras un cierre forzado, el vigilante lo limpia. En macOS
+puedes comprobar las rutas con `netstat -rn | grep 10.10.10` y en Windows con
+`route print -4`; las rutas del túnel usan `10.10.10.1`/`10.10.10.2`.
+
+### Linux
+
+`iptables` e `ip6tables` redirigen TCP al puerto 443 hacia `127.0.0.1:18443`.
+El proxy local lee el SNI del `ClientHello`, abre un `CONNECT` al proxy de la
+UPR con ese nombre y reenvía el saludo tal cual, sin descifrar TLS ni cambiar
+variables de entorno. El TCP/443 que no es TLS se reenvía directo a su destino
+original. Las IPs conocidas de Telegram (MTProto, sin SNI) se traducen al alias
+de su centro de datos y se abren por `CONNECT`.
+
+La instalación de reglas pide permiso con `pkexec`. Un vigilante las retira
+cuando la app termina, incluso si cerró de golpe. Para quitarlas a mano:
+
+```sh
+pkexec sh -c 'iptables -t nat -D OUTPUT -j UPR_PROXY 2>/dev/null || true; iptables -t nat -F UPR_PROXY 2>/dev/null || true; iptables -t nat -X UPR_PROXY 2>/dev/null || true; iptables -D OUTPUT -j UPR_PROXY_BLOCK 2>/dev/null || true; iptables -F UPR_PROXY_BLOCK 2>/dev/null || true; iptables -X UPR_PROXY_BLOCK 2>/dev/null || true; ip6tables -t nat -D OUTPUT -j UPR_PROXY_V6 2>/dev/null || true; ip6tables -t nat -F UPR_PROXY_V6 2>/dev/null || true; ip6tables -t nat -X UPR_PROXY_V6 2>/dev/null || true; ip6tables -D OUTPUT -j UPR_PROXY_BLOCK_V6 2>/dev/null || true; ip6tables -F UPR_PROXY_BLOCK_V6 2>/dev/null || true; ip6tables -X UPR_PROXY_BLOCK_V6 2>/dev/null || true'
 ```
 
 ## Línea de comandos
@@ -233,7 +432,7 @@ Opciones:
 | `--portal-login` | — | Inicia sesión en el portal antes de arrancar |
 | `--autostart` | — | `on`, `off` o `status` del arranque automático |
 
-Sin `--user`/`--password`, la CLI lee las credenciales del llavero del sistema.
+Sin `--user`/`--password`, la CLI lee las credenciales del llavero del sistema:
 
 ```sh
 upr-proxy-cli --save-credentials --user TU_USUARIO --password TU_CONTRASEÑA
@@ -241,16 +440,38 @@ upr-proxy-cli --test
 upr-proxy-cli --diagnose
 ```
 
-Las peticiones HTTP planas van directas al proxy de la UPR (no dentro de un túnel
-`CONNECT`), porque Squid suele rechazar túneles al puerto 80. Para hosts de la
-UPR (como `proxy.upr.edu.cu` o `upstream-proxy.upr.edu.cu`) se prueba primero la
-IP de respaldo `10.2.1.80` y, si falla, el nombre configurado.
+Las peticiones HTTP planas van directas al proxy de la UPR (no dentro de un
+túnel `CONNECT`), porque Squid suele rechazar túneles al puerto 80. Para hosts
+de la UPR (`proxy.upr.edu.cu`, `upstream-proxy.upr.edu.cu` o cualquier subdominio
+de `upr.edu.cu`) se prueba primero la IP de respaldo `10.2.1.80` y, si falla, el
+nombre configurado. Un `407` no se reintenta: es un problema de credenciales.
 
-## Proxy del sistema
+## Seguridad y privacidad
 
-La casilla cambia la configuración de red de tu equipo. Si la app se cierra de
-golpe mientras el proxy está activo, el sistema queda apuntando a
-`127.0.0.1:8081` sin nadie escuchando y pierdes internet. Recupera la red así:
+- **Credenciales solo en el llavero del sistema:** Keychain en macOS,
+  Credential Manager en Windows y Secret Service en Linux. Nunca se escriben en
+  texto plano en disco, logs, fixtures ni capturas.
+- **Sin falsos positivos:** un `407` real del upstream produce un error tipado,
+  visible en la interfaz y en la CLI, y bloquea la conexión.
+- **Registro solo en memoria:** el buffer está acotado y se pierde al cerrar la
+  app; el botón **Copiar** copia el texto de la sesión al portapapeles.
+- **Ayudante elevado sin secretos en la línea de comandos:** la UI abre un
+  socket en `127.0.0.1:0`, genera un testigo aleatorio y envía la configuración
+  por ese socket.
+- **Red segura:** el cliente del upstream usa sockets TCP directos y no consulta
+  el proxy del sistema; el servidor local rechaza destinos hacia sí mismo.
+- **Restauración garantizada:** el proxy del sistema se restaura al desconectar,
+  al salir y en el enganche de pánico. En TUN, un vigilante borra las rutas si
+  el ayudante muere de golpe.
+- **Preferencias no secretas:** `prefs.json` solo guarda opciones de red y UI en
+  el directorio de configuración del usuario (`~/Library/Application Support/UPR
+  Proxy` en macOS, `%APPDATA%\UPR Proxy` en Windows, `~/.config/upr-proxy` en
+  Linux).
+
+### Si la app se cierra de golpe con el proxy del sistema activo
+
+El sistema quedaría apuntando a `127.0.0.1:8081` sin nadie escuchando. Recupera
+la red así:
 
 macOS:
 
@@ -265,82 +486,39 @@ GNOME:
 gsettings set org.gnome.system.proxy mode none
 ```
 
-## Captura transparente
+## Desarrollo y arquitectura
 
-Esta opción hace lo que `VpnService` hace en la app Android: intercepta el
-tráfico sin pedirle a cada app que use un proxy. No es una VPN ni evita las
-restricciones de la red de la UPR: solo encadena las conexiones de todas las
-apps y del navegador al proxy de la UPR, igual que el proxy del sistema.
-
-### Windows y macOS
-
-Al conectar con la opción activada, la app pide permisos de administrador
-(UAC en Windows, contraseña de administrador en macOS) y lanza un ayudante
-elevado con el mismo ejecutable. El ayudante crea un túnel TUN IPv4 y un stack
-de red en espacio de usuario:
-
-- Windows: adaptador WinTun (`wintun.dll`), rutas con `route.exe` y sockets
-  atados a la interfaz física con `IP_UNICAST_IF`.
-- macOS: interfaz `utun`, rutas con `route` y sockets atados a la interfaz
-  física con `IP_BOUND_IF`.
-
-El túnel captura todo el tráfico IPv4 de las apps salvo las redes locales
-(`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `169.254.0.0/16` y
-`224.0.0.0/4`) y rutas puntuales a los DNS del equipo y al proxy de la UPR
-(para que el propio proxy no entre al túnel). Luego:
-
-- TLS con SNI (cualquier puerto): abre un `CONNECT` al proxy de la UPR usando el
-  nombre del SNI. No se descifra TLS.
-- HTTP plano en el puerto 80: reenvía la petición al proxy de la UPR con
-  `Proxy-Authorization`.
-- IPs conocidas de Telegram en el puerto 443: abre el túnel MTProto por el proxy
-  de la UPR (primero la IP literal, luego el alias del centro de datos).
-- TCP que no es TLS ni HTTP (salvo el caso de Telegram): se reenvía directo por
-  la interfaz física para no romper SSH, correo u otros protocolos.
-- UDP: se reenvía directo por la interfaz física. UDP/443 (QUIC) se descarta a
-  propósito para que el navegador vuelva a TLS sobre TCP y pase por el proxy.
-
-Las credenciales viajan sólo por un socket TCP en `127.0.0.1` hasta el ayudante
-y nunca aparecen en la línea de comandos ni en archivos. Un vigilante hijo
-elevado borra las rutas si el ayudante muere de golpe. Al desconectar, el
-ayudante quita las rutas en orden y cierra el TUN.
-
-Limitaciones conocidas de esta captura:
-
-- Sólo IPv4: el tráfico IPv6 no entra al túnel. Si la red ofrece IPv6 y una app
-  lo prefiere, esa conexión puede ir directa.
-- TLS sin SNI (por ejemplo, `https://` con IP literal) y TCP no-TLS que no sea
-  Telegram siguen directo.
-- Si otra VPN o configuración cambia las rutas por defecto, la captura puede
-  rechazarse o dejar de funcionar; desconecta esa VPN antes de usarla.
-- Al conectar se pide permiso de administrador cada vez que se inicia la
-  captura.
-
-Si algo queda a medias tras un cierre forzado, el vigilante lo limpia. En macOS
-puedes comprobar las rutas con `netstat -rn | grep 10.10.10` y en Windows con
-`route print -4`; las rutas del túnel usan `10.10.10.1`/`10.10.10.2`.
-
-### Linux
-
-`iptables` e `ip6tables` redirigen TCP al puerto 443 hacia `127.0.0.1:18443`.
-El proxy local lee el nombre del SNI del `ClientHello`, abre un `CONNECT` al
-proxy de la UPR con ese nombre y reenvía el saludo tal cual. No se descifra TLS
-ni se cambia ninguna variable de entorno.
-
-El tráfico TCP/443 que no es TLS se reenvía directo a su destino original, así
-que los clientes VPN que usan ese puerto siguen funcionando. Las IPs conocidas
-de Telegram (MTProto, sin SNI) se traducen al alias de su centro de datos y se
-abren por `CONNECT` contra el proxy de la UPR: se prueba primero la IP literal y
-el alias queda como respaldo.
-
-La instalación de reglas pide permiso con `pkexec`. Un vigilante las retira
-cuando la app termina, incluso si cerró de golpe. Para quitarlas a mano:
-
-```sh
-pkexec sh -c 'iptables -t nat -D OUTPUT -j UPR_PROXY 2>/dev/null || true; iptables -t nat -F UPR_PROXY 2>/dev/null || true; iptables -t nat -X UPR_PROXY 2>/dev/null || true; iptables -D OUTPUT -j UPR_PROXY_BLOCK 2>/dev/null || true; iptables -F UPR_PROXY_BLOCK 2>/dev/null || true; iptables -X UPR_PROXY_BLOCK 2>/dev/null || true; ip6tables -t nat -D OUTPUT -j UPR_PROXY_V6 2>/dev/null || true; ip6tables -t nat -F UPR_PROXY_V6 2>/dev/null || true; ip6tables -t nat -X UPR_PROXY_V6 2>/dev/null || true; ip6tables -D OUTPUT -j UPR_PROXY_BLOCK_V6 2>/dev/null || true; ip6tables -F UPR_PROXY_BLOCK_V6 2>/dev/null || true; ip6tables -X UPR_PROXY_BLOCK_V6 2>/dev/null || true'
+```text
+apps/
+  desktop/        Interfaz Slint, bandeja, estado y métricas
+  cli/            Modo sin interfaz
+crates/
+  core/           Red, upstream, proxy local, TUN/iptables, llavero, portal...
+  app/            AppCore: estado, preferencias y tareas en segundo plano
+installer/        Recursos de instalación (Windows, macOS, Linux)
+scripts/          Empaquetado e instalación (macOS, Linux, iconos)
+docs/             Arquitectura, validación y assets visuales
 ```
 
-## Desarrollo
+| Componente | Responsabilidad |
+| --- | --- |
+| `crates/core` | Configuración, upstream `CONNECT` + Basic auth, servidor local HTTP `CONNECT` + SOCKS5, captura transparente (TUN/iptables), ayudante elevado, Telegram MTProto, llavero, portal cautivo, diagnóstico y proxy del sistema |
+| `crates/app` | `AppCore`, estado, preferencias y tareas en segundo plano sin depender de la UI |
+| `apps/desktop` | UI Slint (`ui/app.slint`), pegamento Rust (`src/main.rs`), bandeja y renderizado |
+| `apps/cli` | Cliente de línea de comandos con las mismas capacidades del núcleo |
+| `scripts/` | `bundle-macos.sh`, `install-macos.sh`, `package-linux.sh`, `make-icon.swift` |
+
+Las decisiones de diseño están documentadas en
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). En resumen:
+
+- Toda la lógica de negocio vive en `crates/`; la UI solo lee estado y dispara
+  callbacks.
+- Un solo puerto local multiplexa HTTP `CONNECT` y SOCKS5 por el primer byte.
+- El upstream nunca usa el proxy del sistema, para no crear bucles.
+- Los tests no necesitan red: usan un proxy falso local que exige Basic auth y
+  devuelve `407` cuando las credenciales fallan.
+
+### Comprobaciones locales
 
 ```sh
 cargo fmt --all --check
@@ -348,16 +526,23 @@ cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo test --locked --workspace
 ```
 
-Los tests no necesitan la red de la UPR: usan un proxy falso local que exige
-Basic auth y devuelve `407` cuando las credenciales fallan.
+La CI (`.github/workflows/ci.yml`) ejecuta formato, Clippy y tests en Ubuntu,
+macOS y Windows, además de compilar y arrancar la app en Windows i686 con
+renderizador software.
+
+### Presupuestos
+
+- `upr-proxy-desktop.exe` x64 < 12 MB, x86 < 10 MB.
+- RAM en reposo < 100 MB, arranque < 1 s, CPU en reposo cerca de 0 %.
+- Las animaciones se pausan cuando la ventana está oculta o minimizada.
+
+### Empaquetado y firma
 
 Para empaquetar la app de macOS (universal, ZIP, PKG y DMG):
 
 ```sh
 scripts/bundle-macos.sh
 ```
-
-### Empaquetado y firma
 
 `scripts/bundle-macos.sh` usa firma **ad-hoc** si no encuentra identidades
 Developer ID. Para generar instaladores sin avisos de Gatekeeper, importa en el
@@ -383,16 +568,66 @@ existen estos secretos del repositorio:
 - `MACOS_NOTARY_APPLE_ID`, `MACOS_NOTARY_TEAM_ID`, `MACOS_NOTARY_PASSWORD`.
 
 Si los secretos no existen, el workflow sigue produciendo artefactos con firma
-ad-hoc (macOS mostrará el aviso de Gatekeeper).
+ad-hoc (macOS mostrará el aviso de Gatekeeper). Las etiquetas `desktop-v*`
+disparan `.github/workflows/release.yml`, que compila macOS, Linux y Windows,
+calcula `SHA256SUMS.txt` y publica la release en GitHub.
 
-Las versiones se publican con una etiqueta `desktop-v*`; el flujo
-`.github/workflows/release.yml` compila macOS, Linux y Windows y crea la release.
-El plan de validación en el campus está en
-[docs/VALIDACION-CAMPUS.md](docs/VALIDACION-CAMPUS.md).
+## Validación
+
+- **Pruebas automáticas:** `cargo test --locked --workspace` cubre núcleo,
+  app, CLI, proxy falso, HTTP `CONNECT`, SOCKS5, credenciales, túnel y
+  utilidades. La CI compila en macOS, Ubuntu, Windows x64 e i686.
+- **Presupuesto de recursos:** comprobado en macOS con la app de depuración
+  usando upstream simulado (sin tocar proxy del sistema ni preferencias).
+- **Pendiente de validación real:** interfaz y captura transparente en Windows
+  10/11 x64 y x86, y pruebas con la red del campus. Las listas de comprobación
+  están en [docs/VALIDACION-WINDOWS.md](docs/VALIDACION-WINDOWS.md) y
+  [docs/VALIDACION-CAMPUS.md](docs/VALIDACION-CAMPUS.md).
+
+Para pruebas seguras: usa el upstream simulado cuando sea posible, no cambies
+VPN, rutas ni configuración de red para «hacer pasar» una prueba y respalda el
+SHA-256 de `prefs.json` antes de ejecutar la app.
+
+## Aplicación móvil (Android)
+
+La app Android original **no está en este repositorio**. Vive en:
+
+- Código fuente: **[storm2801/upr-proxy](https://github.com/storm2801/upr-proxy)**
+- APK firmado y releases:
+  **[storm2801/upr-proxy/releases/latest](https://github.com/storm2801/upr-proxy/releases/latest)**
+
+Allí encontrarás la VPN local `VpnService`, el login automático del portal, las
+actualizaciones firmadas y el APK listo para instalar. UPR Proxy Desktop comparte
+la misma idea y el mismo flujo de red, adaptado a macOS, Windows y Linux.
+
+## Colaboradores
+
+| Colaborador | Aportes |
+| --- | --- |
+| **[@storm2801](https://github.com/storm2801)** — Héctor Manuel | Idea, desarrollo del núcleo y de la app de escritorio en Rust + Slint, empaquetado multiplataforma, CI y aplicación original para Android. |
+| **[@m4rc3lex](https://github.com/m4rc3lex)** — Marcel | Colaborador en Linux: validación de arquitectura, corrección del arranque automático, portapapeles en Wayland, respaldo del proxy UPR, captura TLS transparente con `iptables` y enrutado de Telegram MTProto por el proxy. |
+
+¿Quieres aparecer aquí? Los PRs revisados y fusionados se reconocen en esta
+tabla y en el historial de git.
+
+## Contribuir
+
+Las contribuciones son bienvenidas. Antes de abrir un PR:
+
+1. Lee [CONTRIBUTING.md](CONTRIBUTING.md), incluida la tabla de coordinación y
+   las reglas de pruebas seguras.
+2. Abre un issue (o usa la plantilla correspondiente) si el cambio es grande o
+   toca archivos compartidos.
+3. Crea una rama desde `main`, haz commits con Conventional Commits y ejecuta
+   `cargo fmt`, `cargo clippy` y `cargo test`.
+4. Explica en el PR qué cambia, cómo lo probaste y si afecta a Windows x64/x86,
+   macOS o Linux.
+
+Los cambios de código entran por PR; no se hace `push --force` ni se reescribe
+historia publicada. `main` es la rama estable.
 
 ## Licencia
 
-MIT. Ver [LICENSE](LICENSE).
-
-La tipografía Inter se incluye bajo la SIL Open Font License 1.1; el texto de la
-licencia está en `apps/desktop/assets/fonts/OFL.txt`.
+[MIT](LICENSE). La tipografía **Outfit** se incluye bajo la SIL Open Font
+License 1.1; el texto de la licencia está en
+[`apps/desktop/assets/fonts-outfit/OFL.txt`](apps/desktop/assets/fonts-outfit/OFL.txt).

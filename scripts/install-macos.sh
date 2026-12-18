@@ -11,10 +11,10 @@
 #   scripts/install-macos.sh --no-open    # no abre la app al terminar
 #
 # Variables opcionales:
-#   UPR_PROXY_TAG          etiqueta concreta (p. ej. desktop-v0.1.8)
+#   UPR_PROXY_TAG          etiqueta concreta (p. ej. desktop-v0.5.2)
 #   UPR_PROXY_LOCAL_ZIP    ruta a un UPR-Proxy-*-macos.zip concreto
 #   UPR_PROXY_INSTALL_DIR  directorio de instalación alternativo
-#   GH_TOKEN               token para descargar de un repo privado sin gh
+#   GH_TOKEN               token opcional para la API de GitHub (límites de tasa)
 
 set -euo pipefail
 
@@ -79,7 +79,7 @@ else
         if [[ -z "$TAG" ]]; then
             TAG="$(curl -fsSL "$API_HOST/repos/$REPO/releases/latest" \
                 | python3 -c 'import json,sys; print(json.load(sys.stdin)["tag_name"])')" || {
-                echo "no se pudo consultar la release; si el repo es privado instala gh y autentica con 'gh auth login'" >&2
+                echo "no se pudo consultar la release; comprueba tu conexión o define UPR_PROXY_TAG=desktop-vX.Y.Z" >&2
                 exit 1
             }
         fi

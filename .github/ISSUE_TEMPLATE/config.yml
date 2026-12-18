@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Aplicación Android y APK
+    url: https://github.com/storm2801/upr-proxy
+    about: La app móvil y sus releases viven en el repositorio Android.
+  - name: Documentación de arquitectura
+    url: https://github.com/storm2801/upr-proxy-desktop/blob/main/docs/ARCHITECTURE.md
+    about: Decisiones de red, proxy local, llavero y captura transparente.
+  - name: Validación en Windows
+    url: https://github.com/storm2801/upr-proxy-desktop/blob/main/docs/VALIDACION-WINDOWS.md
+    about: Lista de comprobación para probar la release en Windows 10/11.
