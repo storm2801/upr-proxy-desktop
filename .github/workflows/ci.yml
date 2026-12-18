@@ -48,9 +48,7 @@ jobs:
 
   matriz:
     name: Matriz · ${{ matrix.os }}
-    # La matriz completa solo en PR y ejecución manual: cada minuto de macOS y
-    # Windows se cobra en repos privados, y las etiquetas ya usan release.yml.
-    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    # El repositorio es público: la matriz completa también valida `main`.
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     strategy:
@@ -81,7 +79,6 @@ jobs:
 
   windows-i686:
     name: Windows i686
-    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
     runs-on: windows-latest
     timeout-minutes: 25
     steps:

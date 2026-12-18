@@ -3,12 +3,23 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Versionado semántico independiente del repositorio Android.
 
-## [Unreleased]
+## [0.5.2] - 2026-12-18
 
 ### Eliminado
 
 - Haz de luz tipo BorderBeam en el borde de la tarjeta hero. Se conservan los
   halos lentos y el resto de animaciones ambientales.
+
+### Cambiado
+
+- README, CONTRIBUTING y documentación de validación renovados con secciones
+  profesionales, diagramas animados del flujo de tráfico, galería de capturas
+  reales de la interfaz, guía de instalación por plataforma y colaboradores.
+- Repositorio preparado para ser público: descripción, temas, plantillas de
+  issues y PR, y política de seguridad.
+- `scripts/install-macos.sh` simplificado para descargar la última release
+  pública sin depender de `gh`.
+- Notas de versión y referencias actualizadas a `0.5.2`.
 
 ## [0.5.1] - 2026-12-17
 
