@@ -49,12 +49,13 @@ lógica con la app Android original.
   en Windows y macOS, y reglas `iptables`/`ip6tables` en Linux.
 - Enrutado de **Telegram MTProto** por el proxy de la UPR.
 - **Bandeja del sistema**, arranque automático y modo oculto `--hidden`.
-- Interfaz Slint con estética bento oscura, métricas en vivo, registro en
-  memoria y diálogo «Acerca de».
+- Interfaz Slint con estética bento, **tema oscuro por defecto** y modo claro
+  opcional con conmutador luna/sol en la cabecera, métricas en vivo, registro
+  en memoria y diálogo «Acerca de».
 - Instaladores: **PKG/DMG/ZIP** en macOS, **Setup `.exe` y ZIP portables** en
   Windows, **`.deb` y `.tar.gz`** en Linux.
 
-> **Estado actual:** `0.5.2`. La aplicación de escritorio está completa; el
+> **Estado actual:** `0.5.3`. La aplicación de escritorio está completa; el
 > actualizador firmado queda para una versión posterior. La validación real en
 > Windows 10/11 x64/x86 y en la red del campus está pendiente (ver
 > [Validación](#validación)).
@@ -117,9 +118,13 @@ Más detalle técnico en [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
   <img src="docs/assets/demo.gif" alt="Demostración animada de la interfaz: inicio, conectado y acerca de" width="820">
 </div>
 
-| Sin conexión | Conectado |
+| Sin conexión (tema oscuro) | Conectado |
 | --- | --- |
 | ![Interfaz sin conexión](docs/assets/screenshots/inicio.webp) | ![Interfaz conectada con métricas](docs/assets/screenshots/conectado.webp) |
+
+| Modo claro | Modo claro conectado |
+| --- | --- |
+| ![Interfaz en modo claro](docs/assets/screenshots/claro.webp) | ![Interfaz en modo claro conectada](docs/assets/screenshots/claro-conectado.webp) |
 
 <div align="center">
   <img src="docs/assets/screenshots/acerca-de.webp" alt="Diálogo Acerca de con la versión y atribución de Slint" width="70%">
@@ -147,10 +152,10 @@ incluyen `SHA256SUMS.txt` para verificar la integridad.
 
 | Plataforma | Artefacto principal | Otros artefactos |
 | --- | --- | --- |
-| macOS 11+ (universal) | `UPR-Proxy-0.5.2-macos.zip` | `UPR-Proxy-0.5.2-macos.dmg`, `UPR-Proxy-0.5.2-macos.pkg` |
-| Windows 10/11 x64 | `UPR-Proxy-0.5.2-windows-setup.exe` | `upr-proxy-desktop-windows-x86_64.zip` |
-| Windows 10/11 x86 | `UPR-Proxy-0.5.2-windows-setup.exe` | `upr-proxy-desktop-windows-i686.zip` |
-| Linux x86_64 | `upr-proxy-desktop_0.5.2_amd64.deb` | `upr-proxy-desktop-linux-x86_64.tar.gz` |
+| macOS 11+ (universal) | `UPR-Proxy-0.5.3-macos.zip` | `UPR-Proxy-0.5.3-macos.dmg`, `UPR-Proxy-0.5.3-macos.pkg` |
+| Windows 10/11 x64 | `UPR-Proxy-0.5.3-windows-setup.exe` | `upr-proxy-desktop-windows-x86_64.zip` |
+| Windows 10/11 x86 | `UPR-Proxy-0.5.3-windows-setup.exe` | `upr-proxy-desktop-windows-i686.zip` |
+| Linux x86_64 | `upr-proxy-desktop_0.5.3_amd64.deb` | `upr-proxy-desktop-linux-x86_64.tar.gz` |
 
 ### macOS
 
@@ -176,10 +181,10 @@ en Launchpad/Spotlight y la abre. Opciones: `--local` para usar un ZIP de
 **Instalación manual con ZIP:**
 
 ```sh
-gh release download desktop-v0.5.2 --repo storm2801/upr-proxy-desktop \
-  --pattern UPR-Proxy-0.5.2-macos.zip --pattern SHA256SUMS.txt
+gh release download desktop-v0.5.3 --repo storm2801/upr-proxy-desktop \
+  --pattern UPR-Proxy-0.5.3-macos.zip --pattern SHA256SUMS.txt
 shasum -a 256 -c SHA256SUMS.txt --ignore-missing
-ditto -x -k UPR-Proxy-0.5.2-macos.zip /tmp/upr-unzip
+ditto -x -k UPR-Proxy-0.5.3-macos.zip /tmp/upr-unzip
 xattr -cr "/tmp/upr-unzip/UPR Proxy.app"
 ditto "/tmp/upr-unzip/UPR Proxy.app" "/Applications/UPR Proxy.app"
 ```
@@ -187,13 +192,13 @@ ditto "/tmp/upr-unzip/UPR Proxy.app" "/Applications/UPR Proxy.app"
 Si no tienes `gh`, descarga el ZIP desde la página de Releases y repite los
 últimos tres comandos.
 
-**Instalador DMG/PKG.** Descarga `UPR-Proxy-0.5.2-macos.dmg`, ábrelo y ejecuta
+**Instalador DMG/PKG.** Descarga `UPR-Proxy-0.5.3-macos.dmg`, ábrelo y ejecuta
 el `.pkg` que contiene; copia la app a `/Applications` y la registra en
 Launchpad/Spotlight. También se publican el `.pkg` suelto y el ZIP de la
 `.app`.
 
 ```sh
-sudo installer -pkg "/Volumes/UPR Proxy 0.5.2/UPR-Proxy-0.5.2-macos.pkg" -target /
+sudo installer -pkg "/Volumes/UPR Proxy 0.5.3/UPR-Proxy-0.5.3-macos.pkg" -target /
 ```
 
 **Gatekeeper.** La firma es **ad-hoc**, no notarizada. Si descargas el DMG/PKG
@@ -216,7 +221,7 @@ Intel).
 
 ### Windows
 
-Descarga **`UPR-Proxy-0.5.2-windows-setup.exe`** y ejecútalo. El instalador:
+Descarga **`UPR-Proxy-0.5.3-windows-setup.exe`** y ejecútalo. El instalador:
 
 - instala la app gráfica y la CLI;
 - elige x64 en Windows de 64 bits y x86 en Windows de 32 bits;
@@ -239,10 +244,10 @@ Requiere **Windows 10 u 11** (x64 o 32 bits).
 
 ### Linux
 
-Descarga `upr-proxy-desktop_0.5.2_amd64.deb` e instálalo con:
+Descarga `upr-proxy-desktop_0.5.3_amd64.deb` e instálalo con:
 
 ```sh
-sudo apt install ./upr-proxy-desktop_0.5.2_amd64.deb
+sudo apt install ./upr-proxy-desktop_0.5.3_amd64.deb
 ```
 
 Crea el lanzador **UPR Proxy** en el menú de aplicaciones y los comandos

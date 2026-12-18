@@ -3,6 +3,16 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Versionado semántico independiente del repositorio Android.
 
+## [0.5.3] - 2026-12-18
+
+### Añadido
+
+- Modo claro de la interfaz con un botón luna/sol en la cabecera, a la
+  izquierda del indicador de estado. El modo oscuro sigue siendo el
+  predeterminado y no cambia. El cambio de tema se anima con una transición
+  suave y la preferencia se recuerda entre ejecuciones (`light_mode` en
+  `prefs.json`).
+
 ## [0.5.2] - 2026-12-18
 
 ### Eliminado

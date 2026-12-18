@@ -114,6 +114,7 @@ pub struct AppCore {
     pub status_is_error: bool,
     pub autostart: bool,
     pub close_to_tray: bool,
+    pub light_mode: bool,
     pub quitting: bool,
     pub pending_quit: bool,
     pub started_hidden: bool,
@@ -168,6 +169,7 @@ impl AppCore {
             status_is_error: false,
             autostart: autostart::is_enabled().unwrap_or(false),
             close_to_tray: prefs.close_to_tray,
+            light_mode: prefs.light_mode,
             quitting: false,
             pending_quit: false,
             started_hidden: options.hidden,
@@ -415,6 +417,7 @@ impl AppCore {
             transparent_proxy: self.transparent_proxy,
             portal_on_start: self.portal_on_start,
             close_to_tray: self.close_to_tray,
+            light_mode: self.light_mode,
         };
 
         if let Err(error) = prefs.save() {

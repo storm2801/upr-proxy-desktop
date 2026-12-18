@@ -1,6 +1,6 @@
 # Lista de comprobación · Windows
 
-Prueba manual para la versión `0.5.2` (interfaz Slint). Se prueba en
+Prueba manual para la versión `0.5.3` (interfaz Slint). Se prueba en
 Windows 10 y Windows 11, en 64 bits (`x64`) y 32 bits (`x86`).
 
 ## Paquetes
@@ -12,8 +12,8 @@ Windows 10 y Windows 11, en 64 bits (`x64`) y 32 bits (`x86`).
 
 ## Arranque y ventana
 
-- [ ] La ventana abre con marco nativo y título «UPR Proxy 0.5.2».
-- [ ] El pie muestra «UPR Proxy Desktop · Windows · versión 0.5.2», sin
+- [ ] La ventana abre con marco nativo y título «UPR Proxy 0.5.3».
+- [ ] El pie muestra «UPR Proxy Desktop · Windows · versión 0.5.3», sin
       nombres personales.
 - [ ] La interfaz entra en 1040×820 y se puede desplazar si la ventana es más
       pequeña.
@@ -30,6 +30,8 @@ Windows 10 y Windows 11, en 64 bits (`x64`) y 32 bits (`x86`).
 - [ ] Proxy local activo, pero sin poder cambiar el proxy del sistema: estado
       «Activo con avisos».
 - [ ] Los interruptores y botones animan el cambio sin saltos.
+- [ ] El botón de tema (luna/sol) cambia entre oscuro y claro con una
+      transición suave, y el tema elegido se recuerda al reiniciar.
 
 ## Funciones
 
