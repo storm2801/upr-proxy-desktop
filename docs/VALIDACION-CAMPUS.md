@@ -110,3 +110,38 @@ ls ~/Library/LaunchAgents/cu.upr.proxy.desktop.plist
 - ¿El fallo es en el portal, en el proxy o al cambiar el proxy del sistema?
 
 Con eso se puede reproducir sin volver al campus.
+
+## Resultados · macOS `0.5.3` (2026-12-18)
+
+Prueba real en la red de la UPR con la release `0.5.3` instalada en macOS.
+Evidencia: registro de la app enviado por el usuario tras la sesión.
+
+| Comprobación | Resultado |
+| --- | --- |
+| Arranque y preferencias | OK: versión `0.5.3` y `prefs.json` cargado |
+| Red UPR detectada | OK (`red_upr=true`) |
+| Prueba del proxy | OK: «El proxy responde y acepta las credenciales.» |
+| Proxy local | OK: escucha en `127.0.0.1:8081` |
+| Captura transparente | OK: activada |
+| Proxy del sistema | OK: activado a `127.0.0.1:8081` |
+| Uso real de la red | OK: el usuario confirmó que la app funciona bien |
+| Copiar registro | OK: 51 líneas copiadas al portapapeles |
+
+Pendiente de comprobar en macOS: portal cautivo con sesión caducada,
+credenciales incorrectas, desconexión y restauración del proxy del sistema,
+bandeja y arranque automático.
+
+### Avisos normales del proxy UPR
+
+El registro muestra avisos de destinos concretos que el proxy de la UPR no
+atiende; la app falla ese túnel y el resto sigue funcionando:
+
+- `403 Forbidden` en `imap.gmail.com` (puertos 993, 143 y 585): el proxy UPR
+  bloquea esos puertos.
+- Tiempo agotado leyendo la respuesta `CONNECT` en destinos de Apple Push
+  (`*.push.apple.com:5223`), WhatsApp, Facebook y `www.amazon.com:443`: el
+  proxy UPR no responde a tiempo para esos destinos.
+- IPv6 literal (`2a03:2880:...:5222`): el proxy UPR no enruta IPv6; la
+  conexión falla y la app reintenta por IPv4.
+- IP literal (`157.240.3.55:443`, etc.): Squid puede rechazar `CONNECT` a una
+  IP literal; la app lo avisa en el registro.

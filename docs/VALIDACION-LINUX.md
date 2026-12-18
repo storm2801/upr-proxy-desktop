@@ -1,0 +1,133 @@
+# Lista de comprobación · Linux
+
+Prueba manual para la versión `0.5.3` (interfaz Slint). Se prueba en Linux
+x86_64 con escritorio gráfico (X11 y Wayland si es posible), en una distro
+Debian/Ubuntu y en otra con el paquete portable.
+
+## Paquetes
+
+- `upr-proxy-desktop_0.5.3_amd64.deb`: instalador para Debian/Ubuntu, compilado
+  en Ubuntu 22.04 (glibc 2.35). Depende de `libdbus-1-3`, `libfontconfig1` y
+  `libgcc-s1`.
+- `upr-proxy-desktop-linux-x86_64.tar.gz`: portable con `install.sh` para
+  instalar en `~/.local` sin permisos de administrador.
+
+## Instalación
+
+- [ ] `sudo apt install ./upr-proxy-desktop_0.5.3_amd64.deb` termina sin
+      errores de dependencias.
+- [ ] Aparece el lanzador **UPR Proxy** en el menú de aplicaciones con su icono.
+- [ ] En el `tar.gz`, `./install.sh` deja los binarios en `~/.local/bin` y el
+      lanzador en `~/.local/share/applications`.
+- [ ] `upr-proxy-desktop --version` muestra `UPR Proxy Desktop 0.5.3`.
+- [ ] `upr-proxy-cli --help` muestra la ayuda.
+
+## Arranque y ventana
+
+- [ ] La ventana abre con marco nativo y título «UPR Proxy 0.5.3».
+- [ ] El pie muestra «UPR Proxy Desktop · Linux · versión 0.5.3», sin nombres
+      personales.
+- [ ] La interfaz entra en 1040×820 y se puede desplazar si la ventana es más
+      pequeña.
+- [ ] Los textos se leen completos, sin recortes ni solapamientos.
+- [ ] En Wayland la ventana y la bandeja funcionan sin errores; si la ventana no
+      se dibuja, probar `SLINT_BACKEND=winit-software`.
+
+## Estados y animaciones
+
+- [ ] Sin conexión: estado «Sin conexión» y botón «Conectar».
+- [ ] Al conectar: estado «Procesando» con botón deshabilitado.
+- [ ] Conectado: estado «Conectado», punto verde con pulso y botón
+      «Desconectar».
+- [ ] Con credenciales incorrectas: estado «Error de conexión», mensaje claro y
+      **nunca** aparece «Conectado».
+- [ ] Proxy local activo, pero sin poder cambiar el proxy del sistema: estado
+      «Activo con avisos».
+- [ ] Los interruptores y botones animan el cambio sin saltos.
+- [ ] El botón de tema (luna/sol) cambia entre oscuro y claro con una
+      transición suave, y el tema elegido se recuerda al reiniciar.
+
+## Funciones
+
+- [ ] «Probar» responde con el resultado del proxy de la UPR.
+- [ ] «Portal» inicia sesión en el portal cautivo.
+- [ ] «Intranet» abre `http://intranet.upr.edu.cu/` en el navegador.
+- [ ] «Guardar credenciales» guarda en Secret Service (GNOME Keyring o KWallet)
+      y muestra confirmación.
+- [ ] «Conectar» con «Usar proxy del sistema» activado cambia el proxy de GNOME
+      (`gsettings`) o KDE (`kwriteconfig`) a `127.0.0.1:8081`.
+- [ ] «Desconectar» restaura la configuración de proxy anterior.
+- [ ] Cerrar la ventana con «Cerrar a la bandeja» activado deja la app en la
+      bandeja del sistema. En GNOME puede requerir la extensión *AppIndicator*.
+- [ ] El menú de la bandeja permite abrir, conectar/desconectar, iniciar sesión
+      en el portal y salir.
+- [ ] «Salir» desde la bandeja cierra la app y restaura el proxy del sistema.
+- [ ] «Arranque automático» crea `~/.config/autostart/cu.upr.proxy.desktop` y lo
+      borra al desactivarlo.
+- [ ] Con `--hidden` (o `UPR_PROXY_HIDDEN=1`) arranca oculto en la bandeja con
+      el proxy conectado.
+
+## Captura transparente (iptables)
+
+- [ ] Con «Capturar tráfico de todas las apps» activado, al pulsar «Conectar»
+      aparece el diálogo de `pkexec`; cancelarlo muestra un error claro y no
+      deja reglas `UPR_PROXY*` ni procesos abiertos.
+- [ ] Aceptando `pkexec`, el estado muestra «Captura transparente activada» y
+      las apps que ignoran el proxy navegan por el proxy de la UPR.
+- [ ] HTTP plano, HTTPS con SNI y Telegram funcionan; las redes locales
+      (`10.0.0.0/8`, `192.168.0.0/16`, etc.) siguen accesibles directamente.
+- [ ] «Desconectar» retira las cadenas `UPR_PROXY`, `UPR_PROXY_BLOCK`,
+      `UPR_PROXY_V6` y `UPR_PROXY_BLOCK_V6`; el tráfico directo vuelve a la
+      normalidad.
+- [ ] Matar la app durante la captura no deja reglas `UPR_PROXY*` (el vigilante
+      lanzado con `pkexec` las retira).
+- [ ] Con credenciales incorrectas no se muestra «Conectado» ni se captura
+      tráfico.
+
+Si algo queda colgado en `iptables`, restaura a mano:
+
+```sh
+pkexec sh -c 'iptables -t nat -D OUTPUT -j UPR_PROXY 2>/dev/null || true; iptables -t nat -F UPR_PROXY 2>/dev/null || true; iptables -t nat -X UPR_PROXY 2>/dev/null || true; iptables -D OUTPUT -j UPR_PROXY_BLOCK 2>/dev/null || true; iptables -F UPR_PROXY_BLOCK 2>/dev/null || true; iptables -X UPR_PROXY_BLOCK 2>/dev/null || true; ip6tables -t nat -D OUTPUT -j UPR_PROXY_V6 2>/dev/null || true; ip6tables -t nat -F UPR_PROXY_V6 2>/dev/null || true; ip6tables -t nat -X UPR_PROXY_V6 2>/dev/null || true; ip6tables -D OUTPUT -j UPR_PROXY_BLOCK_V6 2>/dev/null || true; ip6tables -F UPR_PROXY_BLOCK_V6 2>/dev/null || true; ip6tables -X UPR_PROXY_BLOCK_V6 2>/dev/null || true'
+```
+
+Y si el proxy del sistema queda activo:
+
+```sh
+gsettings reset org.gnome.system.proxy mode
+```
+
+## Registro y «Acerca de»
+
+- [ ] «Registro» abre el panel superpuesto con los mensajes de la sesión.
+- [ ] «Copiar» copia el registro al portapapeles.
+- [ ] El registro no se guarda en disco.
+- [ ] «Acerca de» abre el diálogo con el logotipo y la atribución de Slint.
+- [ ] No se muestra ni guarda la contraseña en el registro.
+
+## Presupuesto
+
+- [ ] Tamaño de `upr-proxy-desktop` menor de 12 MB.
+- [ ] RAM en reposo menor de 100 MB.
+- [ ] Arranque menor de 1 s hasta ver la ventana.
+- [ ] CPU en reposo cerca de 0 % (sin tráfico).
+
+## Red real
+
+- [ ] Conectado a la red de la UPR (`10.2.x.x`): el portal inicia sesión y el
+      proxy navega.
+- [ ] Fuera de la red de la UPR: mensaje de error claro para el usuario.
+
+## Anotar
+
+Para cada equipo, guardar:
+
+- Distro, versión del kernel, escritorio y sesión (X11 o Wayland).
+- Tamaño del ejecutable, RAM y CPU en reposo, tiempo de arranque.
+- Capturas de: sin conexión, conectado, error, registro, «Acerca de» y
+  bandeja.
+- Cualquier fallo con el mensaje exacto y los pasos para reproducirlo.
+
+## Renderizado por software
+
+Si la ventana no se dibuja en un equipo con tarjeta gráfica antigua o máquina
+virtual, probar con la variable de entorno `SLINT_BACKEND=winit-software`.
