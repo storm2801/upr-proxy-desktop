@@ -3,6 +3,25 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Versionado semántico independiente del repositorio Android.
 
+## [0.5.0] - 2026-12-17
+
+### Cambiado
+
+- Rediseño completo de la interfaz Slint con estética bento oscura: fondo
+  Rich Black con cuadrícula tenue y halos radiales, tarjetas con gradiente
+  profundo y borde mint, acento Caribbean Green y tarjeta hero que se ilumina
+  al conectar. Los estados de reposo, procesando, conectado y error tienen
+  orbe y acentos propios.
+- Tipografía Outfit embebida (licencia OFL, incluida en el repositorio) en
+  pesos Regular, Medium, SemiBold y Bold.
+- Overlays de registro y «Acerca de» adaptados al tema oscuro, con la
+  atribución de Slint (`AboutSlint`).
+- Animaciones ligeras: transición de estado del orbe, pulso al conectar, barra
+  de progreso indeterminada y deriva lenta de los halos. Se pausan cuando la
+  ventana está oculta o minimizada.
+- La fila de acciones rápidas (Probar, Portal, Intranet) se integra en la
+  tarjeta de conexión y el registro pasa a la cabecera.
+
 ## [0.4.0] - 2026-12-17
 
 ### Añadido
