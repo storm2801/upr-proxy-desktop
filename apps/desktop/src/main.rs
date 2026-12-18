@@ -156,6 +156,7 @@ fn main() -> Result<(), slint::PlatformError> {
         let core = core.borrow();
         ui.set_user(core.user.clone().into());
         ui.set_password(core.password.clone().into());
+        ui.set_password_mask(mask_password(&core.password).into());
         ui.set_upstream_host(core.upstream_host.clone().into());
         ui.set_upstream_port(core.upstream_port.clone().into());
         ui.set_use_system_proxy(core.use_system_proxy);
@@ -311,6 +312,16 @@ fn main() -> Result<(), slint::PlatformError> {
                 core.borrow_mut().fail(error);
             }
             sync_all();
+        });
+    }
+    {
+        let window_weak = window.as_weak();
+        window.on_password_edited(move |value| {
+            if let Some(window) = window_weak.upgrade() {
+                window
+                    .global::<UiState>()
+                    .set_password_mask(mask_password(&value).into());
+            }
         });
     }
     {
@@ -623,6 +634,11 @@ fn open_url(url: &str) -> Result<(), String> {
         .spawn()
         .map(|_| ())
         .map_err(|error| format!("No se pudo abrir el navegador: {error}"))
+}
+
+/// Sustituye cada carácter de la contraseña por un asterisco para mostrarla.
+fn mask_password(password: &str) -> String {
+    "*".repeat(password.chars().count())
 }
 
 fn format_bytes(bytes: u64) -> String {

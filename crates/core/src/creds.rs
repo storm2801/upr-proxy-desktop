@@ -39,6 +39,12 @@ pub fn save(credentials: &Credentials) -> Result<(), CredError> {
 
 /// Carga las credenciales guardadas. `None` si todavía no hay ninguna.
 pub fn load() -> Result<Option<Credentials>, CredError> {
+    // Las capturas automáticas de depuración no deben tocar el llavero real.
+    #[cfg(debug_assertions)]
+    if std::env::var_os("UPR_PROXY_SCREENSHOT").is_some() {
+        return Ok(None);
+    }
+
     let entry = keyring::Entry::new(SERVICE, ACCOUNT)?;
     match entry.get_password() {
         Ok(raw) => {
