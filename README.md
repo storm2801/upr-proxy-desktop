@@ -584,9 +584,15 @@ calcula `SHA256SUMS.txt` y publica la release en GitHub.
   utilidades. La CI compila en macOS, Ubuntu, Windows x64 e i686.
 - **Presupuesto de recursos:** comprobado en macOS con la app de depuración
   usando upstream simulado (sin tocar proxy del sistema ni preferencias).
+- **Red del campus en macOS:** probada con la release `0.5.3` en la red de la
+  UPR (conexión, prueba del proxy, proxy local `127.0.0.1:8081`, captura
+  transparente, proxy del sistema y copia del registro). Resultados en
+  [docs/VALIDACION-CAMPUS.md](docs/VALIDACION-CAMPUS.md).
 - **Pendiente de validación real:** interfaz y captura transparente en Windows
-  10/11 x64 y x86, y pruebas con la red del campus. Las listas de comprobación
-  están en [docs/VALIDACION-WINDOWS.md](docs/VALIDACION-WINDOWS.md) y
+  10/11 x64 y x86, y en Linux x86_64; y el resto de pruebas de la red del
+  campus. Las listas de comprobación están en
+  [docs/VALIDACION-WINDOWS.md](docs/VALIDACION-WINDOWS.md),
+  [docs/VALIDACION-LINUX.md](docs/VALIDACION-LINUX.md) y
   [docs/VALIDACION-CAMPUS.md](docs/VALIDACION-CAMPUS.md).
 
 Para pruebas seguras: usa el upstream simulado cuando sea posible, no cambies
