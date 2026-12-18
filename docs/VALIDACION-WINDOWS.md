@@ -1,6 +1,6 @@
 # Lista de comprobación · Windows
 
-Prueba manual para la versión `0.5.3` (interfaz Slint). Se prueba en
+Prueba manual para la versión `0.5.4` (interfaz Slint). Se prueba en
 Windows 10 y Windows 11, en 64 bits (`x64`) y 32 bits (`x86`).
 
 ## Paquetes
@@ -12,8 +12,8 @@ Windows 10 y Windows 11, en 64 bits (`x64`) y 32 bits (`x86`).
 
 ## Arranque y ventana
 
-- [ ] La ventana abre con marco nativo y título «UPR Proxy 0.5.3».
-- [ ] El pie muestra «UPR Proxy Desktop · Windows · versión 0.5.3», sin
+- [ ] La ventana abre con marco nativo y título «UPR Proxy 0.5.4».
+- [ ] El pie muestra «UPR Proxy Desktop · Windows · versión 0.5.4», sin
       nombres personales.
 - [ ] La interfaz entra en 1040×820 y se puede desplazar si la ventana es más
       pequeña.
@@ -45,6 +45,8 @@ Windows 10 y Windows 11, en 64 bits (`x64`) y 32 bits (`x86`).
 - [ ] «Desconectar» restaura la configuración de proxy del sistema anterior.
 - [ ] Cerrar la ventana con «Cerrar a la bandeja» activado deja la app en la
       bandeja del sistema.
+- [ ] La bandeja muestra solo el logo (sin texto): gris con insignia «X» sin conexión
+      y verde con marca de verificación al conectar.
 - [ ] El menú de la bandeja permite abrir, conectar/desconectar, iniciar sesión
       en el portal y salir.
 - [ ] «Salir» desde la bandeja cierra la app y restaura el proxy del sistema.

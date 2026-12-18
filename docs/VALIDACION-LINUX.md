@@ -1,12 +1,12 @@
 # Lista de comprobación · Linux
 
-Prueba manual para la versión `0.5.3` (interfaz Slint). Se prueba en Linux
+Prueba manual para la versión `0.5.4` (interfaz Slint). Se prueba en Linux
 x86_64 con escritorio gráfico (X11 y Wayland si es posible), en una distro
 Debian/Ubuntu y en otra con el paquete portable.
 
 ## Paquetes
 
-- `upr-proxy-desktop_0.5.3_amd64.deb`: instalador para Debian/Ubuntu, compilado
+- `upr-proxy-desktop_0.5.4_amd64.deb`: instalador para Debian/Ubuntu, compilado
   en Ubuntu 22.04 (glibc 2.35). Depende de `libdbus-1-3`, `libfontconfig1` y
   `libgcc-s1`.
 - `upr-proxy-desktop-linux-x86_64.tar.gz`: portable con `install.sh` para
@@ -14,18 +14,18 @@ Debian/Ubuntu y en otra con el paquete portable.
 
 ## Instalación
 
-- [ ] `sudo apt install ./upr-proxy-desktop_0.5.3_amd64.deb` termina sin
+- [ ] `sudo apt install ./upr-proxy-desktop_0.5.4_amd64.deb` termina sin
       errores de dependencias.
 - [ ] Aparece el lanzador **UPR Proxy** en el menú de aplicaciones con su icono.
 - [ ] En el `tar.gz`, `./install.sh` deja los binarios en `~/.local/bin` y el
       lanzador en `~/.local/share/applications`.
-- [ ] `upr-proxy-desktop --version` muestra `UPR Proxy Desktop 0.5.3`.
+- [ ] `upr-proxy-desktop --version` muestra `UPR Proxy Desktop 0.5.4`.
 - [ ] `upr-proxy-cli --help` muestra la ayuda.
 
 ## Arranque y ventana
 
-- [ ] La ventana abre con marco nativo y título «UPR Proxy 0.5.3».
-- [ ] El pie muestra «UPR Proxy Desktop · Linux · versión 0.5.3», sin nombres
+- [ ] La ventana abre con marco nativo y título «UPR Proxy 0.5.4».
+- [ ] El pie muestra «UPR Proxy Desktop · Linux · versión 0.5.4», sin nombres
       personales.
 - [ ] La interfaz entra en 1040×820 y se puede desplazar si la ventana es más
       pequeña.
@@ -59,6 +59,8 @@ Debian/Ubuntu y en otra con el paquete portable.
 - [ ] «Desconectar» restaura la configuración de proxy anterior.
 - [ ] Cerrar la ventana con «Cerrar a la bandeja» activado deja la app en la
       bandeja del sistema. En GNOME puede requerir la extensión *AppIndicator*.
+- [ ] La bandeja muestra solo el logo (sin texto): gris con insignia «X» sin conexión
+      y verde con marca de verificación al conectar.
 - [ ] El menú de la bandeja permite abrir, conectar/desconectar, iniciar sesión
       en el portal y salir.
 - [ ] «Salir» desde la bandeja cierra la app y restaura el proxy del sistema.
