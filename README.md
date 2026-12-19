@@ -1,11 +1,6 @@
 <div align="center">
 
-<img src="docs/assets/logo.png" alt="Logo de UPR Proxy Desktop" width="112">
-
-# UPR Proxy Desktop
-
-**Tu red universitaria, sin fricción.**<br>
-Proxy local para la red de la Universidad de Pinar del Río (UPR), escrito en Rust y con interfaz Slint.
+<img src="docs/assets/banner.svg" alt="UPR Proxy Desktop: tu red universitaria, sin fricción" width="100%">
 
 <br>
 
