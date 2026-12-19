@@ -161,3 +161,21 @@ sistema ni `prefs.json`).
 | Estado conectado | OK: icono verde con marca de verificación |
 | Tooltip | OK: «UPR Proxy · Conectado» / «UPR Proxy · Desconectado» |
 | Tamaño y alineación | OK: mismo tamaño visual que los iconos del sistema |
+
+## Resultados · macOS `1.0.0` (2026-12-19)
+
+Validación visual de la interfaz `1.0.0` con upstream simulado en
+`127.0.0.1:18080` y un `HOME` temporal, sin tocar el proxy del sistema ni el
+`prefs.json` real. Las capturas finales están en
+`docs/assets/screenshots/` y la demostración animada en
+`docs/assets/demo.gif`.
+
+| Comprobación | Resultado |
+| --- | --- |
+| Tema oscuro y claro | OK: inicio, conectado, «Acerca de» y tema claro revisados visualmente |
+| Ondas de fondo y orbe | OK: movimiento continuo en reposo y pausa con la ventana oculta o minimizada |
+| Onda de conexión | OK: nace detrás del botón, recorre la tarjeta y se desvanece al completar la transición verde |
+| «Acerca de» | OK: modal compacto con creadores enlazados, enlace al repositorio, atribución de Slint y botón «Cerrar» |
+| Instalador Linux | OK: `scripts/install-linux.sh --local` verificado con paquete simulado, SHA-256 y prefijo temporal |
+| Calidad | OK: `cargo fmt --all --check`, `cargo clippy --locked --workspace --all-targets -- -D warnings`, `cargo test --locked --workspace` y build release `1.0.0` |
+| Red del campus | Sin acceso a la red UPR real durante esta revisión; pendiente de repetir la prueba de campus con `1.0.0` |
