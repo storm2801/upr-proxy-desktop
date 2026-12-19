@@ -14,6 +14,9 @@ mod logging;
 slint::include_modules!();
 
 const INTRANET_URL: &str = "http://intranet.upr.edu.cu/";
+const REPO_URL: &str = "https://github.com/storm2801/upr-proxy-desktop";
+const HECTOR_URL: &str = "https://github.com/storm2801";
+const MARCEL_URL: &str = "https://github.com/m4rc3lex";
 
 const HELP: &str = "\
 UPR Proxy Desktop
@@ -301,6 +304,21 @@ fn main() -> Result<(), slint::PlatformError> {
             }
         });
     }
+    window.on_open_repository(move || {
+        if let Err(error) = open_url(REPO_URL) {
+            tracing::warn!(%error, "no se pudo abrir el repositorio");
+        }
+    });
+    window.on_open_hector(move || {
+        if let Err(error) = open_url(HECTOR_URL) {
+            tracing::warn!(%error, "no se pudo abrir el perfil de Héctor");
+        }
+    });
+    window.on_open_marcel(move || {
+        if let Err(error) = open_url(MARCEL_URL) {
+            tracing::warn!(%error, "no se pudo abrir el perfil de Marcel");
+        }
+    });
     {
         let window_weak = window.as_weak();
         let core = core.clone();
@@ -499,7 +517,6 @@ fn main() -> Result<(), slint::PlatformError> {
     let _screenshot_timer = schedule_screenshot(&window);
     #[cfg(debug_assertions)]
     let _autoclose_timer = schedule_autoclose(&window, &core, &tray);
-
     slint::run_event_loop()?;
     core.borrow_mut().shutdown();
     Ok(())

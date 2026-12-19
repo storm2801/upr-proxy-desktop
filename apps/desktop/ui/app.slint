@@ -114,6 +114,14 @@ export global Theme {
     out property <color> pill-lit-border: light ? #00b56a66 : #00df8159;
     out property <color> red-text: light ? #b42318 : #ffb4aa;
 
+    // Ondas de la tarjeta hero.
+    out property <color> wave-a: light ? #00a86b20 : #00df8126;
+    out property <color> wave-a-fade: light ? #00a86b00 : #00df8100;
+    out property <color> wave-b: light ? #2cc2951c : #2cc29522;
+    out property <color> wave-b-fade: light ? #2cc29500 : #2cc29500;
+    out property <color> wave-line: light ? #0b8f6828 : #2cc2952b;
+    out property <color> wave-line-soft: light ? #0b8f6814 : #2cc29517;
+
     // Capas modales.
     out property <color> overlay: light ? #0b2a2566 : #000c0bb8;
 }
@@ -536,6 +544,90 @@ component GridBackdrop inherits Rectangle {
     }
 }
 
+// Enlace al repositorio en la tarjeta «Acerca de».
+component AboutRepoLink inherits Rectangle {
+    callback clicked();
+
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    background: touch.has-hover ? Theme.accent-bg : Theme.ghost-bg;
+    border-width: 1px;
+    border-color: touch.has-hover ? Theme.accent-border : Theme.ghost-border;
+    animate background { duration: 200ms; easing: ease-out; }
+    animate border-color { duration: 200ms; easing: ease-out; }
+
+    Image {
+        source: @image-url("../assets/github.svg");
+        width: 17px;
+        height: 17px;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        colorize: Theme.text-soft;
+    }
+
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+        mouse-cursor: pointer;
+    }
+}
+
+// Fila de creador con enlace directo al perfil de GitHub.
+component CreatorRow inherits Rectangle {
+    in property <string> name;
+    in property <string> handle;
+    in property <string> role;
+    callback clicked();
+
+    height: 48px;
+    border-radius: 8px;
+    background: touch.has-hover ? Theme.accent-bg : transparent;
+    animate background { duration: 200ms; easing: ease-out; }
+
+    HorizontalLayout {
+        width: parent.width;
+        padding-left: 8px;
+        padding-right: 10px;
+        spacing: 8px;
+
+        VerticalLayout {
+            alignment: center;
+            spacing: 1px;
+            horizontal-stretch: 1;
+
+            Text {
+                text: root.name;
+                color: Theme.text;
+                font-size: 12.2px;
+                font-weight: 600;
+                horizontal-alignment: left;
+                width: 100%;
+            }
+            Text {
+                text: root.handle;
+                color: Theme.accent-text;
+                font-size: 10.4px;
+                font-weight: 500;
+                horizontal-alignment: left;
+                width: 100%;
+            }
+        }
+
+        Text {
+            text: root.role;
+            color: Theme.text-hint;
+            font-size: 10.2px;
+            font-weight: 400;
+            vertical-alignment: TextVerticalAlignment.center;
+        }
+    }
+
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+        mouse-cursor: pointer;
+    }
+}
+
 export component AppWindow inherits Window {
     title: "UPR Proxy " + UiState.version;
     width: 1060px;
@@ -552,6 +644,18 @@ export component AppWindow inherits Window {
     private property <bool> bg-phase: false;
     private property <bool> pulse-phase: false;
     private property <bool> busy-phase: false;
+    private property <bool> wave-phase: false;
+    private property <bool> wave-drift: false;
+    private property <bool> wave-ready: false;
+    private property <bool> wave-drift-ready: false;
+    // 0: reposo, 1: onda lista, 2: onda expandiéndose por la tarjeta.
+    private property <int> connect-step: 0;
+    // Progreso manual de la onda de conexión (0 a 1) para controlar su ritmo.
+    private property <float> wave-progress: 0.0;
+    private property <bool> wave-active: false;
+    private property <float> wave-inv: 1.0 - root.wave-progress;
+    private property <length> wave-diameter: 52px + (1500px - 52px) * (1.0 - root.wave-inv * root.wave-inv * root.wave-inv);
+    private property <float> wave-fade: root.wave-progress > 0.72 ? (1.0 - root.wave-progress) / 0.28 : 1.0;
 
     callback connect();
     callback disconnect();
@@ -568,6 +672,23 @@ export component AppWindow inherits Window {
     callback tray-toggle();
     callback tray-portal();
     callback tray-quit();
+    callback open-repository();
+    callback open-hector();
+    callback open-marcel();
+
+    // La onda de conexión solo se dispara al pasar de desconectado a conectado.
+    changed lit => {
+        if (root.lit) {
+            if (UiState.animations-active) {
+                root.wave-active = false;
+                root.wave-progress = 0.0;
+                root.connect-step = 1;
+            }
+        } else {
+            root.connect-step = 0;
+            root.wave-active = false;
+        }
+    }
 
     // Los widgets estándar (ScrollView, AboutSlint) siguen el tema activo.
     private property <bool> light-active: Theme.light;
@@ -826,13 +947,71 @@ export component AppWindow inherits Window {
                         animate background { duration: 320ms; easing: ease-in-out; }
                         animate border-color { duration: 500ms; easing: ease-out; }
 
-                    // Iluminación de la tarjeta al conectar.
+                    // Onda ambiental: resplandor suave que recorre la tarjeta.
+                    Rectangle {
+                        x: root.wave-phase ? -190px : -50px;
+                        y: root.wave-phase ? -30px : 40px;
+                        width: 540px;
+                        height: 540px;
+                        border-radius: 270px;
+                        background: @radial-gradient(circle, (root.lit ? #ffffff24 : Theme.wave-a) 0%, (root.lit ? #ffffff00 : Theme.wave-a-fade) 68%);
+                        opacity: root.failed ? 0.35 : 1.0;
+                        animate x { duration: 7000ms; easing: ease-in-out; }
+                        animate y { duration: 7000ms; easing: ease-in-out; }
+                        animate opacity { duration: 450ms; easing: ease-out; }
+                    }
+
+                    // Onda ambiental: segundo resplandor, más lento y desplazado.
+                    Rectangle {
+                        x: root.wave-drift ? 130px : -10px;
+                        y: root.wave-drift ? 70px : 170px;
+                        width: 500px;
+                        height: 500px;
+                        border-radius: 250px;
+                        background: @radial-gradient(circle, (root.lit ? #ffffff1c : Theme.wave-b) 0%, (root.lit ? #ffffff00 : Theme.wave-b-fade) 68%);
+                        opacity: root.failed ? 0.35 : 1.0;
+                        animate x { duration: 9000ms; easing: ease-in-out; }
+                        animate y { duration: 9000ms; easing: ease-in-out; }
+                        animate opacity { duration: 450ms; easing: ease-out; }
+                    }
+
+                    // Contorno curvo inferior que acompaña a la onda.
+                    Rectangle {
+                        x: root.wave-phase ? -300px : -170px;
+                        y: root.wave-phase ? parent.height * 0.6 : parent.height * 0.7;
+                        width: 760px;
+                        height: 380px;
+                        border-radius: 190px;
+                        border-width: 1px;
+                        border-color: root.lit ? #ffffff26 : Theme.wave-line;
+                        background: transparent;
+                        animate x { duration: 7000ms; easing: ease-in-out; }
+                        animate y { duration: 7000ms; easing: ease-in-out; }
+                        animate border-color { duration: 700ms; easing: ease-in-out; }
+                    }
+
+                    // Contorno curvo superior, muy tenue.
+                    Rectangle {
+                        x: root.wave-drift ? -90px : 40px;
+                        y: root.wave-drift ? parent.height * 0.02 : parent.height * 0.12;
+                        width: 700px;
+                        height: 350px;
+                        border-radius: 175px;
+                        border-width: 1px;
+                        border-color: root.lit ? #ffffff1a : Theme.wave-line-soft;
+                        background: transparent;
+                        animate x { duration: 9000ms; easing: ease-in-out; }
+                        animate y { duration: 9000ms; easing: ease-in-out; }
+                        animate border-color { duration: 700ms; easing: ease-in-out; }
+                    }
+
+                    // Iluminación conectada: fundido verde de la tarjeta.
                     Rectangle {
                         width: 100%;
                         height: 100%;
                         background: @linear-gradient(125deg, #00c978 0%, #00df81 28%, #2cc295 62%, #8ff0d2 100%);
                         opacity: root.lit ? 1.0 : 0.0;
-                        animate opacity { duration: 600ms; easing: ease-in-out; }
+                        animate opacity { duration: root.lit ? 520ms : 380ms; easing: ease-out; }
                     }
 
                     // Resplandor diagonal de la tarjeta iluminada.
@@ -844,7 +1023,7 @@ export component AppWindow inherits Window {
                         border-radius: 215px;
                         background: @radial-gradient(circle, #ffffff73 0%, #ffffff1f 42%, #ffffff00 70%);
                         opacity: root.lit ? 1.0 : 0.0;
-                        animate opacity { duration: 650ms; easing: ease-in-out; }
+                        animate opacity { duration: 900ms; easing: ease-in-out; }
                     }
 
                     // Resplandor verde en reposo.
@@ -896,6 +1075,17 @@ export component AppWindow inherits Window {
                         drop-shadow-blur: 26px;
                         drop-shadow-color: #00df8199;
                         animate opacity { duration: 500ms; easing: ease-out; }
+                    }
+
+                    // Onda de conexión: aro luminoso que nace detrás del botón Conectar.
+                    Rectangle {
+                        x: (parent.width - self.width) / 2;
+                        y: parent.height - 36px - self.height / 2;
+                        width: root.wave-diameter;
+                        height: self.width;
+                        border-radius: self.width / 2;
+                        background: @radial-gradient(circle, #ffffff1c 0%, #ffffff0d 40%, #ffffff00 66%, #ffffff7a 74%, #ffffff00 83%);
+                        opacity: root.wave-active ? root.wave-fade : 0.0;
                     }
 
                     // Contenido de la tarjeta hero.
@@ -997,7 +1187,7 @@ export component AppWindow inherits Window {
                                 width: 220px;
                                 height: 220px;
                                 border-radius: 110px;
-                                background: @radial-gradient(circle, #00df814d 0%, #00df8100 68%);
+                                background: @radial-gradient(circle, #2fa98c45 0%, #2fa98c00 68%);
                                 opacity: root.lit ? 0.0 : (root.failed ? 0.0 : 1.0);
                                 animate opacity { duration: 450ms; easing: ease-out; }
                             }
@@ -1032,7 +1222,7 @@ export component AppWindow inherits Window {
                                 border-width: 1px;
                                 border-color: root.failed ? #ff6b5e66
                                     : root.lit ? #021b1a30
-                                    : #2cc2954d;
+                                    : #2cc29542;
                                 background: transparent;
                                 animate border-color { duration: 400ms; easing: ease-out; }
                             }
@@ -1066,26 +1256,26 @@ export component AppWindow inherits Window {
                                 height: root.orb-size;
                                 border-radius: root.orb-size / 2;
                                 border-width: 1px;
-                                border-color: root.lit ? #00df8173 : #ffffff26;
+                                border-color: root.lit ? #ffffff59 : #ffffff26;
                                 clip: true;
                                 animate width { duration: 550ms; easing: ease-out; }
                                 animate height { duration: 550ms; easing: ease-out; }
                                 animate border-radius { duration: 550ms; easing: ease-out; }
                                 animate border-color { duration: 400ms; easing: ease-out; }
 
-                                // Estado en reposo / procesando.
+                                // Estado en reposo / procesando: verde apagado y opaco.
                                 Rectangle {
                                     width: 100%;
                                     height: 100%;
-                                    background: @linear-gradient(145deg, #48d8ab 0%, #2cc295 38%, #095e44 100%);
+                                    background: @linear-gradient(145deg, #4a8a76 0%, #235b4d 45%, #0e342c 100%);
                                     opacity: root.lit ? 0.0 : (root.failed ? 0.0 : 1.0);
                                     animate opacity { duration: 400ms; easing: ease-out; }
                                 }
-                                // Estado conectado.
+                                // Estado conectado: verde luminoso de marca.
                                 Rectangle {
                                     width: 100%;
                                     height: 100%;
-                                    background: @linear-gradient(145deg, #0b453a 0%, #032221 55%, #021b1a 100%);
+                                    background: @linear-gradient(145deg, #35e3a5 0%, #0fa875 45%, #087452 100%);
                                     opacity: root.lit ? 1.0 : 0.0;
                                     animate opacity { duration: 500ms; easing: ease-out; }
                                 }
@@ -1106,7 +1296,7 @@ export component AppWindow inherits Window {
                                     height: 15px;
                                     border-radius: 12px;
                                     background: #ffffff;
-                                    opacity: root.lit ? 0.07 : 0.2;
+                                    opacity: root.failed ? 0.2 : root.lit ? 0.28 : 0.12;
                                     animate opacity { duration: 400ms; easing: ease-out; }
                                 }
 
@@ -1117,7 +1307,7 @@ export component AppWindow inherits Window {
                                     x: (parent.width - self.width) / 2;
                                     y: (parent.height - self.height) / 2;
                                     image-fit: contain;
-                                    colorize: root.lit ? P.caribbean : P.white;
+                                    colorize: P.white;
                                 }
                             }
                         }
@@ -1709,11 +1899,11 @@ export component AppWindow inherits Window {
         }
 
         Rectangle {
-            width: 440px;
+            width: 460px;
             height: about-content.preferred-height + 44px;
             x: (parent.width - self.width) / 2;
             y: (parent.height - self.height) / 2;
-            border-radius: 22px;
+            border-radius: 14px;
             background: @linear-gradient(160deg, Theme.modal-top 0%, Theme.modal-mid 45%, Theme.modal-bottom 100%);
             border-width: 1px;
             border-color: Theme.border-strong;
@@ -1731,9 +1921,9 @@ export component AppWindow inherits Window {
             }
 
             about-content := VerticalLayout {
-                x: 22px;
-                y: 22px;
-                width: parent.width - 44px;
+                x: 24px;
+                y: 24px;
+                width: parent.width - 48px;
                 spacing: 10px;
                 alignment: start;
 
@@ -1743,7 +1933,7 @@ export component AppWindow inherits Window {
                     Rectangle {
                         width: 46px;
                         height: 46px;
-                        border-radius: 14px;
+                        border-radius: 10px;
                         background: @linear-gradient(145deg, #00df81 0%, #2cc295 100%);
 
                         Image {
@@ -1790,30 +1980,76 @@ export component AppWindow inherits Window {
                     background: Theme.border-soft;
                 }
 
-                Rectangle {
-                    width: 100%;
-                    height: 152px;
-                    border-radius: 14px;
-                    background: Theme.panel-soft;
-                    border-width: 1px;
-                    border-color: Theme.border-soft;
+                Text {
+                    text: "CREADORES";
+                    color: Theme.text-hint;
+                    font-size: 9.2px;
+                    font-weight: 600;
+                    letter-spacing: 1.2px;
+                }
 
-                    slint-about := AboutSlint {
-                        x: (parent.width - self.width) / 2;
-                        y: 10px;
-                        width: 240px;
-                        height: 132px;
+                VerticalLayout {
+                    width: 100%;
+                    spacing: 2px;
+
+                    CreatorRow {
+                        name: "Héctor Manuel";
+                        handle: "@storm2801";
+                        role: "Idea y desarrollo";
+                        clicked => { root.open-hector(); }
+                    }
+                    CreatorRow {
+                        name: "Marcel";
+                        handle: "@m4rc3lex";
+                        role: "Colaborador de Linux";
+                        clicked => { root.open-marcel(); }
                     }
                 }
 
-                ActionButton {
-                    label: "Cerrar";
-                    kind: "primary";
+                Rectangle {
+                    height: 1px;
                     width: 100%;
-                    height: 40px;
-                    radius: 12px;
-                    font-size: 13px;
-                    clicked => { UiState.about-open = false; }
+                    background: Theme.border-soft;
+                }
+
+                HorizontalLayout {
+                    width: 100%;
+                    alignment: center;
+
+                    slint-about := AboutSlint {
+                        width: 164px;
+                        height: 90px;
+                    }
+                }
+
+                Rectangle {
+                    height: 1px;
+                    width: 100%;
+                    background: Theme.border-soft;
+                }
+
+                HorizontalLayout {
+                    width: 100%;
+                    height: 34px;
+                    spacing: 10px;
+
+                    AboutRepoLink {
+                        clicked => { root.open-repository(); }
+                    }
+
+                    Rectangle {
+                        horizontal-stretch: 1;
+                    }
+
+                    ActionButton {
+                        label: "Cerrar";
+                        kind: "primary";
+                        width: 104px;
+                        height: 34px;
+                        radius: 9px;
+                        font-size: 12px;
+                        clicked => { UiState.about-open = false; }
+                    }
                 }
             }
         }
@@ -1826,6 +2062,56 @@ export component AppWindow inherits Window {
         interval: 14000ms;
         running: UiState.animations-active;
         triggered => { root.bg-phase = !root.bg-phase; }
+    }
+
+    // Arranque inmediato y deriva lenta de las ondas de la tarjeta hero.
+    Timer {
+        interval: 180ms;
+        running: UiState.animations-active && !root.wave-ready;
+        triggered => {
+            root.wave-phase = true;
+            root.wave-ready = true;
+        }
+    }
+    Timer {
+        interval: 7000ms;
+        running: UiState.animations-active && root.wave-ready;
+        triggered => { root.wave-phase = !root.wave-phase; }
+    }
+    Timer {
+        interval: 320ms;
+        running: UiState.animations-active && !root.wave-drift-ready;
+        triggered => {
+            root.wave-drift = true;
+            root.wave-drift-ready = true;
+        }
+    }
+    Timer {
+        interval: 9000ms;
+        running: UiState.animations-active && root.wave-drift-ready;
+        triggered => { root.wave-drift = !root.wave-drift; }
+    }
+
+    // Arranque y avance de la onda de conexión.
+    Timer {
+        interval: 30ms;
+        running: root.connect-step == 1 && !root.wave-active;
+        triggered => {
+            root.connect-step = 2;
+            root.wave-progress = 0.0;
+            root.wave-active = true;
+        }
+    }
+    Timer {
+        interval: 33ms;
+        running: root.wave-active;
+        triggered => {
+            if (root.wave-progress >= 1.0) {
+                root.wave-active = false;
+            } else {
+                root.wave-progress = root.wave-progress + 0.0294118;
+            }
+        }
     }
 
     // Pulso del orbe mientras hay conexión.
