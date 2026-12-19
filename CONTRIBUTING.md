@@ -104,18 +104,28 @@ archivos de otros.
 La guía operativa completa es [`AGENTS.md`](AGENTS.md). Este archivo no duplica
 sus reglas.
 
-- Un **coordinador** recibe las órdenes por chat. No usa GitHub Issues como
-  cola de trabajo.
-- El coordinador crea workers OpenCode en worktrees de Orca: máximo **3
-  workers** y máximo **1 por zona**.
-- Cada worker usa una rama `agent/<zona>/<slug>`, toca solo su zona, ejecuta las
-  comprobaciones, hace push y abre un PR.
-- El coordinador revisa el diff, espera la CI y la guarda de zona, y fusiona con
-  squash un PR a la vez.
+- Todas las sesiones OpenCode son iguales (`worker`). No hay coordinador ni
+  reparto automático: el usuario escribe cada problema directamente en su
+  pestaña. No se usan GitHub Issues como cola de trabajo.
+- Máximo **4 pestañas activas**, una por zona (`core`, `desktop`, `platform`,
+  `integration`). Tareas de la misma zona van en serie y las dependientes no se
+  paralelizan.
+- Cada pestaña trabaja en su propio worktree de Orca y rama
+  `agent/<zona>/<slug>`, toca solo su zona, ejecuta las comprobaciones, hace
+  push y abre un PR.
+- Antes de editar, cada agente revisa `origin/main`, ramas `agent/*` y PRs
+  abiertos. Si detecta otra tarea en su zona o archivos solapados, se detiene y
+  lo indica.
+- El agente espera la CI y la guarda de zona; con todo en verde fusiona su propio
+  PR con squash y borra la rama remota. Si hay conflicto o fallo, se detiene y lo
+  reporta.
 - Las ramas humanas (`feat/*`, `fix/*`, `docs/*`, `linux/*` y `release/*`) siguen
   el flujo normal de PR.
 - Si una tarea cruza zonas, se divide en tareas dependientes o se ejecuta en
-  serie. Un worker nunca modifica otra zona.
+  serie. Un agente nunca modifica otra zona.
+- El modelo de las sesiones es `opencode/deepseek-v4.1-flash-free` (DeepSeek
+  V4.1 Flash 1214 Free), fijado en `.opencode/opencode.json`. No se usa
+  OmniRoute.
 
 ## Cómo contribuir (personas)
 
@@ -212,8 +222,9 @@ Atajos de depuración útiles (solo compilación debug):
 ## Estado de trabajo
 
 Esta tabla es un **registro histórico**. Las tareas activas no se anotan aquí ni
-se usan GitHub Issues como cola: el coordinador las reparte por chat y ramas
-`agent/<zona>/...`. Solo el coordinador actualiza esta tabla al cerrar un lote.
+se usan GitHub Issues como cola: cada agente trabaja en su propia pestaña y rama
+`agent/<zona>/...`. Solo se actualiza al cerrar una release o un lote importante
+de mantenimiento.
 
 Última actualización: 2026-12-19
 
