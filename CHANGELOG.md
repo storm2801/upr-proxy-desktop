@@ -3,6 +3,15 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Versionado semántico independiente del repositorio Android.
 
+## [1.0.1] - 2026-12-19
+
+### Cambiado
+
+- Icono de bandeja rehecho desde el logo de la app sin fondo: monocromo, con
+  insignia circular arriba a la derecha (check al conectar, X al desconectar) y
+  marca calada para que se vea la barra de menús. Incluye variantes para barra
+  clara y oscura, y respaldo con contorno para fondos desconocidos.
+
 ## [1.0.0] - 2026-12-19
 
 Primera versión estable de escritorio. La aplicación queda completa y validada
