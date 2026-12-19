@@ -40,6 +40,33 @@ limpias.
    `/Applications/Orca.app/Contents/Resources/bin/orca` y su guía versionada de
    orchestration (`skills get orchestration`). No reutilices el checkout `main`
    como worktree de worker.
+
+   Comando base, ajustando `<zona>`, `<slug>` y el archivo de spec:
+
+   ```sh
+   /Applications/Orca.app/Contents/Resources/bin/orca orchestration worker-start \
+     --environment local \
+     --spec-file <archivo-spec> \
+     --worktree new-child \
+     --name <zona>-<slug> \
+     --agent opencode \
+     --base-branch main \
+     --json
+   ```
+
+   Escribe el spec en un archivo temporal fuera del repositorio. El spec debe
+   empezar así:
+
+   ```text
+   Actúa como WORKER de UPR Proxy Desktop. Lee AGENTS.md y
+   .opencode/agents/worker.md. Zona: <zona>. Rama: agent/<zona>/<slug>.
+
+   Tarea: <tarea completa con alcance, aceptación y dependencias>
+   ```
+
+   Si `new-child` falla, usa `new-top-level` con
+   `--repo id:8369db07-2048-4ae4-bdec-96f56ff92536`. No reintentes a ciegas:
+   sigue la guía de recuperación de Orca.
 6. Si una tarea cruza zonas, divídela en tareas dependientes o ejecútalas en
    serie. Un worker nunca edita fuera de su zona.
 7. Cada worker trabaja en rama `agent/<zona>/<slug>`, ejecuta pruebas, hace push,
