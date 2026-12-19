@@ -14,7 +14,8 @@ Reglas:
 - Capturas y GIF se generan con datos de ejemplo:
   `proxy.upr.edu.cu:8080` y `ejemplo.user`. Nunca uses credenciales reales.
 - Durante trabajo concurrente no lances la app real, capturas ni pruebas de red.
-  Usa los atajos de depuración de `CONTRIBUTING.md` solo en tareas coordinadas.
+  Usa los atajos de depuración de `CONTRIBUTING.md` solo cuando no haya otras
+  pestañas activas.
 - No cambies proxy del sistema, VPN, rutas, llavero, `prefs.json` ni
   `/Applications/UPR Proxy.app`.
 

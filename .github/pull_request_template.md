@@ -42,7 +42,7 @@ Describe el problema y el cambio en 2-5 líneas.
 - [ ] No cambié VPN, rutas, proxy del sistema ni preferencias del usuario durante las pruebas.
 - [ ] Se mantienen los presupuestos de tamaño, RAM idle y CPU idle.
 - [ ] Si la rama es `agent/*`, el diff se limita a su zona.
-- [ ] Actualicé la tabla de coordinación solo si soy el coordinador.
+- [ ] Si la rama es `agent/*`, esperé CI y `agent-guard` en verde antes de fusionar con squash.
 
 ## Notas para revisión
 
