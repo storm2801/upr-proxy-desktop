@@ -21,16 +21,24 @@ Proxy local para la red de la Universidad de Pinar del Río (UPR), escrito en Ru
 
 ## Instalación rápida
 
-## Instalación rápida
-
 Descargas oficiales: [Releases · última versión](https://github.com/storm2801/upr-proxy-desktop/releases/latest).
 Cada release incluye `SHA256SUMS.txt` para verificar la integridad.
 
-| Plataforma | Instalación simplificada |
-| --- | --- |
-| **macOS 11+** (Apple Silicon e Intel) | `curl -fsSL https://raw.githubusercontent.com/storm2801/upr-proxy-desktop/main/scripts/install-macos.sh \| bash` |
-| **Windows 10/11** (x64 y x86) | Descarga [`UPR-Proxy-1.0.0-windows-setup.exe`](https://github.com/storm2801/upr-proxy-desktop/releases/download/desktop-v1.0.0/UPR-Proxy-1.0.0-windows-setup.exe) y ejecútalo. |
-| **Linux x86_64** | `curl -fsSL https://raw.githubusercontent.com/storm2801/upr-proxy-desktop/main/scripts/install-linux.sh \| bash` |
+### macOS 11+ (Apple Silicon e Intel)
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/storm2801/upr-proxy-desktop/main/scripts/install-macos.sh | bash
+```
+
+### Windows 10/11 (x64 y x86)
+
+Descarga [`UPR-Proxy-1.0.0-windows-setup.exe`](https://github.com/storm2801/upr-proxy-desktop/releases/download/desktop-v1.0.0/UPR-Proxy-1.0.0-windows-setup.exe) y ejecútalo.
+
+### Linux x86_64
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/storm2801/upr-proxy-desktop/main/scripts/install-linux.sh | bash
+```
 
 Los instaladores de macOS y Linux descargan la última release, verifican su
 SHA-256 y dejan la app lista sin pedir permisos de administrador. Más opciones
