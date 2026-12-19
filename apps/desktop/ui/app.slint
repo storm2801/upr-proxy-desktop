@@ -2135,9 +2135,25 @@ export component AppTray inherits SystemTrayIcon {
     // para que la bandeja muestre solo el logo. En Linux identifica la bandeja.
     in-out property <string> tray-title: "";
 
+    // El icono de bandeja es monocromo, sin fondo: blanco sobre barra oscura y
+    // negro sobre barra clara. Dentro de `SystemTrayIcon`, `Palette.color-scheme`
+    // resuelve al aspecto real de la barra de menús en macOS (y reacciona al
+    // cambiar de tema). En otras plataformas sigue el esquema del sistema; si es
+    // desconocido se usa el icono con contorno, visible en fondos claros y oscuros.
+    private property <bool> scheme-dark: Palette.color-scheme == ColorScheme.dark;
+    private property <bool> scheme-light: Palette.color-scheme == ColorScheme.light;
+
     icon: root.running
-        ? @image-url("icons/tray-connected.png")
-        : @image-url("icons/tray-disconnected.png");
+        ? (root.scheme-dark
+                ? @image-url("icons/tray-connected-on-dark.png")
+                : (root.scheme-light
+                        ? @image-url("icons/tray-connected-on-light.png")
+                        : @image-url("icons/tray-connected.png")))
+        : (root.scheme-dark
+                ? @image-url("icons/tray-disconnected-on-dark.png")
+                : (root.scheme-light
+                        ? @image-url("icons/tray-disconnected-on-light.png")
+                        : @image-url("icons/tray-disconnected.png")));
     tooltip: root.running ? "UPR Proxy · Conectado" : "UPR Proxy · Desconectado";
     title: root.tray-title;
 
