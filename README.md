@@ -1,6 +1,11 @@
 <div align="center">
 
-<img src="docs/assets/banner.svg" alt="UPR Proxy Desktop: tu red universitaria, sin fricción" width="100%">
+<img src="docs/assets/logo.png" alt="Logo de UPR Proxy Desktop" width="112">
+
+# UPR Proxy Desktop
+
+**Tu red universitaria, sin fricción.**<br>
+Proxy local para la red de la Universidad de Pinar del Río (UPR), escrito en Rust y con interfaz Slint.
 
 <br>
 
@@ -12,11 +17,29 @@
 [![UI Slint](https://img.shields.io/badge/UI-Slint-2379F4)](https://slint.dev)
 [![Plataformas](https://img.shields.io/badge/plataformas-macOS%20%7C%20Windows%20%7C%20Linux-2cc295)](#instalación)
 
-**Proxy local para la red de la Universidad de Pinar del Río (UPR), escrito en Rust y con interfaz Slint.**
-
 </div>
 
+## Instalación rápida
+
+## Instalación rápida
+
+Descargas oficiales: [Releases · última versión](https://github.com/storm2801/upr-proxy-desktop/releases/latest).
+Cada release incluye `SHA256SUMS.txt` para verificar la integridad.
+
+| Plataforma | Instalación simplificada |
+| --- | --- |
+| **macOS 11+** (Apple Silicon e Intel) | `curl -fsSL https://raw.githubusercontent.com/storm2801/upr-proxy-desktop/main/scripts/install-macos.sh \| bash` |
+| **Windows 10/11** (x64 y x86) | Descarga [`UPR-Proxy-1.0.0-windows-setup.exe`](https://github.com/storm2801/upr-proxy-desktop/releases/download/desktop-v1.0.0/UPR-Proxy-1.0.0-windows-setup.exe) y ejecútalo. |
+| **Linux x86_64** | `curl -fsSL https://raw.githubusercontent.com/storm2801/upr-proxy-desktop/main/scripts/install-linux.sh \| bash` |
+
+Los instaladores de macOS y Linux descargan la última release, verifican su
+SHA-256 y dejan la app lista sin pedir permisos de administrador. Más opciones
+(manual, DMG/PKG, `.deb`, portables y compilación desde el código) en
+[Instalación](#instalación).
+
 ## ¿Qué es?
+
+<img src="docs/assets/banner.svg" alt="UPR Proxy Desktop: tu red universitaria, sin fricción" width="100%">
 
 La red de la UPR obliga a salir por `proxy.upr.edu.cu:8080` con autenticación
 Basic del portal. Muchas herramientas (git, cargo, npm, algunas apps) no
@@ -33,6 +56,11 @@ lógica con la app Android original.
 > firmado se descarga desde sus
 > [Releases](https://github.com/storm2801/upr-proxy/releases/latest). Este
 > repositorio es solo la versión de escritorio.
+
+**Estado actual:** versión estable **1.0.0**. La aplicación de escritorio está
+completa y validada en macOS, Windows 10/11 (x64/x86) y Linux x86_64. El
+actualizador firmado queda para una versión posterior (ver
+[Validación](#validación)).
 
 ### Funciones principales
 
@@ -54,12 +82,29 @@ lógica con la app Android original.
 - Interfaz Slint con estética bento, **tema oscuro por defecto** y modo claro
   opcional con conmutador luna/sol en la cabecera, métricas en vivo, registro
   en memoria y diálogo «Acerca de».
+- **Animaciones ligeras**: halos y contornos de fondo, onda luminosa al
+  conectar, orbe con estados de color y transición verde de la tarjeta hero.
+  Se pausan cuando la ventana está oculta o minimizada.
 - Instaladores: **PKG/DMG/ZIP** en macOS, **Setup `.exe` y ZIP portables** en
-  Windows, **`.deb` y `.tar.gz`** en Linux.
+  Windows, **`.deb` y `.tar.gz`** en Linux, además de scripts de instalación
+  con un comando para macOS y Linux.
 
-> **Estado actual:** `0.5.4`. La aplicación de escritorio está completa y
-> validada en macOS, Windows 10/11 (x64/x86) y Linux x86_64; el actualizador
-> firmado queda para una versión posterior (ver [Validación](#validación)).
+## Tecnologías
+
+| Tecnología | Uso en el proyecto |
+| --- | --- |
+| **Rust 1.91+** (edición 2024) | Núcleo, app de escritorio, CLI y lógica de aplicación. Workspace de cuatro paquetes: `upr-proxy-core`, `upr-proxy-app`, `upr-proxy-desktop` y `upr-proxy-cli`. `unsafe_code` prohibido en el workspace (solo se permite en la llamada FFI mínima a WinINet). |
+| **Slint 1.19** | Interfaz declarativa (`apps/desktop/ui/app.slint`): renderizadores FemtoVG y software, `SystemTrayIcon`, `AboutSlint`, animaciones y temas claro/oscuro. |
+| **Outfit** (SIL OFL 1.1) | Tipografía embebida en la interfaz. |
+| **Tokio 1** | Runtime asíncrono multihilo para el proxy local, el upstream, el portal y la captura transparente. |
+| **Red y protocolos** | Servidor HTTP `CONNECT` + SOCKS5 propio sobre `tokio` y `socket2`; cliente upstream con Basic auth; `base64`; `getrandom` para testigos IPC; `reqwest` con `rustls-tls` en macOS/Linux y `native-tls` en Windows. |
+| **Captura transparente** | `tun` 0.8 + `netstack-smoltcp` 0.2 para el túnel TUN en macOS/Windows; **WinTun 0.14.1** (`wintun.dll`) en Windows; `windows-sys` para WinINet/WinSock/UAC; `libc` y `iptables`/`ip6tables` con `pkexec` en Linux. |
+| **Seguridad** | `keyring` 3 con Keychain (macOS), Credential Manager (Windows) y Secret Service (Linux). Sin credenciales en disco, logs ni línea de comandos. |
+| **Datos y CLI** | `serde` + `serde_json` para preferencias y protocolo del ayudante; `clap` 4 para la CLI; `tracing` + `tracing-subscriber` para registro solo en memoria. |
+| **Integración con el sistema** | `networksetup` (macOS), `gsettings`/KDE `kwriteconfig` (Linux), registro WinINET (Windows), LaunchAgent/`launchctl`, `.desktop` XDG y clave `Run` de Windows. |
+| **Empaquetado** | Bash (`bundle-macos.sh`, `install-macos.sh`, `install-linux.sh`, `package-linux.sh`), Swift (`make-icon.swift`), `pkgbuild`/`productsign`/`pkgutil`/`hdiutil`, Inno Setup 6, `dpkg-deb`, `tar`. |
+| **CI y release** | GitHub Actions: matriz Ubuntu/macOS/Windows, Windows i686, comprobación de versión, publicación de artefactos, `SHA256SUMS.txt` y notas de versión clasificadas. |
+| **Calidad** | `rustfmt`, `cargo clippy -- -D warnings`, pruebas con upstream falso local y presupuestos de tamaño/RAM/CPU. |
 
 ## Cómo funciona
 
@@ -116,7 +161,7 @@ Más detalle técnico en [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 ## Interfaz
 
 <div align="center">
-  <img src="docs/assets/demo.gif" alt="Demostración animada de la interfaz: inicio, conectado y acerca de" width="820">
+  <img src="docs/assets/demo.gif" alt="Demostración animada: inicio, onda de conexión, conectado, Acerca de y modo claro" width="820">
 </div>
 
 | Sin conexión (tema oscuro) | Conectado |
@@ -127,13 +172,14 @@ Más detalle técnico en [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | --- | --- |
 | ![Interfaz en modo claro](docs/assets/screenshots/claro.webp) | ![Interfaz en modo claro conectada](docs/assets/screenshots/claro-conectado.webp) |
 
-<div align="center">
-  <img src="docs/assets/screenshots/acerca-de.webp" alt="Diálogo Acerca de con la versión y atribución de Slint" width="70%">
-</div>
+| «Acerca de» (oscuro) | «Acerca de» (claro) |
+| --- | --- |
+| ![Diálogo Acerca de en tema oscuro](docs/assets/screenshots/acerca-de.webp) | ![Diálogo Acerca de en tema claro](docs/assets/screenshots/acerca-de-claro.webp) |
 
 La ventana está pensada como un panel de control:
 
-- **Tarjeta hero** con el estado actual, orbe animado y botón Conectar/Desconectar.
+- **Tarjeta hero** con el estado actual, orbe animado, botón Conectar/Desconectar
+  y onda luminosa al conectar.
 - **Conexión** con servidor, puerto, usuario, contraseña enmascarada con
   asteriscos, botón «Mostrar contraseña» y acciones rápidas **Probar**,
   **Portal** e **Intranet**.
@@ -142,6 +188,8 @@ La ventana está pensada como un panel de control:
   conectar, cerrar a la bandeja y arranque automático.
 - **Registro de la sesión** superpuesto, en memoria y sin escritura en disco.
 - **Bandeja del sistema** con Abrir, Conectar/Desconectar, Portal y Salir.
+- **«Acerca de»** minimalista: versión, creadores con enlace a sus perfiles de
+  GitHub, enlace al repositorio y atribución de Slint.
 - **Animaciones ligeras** pausadas cuando la ventana está oculta o minimizada.
 - Si la ventana baja de `1040×820`, el contenido se desplaza.
 
@@ -153,10 +201,10 @@ incluyen `SHA256SUMS.txt` para verificar la integridad.
 
 | Plataforma | Artefacto principal | Otros artefactos |
 | --- | --- | --- |
-| macOS 11+ (universal) | `UPR-Proxy-0.5.4-macos.zip` | `UPR-Proxy-0.5.4-macos.dmg`, `UPR-Proxy-0.5.4-macos.pkg` |
-| Windows 10/11 x64 | `UPR-Proxy-0.5.4-windows-setup.exe` | `upr-proxy-desktop-windows-x86_64.zip` |
-| Windows 10/11 x86 | `UPR-Proxy-0.5.4-windows-setup.exe` | `upr-proxy-desktop-windows-i686.zip` |
-| Linux x86_64 | `upr-proxy-desktop_0.5.4_amd64.deb` | `upr-proxy-desktop-linux-x86_64.tar.gz` |
+| macOS 11+ (universal) | `UPR-Proxy-1.0.0-macos.zip` | `UPR-Proxy-1.0.0-macos.dmg`, `UPR-Proxy-1.0.0-macos.pkg` |
+| Windows 10/11 x64 | `UPR-Proxy-1.0.0-windows-setup.exe` | `upr-proxy-desktop-windows-x86_64.zip` |
+| Windows 10/11 x86 | `UPR-Proxy-1.0.0-windows-setup.exe` | `upr-proxy-desktop-windows-i686.zip` |
+| Linux x86_64 | `upr-proxy-desktop_1.0.0_amd64.deb` | `upr-proxy-desktop-linux-x86_64.tar.gz` |
 
 ### macOS
 
@@ -182,10 +230,10 @@ en Launchpad/Spotlight y la abre. Opciones: `--local` para usar un ZIP de
 **Instalación manual con ZIP:**
 
 ```sh
-gh release download desktop-v0.5.4 --repo storm2801/upr-proxy-desktop \
-  --pattern UPR-Proxy-0.5.4-macos.zip --pattern SHA256SUMS.txt
+gh release download desktop-v1.0.0 --repo storm2801/upr-proxy-desktop \
+  --pattern UPR-Proxy-1.0.0-macos.zip --pattern SHA256SUMS.txt
 shasum -a 256 -c SHA256SUMS.txt --ignore-missing
-ditto -x -k UPR-Proxy-0.5.4-macos.zip /tmp/upr-unzip
+ditto -x -k UPR-Proxy-1.0.0-macos.zip /tmp/upr-unzip
 xattr -cr "/tmp/upr-unzip/UPR Proxy.app"
 ditto "/tmp/upr-unzip/UPR Proxy.app" "/Applications/UPR Proxy.app"
 ```
@@ -193,13 +241,13 @@ ditto "/tmp/upr-unzip/UPR Proxy.app" "/Applications/UPR Proxy.app"
 Si no tienes `gh`, descarga el ZIP desde la página de Releases y repite los
 últimos tres comandos.
 
-**Instalador DMG/PKG.** Descarga `UPR-Proxy-0.5.4-macos.dmg`, ábrelo y ejecuta
+**Instalador DMG/PKG.** Descarga `UPR-Proxy-1.0.0-macos.dmg`, ábrelo y ejecuta
 el `.pkg` que contiene; copia la app a `/Applications` y la registra en
 Launchpad/Spotlight. También se publican el `.pkg` suelto y el ZIP de la
 `.app`.
 
 ```sh
-sudo installer -pkg "/Volumes/UPR Proxy 0.5.4/UPR-Proxy-0.5.4-macos.pkg" -target /
+sudo installer -pkg "/Volumes/UPR Proxy 1.0.0/UPR-Proxy-1.0.0-macos.pkg" -target /
 ```
 
 **Gatekeeper.** La firma es **ad-hoc**, no notarizada. Si descargas el DMG/PKG
@@ -222,7 +270,8 @@ Intel).
 
 ### Windows
 
-Descarga **`UPR-Proxy-0.5.4-windows-setup.exe`** y ejecútalo. El instalador:
+Descarga **[`UPR-Proxy-1.0.0-windows-setup.exe`](https://github.com/storm2801/upr-proxy-desktop/releases/download/desktop-v1.0.0/UPR-Proxy-1.0.0-windows-setup.exe)**
+y ejecútalo. El instalador:
 
 - instala la app gráfica y la CLI;
 - elige x64 en Windows de 64 bits y x86 en Windows de 32 bits;
@@ -245,16 +294,32 @@ Requiere **Windows 10 u 11** (x64 o 32 bits).
 
 ### Linux
 
-Descarga `upr-proxy-desktop_0.5.4_amd64.deb` e instálalo con:
+**Instalación con un comando:**
 
 ```sh
-sudo apt install ./upr-proxy-desktop_0.5.4_amd64.deb
+curl -fsSL https://raw.githubusercontent.com/storm2801/upr-proxy-desktop/main/scripts/install-linux.sh | bash
 ```
 
-Crea el lanzador **UPR Proxy** en el menú de aplicaciones y los comandos
-`upr-proxy-desktop` y `upr-proxy-cli`. En otras distribuciones x86_64 usa el
-`tar.gz`, que incluye `install.sh` para instalar en `~/.local` sin permisos de
-administrador:
+El script descarga `upr-proxy-desktop-linux-x86_64.tar.gz`, verifica su
+SHA-256 y lo instala en `~/.local` (o en el prefijo indicado con
+`UPR_PROXY_INSTALL_PREFIX`) sin permisos de administrador. El lanzador aparece
+en el menú de aplicaciones; si `~/.local/bin` no está en tu `PATH`, añádelo
+para usar la CLI por nombre:
+
+```sh
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+**Paquete `.deb` para Debian/Ubuntu:**
+
+```sh
+sudo apt install ./upr-proxy-desktop_1.0.0_amd64.deb
+```
+
+Crea el lanzador en el menú de aplicaciones y los comandos
+`upr-proxy-desktop` y `upr-proxy-cli`.
+
+**Paquete `.tar.gz` manual:**
 
 ```sh
 tar -xzf upr-proxy-desktop-linux-x86_64.tar.gz
@@ -512,7 +577,7 @@ docs/             Arquitectura, validación y assets visuales
 | `crates/app` | `AppCore`, estado, preferencias y tareas en segundo plano sin depender de la UI |
 | `apps/desktop` | UI Slint (`ui/app.slint`), pegamento Rust (`src/main.rs`), bandeja y renderizado |
 | `apps/cli` | Cliente de línea de comandos con las mismas capacidades del núcleo |
-| `scripts/` | `bundle-macos.sh`, `install-macos.sh`, `package-linux.sh`, `make-icon.swift` |
+| `scripts/` | `bundle-macos.sh`, `install-macos.sh`, `install-linux.sh`, `package-linux.sh`, `make-icon.swift` |
 
 Las decisiones de diseño están documentadas en
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). En resumen:
@@ -575,8 +640,9 @@ existen estos secretos del repositorio:
 
 Si los secretos no existen, el workflow sigue produciendo artefactos con firma
 ad-hoc (macOS mostrará el aviso de Gatekeeper). Las etiquetas `desktop-v*`
-disparan `.github/workflows/release.yml`, que compila macOS, Linux y Windows,
-calcula `SHA256SUMS.txt` y publica la release en GitHub.
+disparan `.github/workflows/release.yml`, que comprueba que la etiqueta coincide
+con la versión del workspace, compila macOS, Linux y Windows, calcula
+`SHA256SUMS.txt` y publica la release en GitHub.
 
 ## Validación
 
@@ -591,8 +657,9 @@ calcula `SHA256SUMS.txt` y publica la release en GitHub.
   [docs/VALIDACION-CAMPUS.md](docs/VALIDACION-CAMPUS.md).
 - **Validación real:** el usuario confirmó el funcionamiento completo en
   Windows 10 y 11 (x64/x86) y en Linux x86_64, incluida la bandeja. En macOS se
-  verificó la bandeja `0.5.4` con el logo y los estados conectado/desconectado.
-  Las listas de comprobación están en
+  verificó la bandeja `0.5.4` con el logo y los estados conectado/desconectado,
+  y la interfaz `1.0.0` con las animaciones y el diálogo «Acerca de». Las
+  listas de comprobación están en
   [docs/VALIDACION-WINDOWS.md](docs/VALIDACION-WINDOWS.md),
   [docs/VALIDACION-LINUX.md](docs/VALIDACION-LINUX.md) y
   [docs/VALIDACION-CAMPUS.md](docs/VALIDACION-CAMPUS.md).
@@ -644,3 +711,4 @@ historia publicada. `main` es la rama estable.
 [MIT](LICENSE). La tipografía **Outfit** se incluye bajo la SIL Open Font
 License 1.1; el texto de la licencia está en
 [`apps/desktop/assets/fonts-outfit/OFL.txt`](apps/desktop/assets/fonts-outfit/OFL.txt).
+El logotipo y el icono de la aplicación forman parte de este repositorio.

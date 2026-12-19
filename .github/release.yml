@@ -1,0 +1,24 @@
+changelog:
+  exclude:
+    labels:
+      - ignore-for-release
+  categories:
+    - title: Novedades
+      labels:
+        - enhancement
+        - feature
+    - title: Correcciones
+      labels:
+        - bug
+        - fix
+    - title: Documentación
+      labels:
+        - documentation
+    - title: Mantenimiento
+      labels:
+        - dependencies
+        - ci
+        - release
+    - title: Otros cambios
+      labels:
+        - "*"

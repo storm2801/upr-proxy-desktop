@@ -3,6 +3,45 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Versionado semántico independiente del repositorio Android.
 
+## [1.0.0] - 2026-12-19
+
+Primera versión estable de escritorio. La aplicación queda completa y validada
+en macOS, Windows 10/11 (x64/x86) y Linux x86_64.
+
+### Añadido
+
+- Animaciones de la tarjeta hero: halos radiales y contornos elípticos que
+  derivan lentamente, con pausa automática cuando la ventana está oculta o
+  minimizada.
+- Onda de conexión luminosa que nace detrás del botón «Conectar», recorre la
+  tarjeta en aproximadamente 1,1 s y se desvanece al completar la transición.
+- Orbe de estado con gradientes propios: verde apagado en reposo, verde
+  luminoso al conectar y rojo ante error.
+- Instalador de Linux con un solo comando (`scripts/install-linux.sh`):
+  descarga la última release, verifica SHA-256 e instala en `~/.local`.
+- `.github/release.yml` para clasificar las notas de versión y comprobación de
+  que la etiqueta `desktop-vX.Y.Z` coincide con la versión del workspace antes
+  de publicar.
+
+### Cambiado
+
+- «Acerca de» rediseñado con enfoque minimalista: lista de creadores con
+  usuario y rol, enlaces directos a los perfiles de GitHub, badge de Slint más
+  compacto y pie con el enlace al repositorio (solo icono) y «Cerrar».
+- README renovado con el logo real de la app, instalación simplificada por
+  plataforma, guía de tecnologías, capturas actualizadas y documentación de la
+  versión 1.0.0.
+- `scripts/install-macos.sh` mantiene la instalación sin Gatekeeper y ahora se
+  documenta junto al instalador de Linux y el Setup de Windows.
+- Documentación de contribución, validación y plantillas de issues actualizada
+  para la versión 1.0.0.
+
+### Corregido
+
+- Alineación y centrado de las filas de creadores y del enlace del repositorio
+  en el diálogo «Acerca de».
+- Contraste y tamaño del badge de Slint en temas claro y oscuro.
+
 ## [0.5.4] - 2026-12-18
 
 ### Cambiado
