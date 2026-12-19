@@ -50,12 +50,12 @@ SLINT_BACKEND=winit-software cargo run -p upr-proxy-desktop
 
 ## Flujo de trabajo
 
-1. Lee esta guía, la tabla de **Estado de trabajo** y los PRs abiertos antes de
-   tocar archivos compartidos.
+1. Lee esta guía, [`AGENTS.md`](AGENTS.md) y los PRs abiertos antes de tocar
+   archivos compartidos.
 2. Abre un issue o comenta en el PR existente si el cambio es grande o afecta a
    varias plataformas.
-3. Crea una rama desde `main` (o desde la rama indicada en la tabla). Una tarea
-   por rama.
+3. Crea una rama desde `main`. Una tarea por rama. Los agentes usan
+   `agent/<zona>/<slug>`.
 4. Usa mensajes de commit claros con estilo
    [Conventional Commits](https://www.conventionalcommits.org/): por ejemplo
    `fix(linux): ...`, `feat(desktop): ...`, `docs: ...`, `chore(release): ...`.
@@ -68,6 +68,8 @@ SLINT_BACKEND=winit-software cargo run -p upr-proxy-desktop
 - `main` es la rama estable. No se trabaja directamente en ella salvo
   documentación de coordinación o releases.
 - `feat/*`, `fix/*`, `docs/*` y `release/*` son ramas de trabajo.
+- `agent/core/*`, `agent/desktop/*`, `agent/platform/*` y `agent/integration/*`
+  son ramas de agentes. La guarda de zona comprueba sus archivos.
 - El prefijo `linux/` lo usa `m4rc3lex` para sus correcciones de Linux.
 - `spike/slint` es una rama histórica de integración; la UI actual ya vive en
   `main`.
@@ -84,6 +86,11 @@ archivos de otros.
   basada en `spike/slint` o coordinar antes de tocar archivos compartidos.
 - **`feat/*`, `fix/*`, `docs/*` y `linux/*`** son ramas de trabajo. El prefijo
   `linux/` lo usa `m4rc3lex` para sus correcciones.
+- **Agentes:** `core` (`crates/core/**`), `desktop` (`apps/desktop/**`,
+  `apps/cli/**`, `crates/app/**`), `platform` (`installer/**`, `scripts/**`,
+  `docs/**`, `README.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `SECURITY.md` y
+  `.github/**`) e `integration` (archivos raíz, `AGENTS.md`, `.opencode/**` y la
+  guarda de zona). El detalle está en [`AGENTS.md`](AGENTS.md).
 - **Windows es prioridad**: Windows 10 y 11, x64 (`x86_64-pc-windows-msvc`) y
   32 bits (`i686-pc-windows-msvc`). Cualquier cambio no debe romper esas
   compilaciones.
@@ -92,42 +99,23 @@ archivos de otros.
   implementación Slint; no se reintroduce egui ni se sobrescribe con la versión
   antigua al resolver conflictos.
 
-## Protocolo para agentes de IA
+## Agentes de IA y Orca
 
-Antes de editar cualquier archivo:
+La guía operativa completa es [`AGENTS.md`](AGENTS.md). Este archivo no duplica
+sus reglas.
 
-1. Ejecuta `git fetch --all --prune`, `git status --short` y revisa
-   `git worktree list`.
-2. Lee la tabla de **Estado de trabajo**, los PRs abiertos y el `AGENTS.md` del
-   repositorio.
-3. Comprueba que no haya cambios locales ajenos. Si el árbol está sucio con
-   trabajo que no es tuyo, detente y no lo descartes ni lo sobrescribas.
-4. Crea una rama propia o un worktree nuevo desde la rama correcta (`main` o
-   `spike/slint`). No hagas checkout de la rama de otro agente mientras esté
-   activa.
-5. Actualiza tu fila en la tabla de estado si empiezas, cambias de alcance o
-   terminas una tarea.
-
-Reglas para no pisarse:
-
-- Nunca uses `git reset --hard`, `git clean -fd` ni `git checkout -- <archivo>`
-  sobre cambios que no creaste.
-- No reescribas historia publicada ni hagas `push --force` sobre `main`,
-  `spike/slint` ni ramas de otras personas.
-- No borres ramas, worktrees ni archivos de otros.
-- Un agente, una tarea, una rama. Los PRs deben ser pequeños y con un objetivo
-  claro.
-- Antes de tocar archivos compartidos (`apps/desktop/src/main.rs`,
-  `apps/desktop/ui/app.slint`, `crates/app/src/lib.rs`, `Cargo.toml`,
-  `Cargo.lock`, `.github/workflows/*`, `installer/*`), comprueba si otra rama
-  activa los está modificando y coordina en el PR o issue.
-- Sincroniza a menudo con `git fetch origin` y `git rebase origin/main` (o
-  `origin/spike/slint`). Al resolver un conflicto, entiende ambos lados y
-  conserva el comportamiento de los dos.
-- No dejes procesos de prueba, servidores, túneles ni archivos temporales
-  corriendo al terminar.
-- Al terminar una tarea, deja la rama limpia, haz push de tu rama y describe en
-  el PR qué archivos tocaste y qué pruebas ejecutaste.
+- Un **coordinador** recibe las órdenes por chat. No usa GitHub Issues como
+  cola de trabajo.
+- El coordinador crea workers OpenCode en worktrees de Orca: máximo **3
+  workers** y máximo **1 por zona**.
+- Cada worker usa una rama `agent/<zona>/<slug>`, toca solo su zona, ejecuta las
+  comprobaciones, hace push y abre un PR.
+- El coordinador revisa el diff, espera la CI y la guarda de zona, y fusiona con
+  squash un PR a la vez.
+- Las ramas humanas (`feat/*`, `fix/*`, `docs/*`, `linux/*` y `release/*`) siguen
+  el flujo normal de PR.
+- Si una tarea cruza zonas, se divide en tareas dependientes o se ejecuta en
+  serie. Un worker nunca modifica otra zona.
 
 ## Cómo contribuir (personas)
 
@@ -176,6 +164,8 @@ cargo test --locked --workspace
 Además:
 
 - Verifica que la CI pase en Windows x64, Windows i686, Ubuntu y macOS.
+- En PRs de agentes, la guarda `agent-guard` debe estar en verde y el diff debe
+  limitarse a la zona de la rama.
 - En cambios de interfaz, prueba la app en tu plataforma y adjunta captura si
   aplica.
 - Mantén los presupuestos de tamaño y recursos: exe x64 < 12 MB, exe x86 <
@@ -221,9 +211,9 @@ Atajos de depuración útiles (solo compilación debug):
 
 ## Estado de trabajo
 
-Esta tabla es el punto de coordinación entre personas y agentes. **Léela antes
-de tocar el repositorio** y actualiza solo la fila que te corresponde en el
-mismo commit o PR en el que cambie tu estado.
+Esta tabla es un **registro histórico**. Las tareas activas no se anotan aquí ni
+se usan GitHub Issues como cola: el coordinador las reparte por chat y ramas
+`agent/<zona>/...`. Solo el coordinador actualiza esta tabla al cerrar un lote.
 
 Última actualización: 2026-12-19
 
