@@ -6,11 +6,11 @@
 
 [![CI](https://github.com/storm2801/upr-proxy-desktop/actions/workflows/ci.yml/badge.svg)](https://github.com/storm2801/upr-proxy-desktop/actions/workflows/ci.yml)
 [![Release](https://github.com/storm2801/upr-proxy-desktop/actions/workflows/release.yml/badge.svg)](https://github.com/storm2801/upr-proxy-desktop/actions/workflows/release.yml)
-[![Última versión](https://img.shields.io/github/v/release/storm2801/upr-proxy-desktop?label=release&color=2cc295)](https://github.com/storm2801/upr-proxy-desktop/releases/latest)
-[![Licencia MIT](https://img.shields.io/github/license/storm2801/upr-proxy-desktop?color=2cc295)](LICENSE)
-[![Rust 1.91+](https://img.shields.io/badge/Rust-1.91%2B-2cc295?logo=rust&logoColor=white)](https://www.rust-lang.org)
+[![Última versión](https://img.shields.io/github/v/release/storm2801/upr-proxy-desktop?label=release&color=1F9D55)](https://github.com/storm2801/upr-proxy-desktop/releases/latest)
+[![Licencia MIT](https://img.shields.io/github/license/storm2801/upr-proxy-desktop?color=1F9D55)](LICENSE)
+[![Rust 1.91+](https://img.shields.io/badge/Rust-1.91%2B-1F9D55?logo=rust&logoColor=white)](https://www.rust-lang.org)
 [![UI Slint](https://img.shields.io/badge/UI-Slint-2379F4)](https://slint.dev)
-[![Plataformas](https://img.shields.io/badge/plataformas-macOS%20%7C%20Windows%20%7C%20Linux-2cc295)](#instalación)
+[![Plataformas](https://img.shields.io/badge/plataformas-macOS%20%7C%20Windows%20%7C%20Linux-1F9D55)](#instalación)
 
 </div>
 

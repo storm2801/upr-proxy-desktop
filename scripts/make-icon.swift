@@ -60,14 +60,14 @@ let rounded = NSBezierPath(roundedRect: content, xRadius: 190, yRadius: 190)
 rounded.addClip()
 
 let gradient = NSGradient(
-    starting: NSColor(calibratedRed: 0.10, green: 0.42, blue: 0.26, alpha: 1.0),
-    ending: NSColor(calibratedRed: 0.05, green: 0.23, blue: 0.14, alpha: 1.0)
+    starting: NSColor(srgbRed: 12.0 / 255.0, green: 124.0 / 255.0, blue: 52.0 / 255.0, alpha: 1.0),
+    ending: NSColor(srgbRed: 20.0 / 255.0, green: 88.0 / 255.0, blue: 44.0 / 255.0, alpha: 1.0)
 )
 gradient?.draw(in: rounded, angle: -90)
 
 let logoSize = NSSize(width: content.width, height: content.height)
 let logo = whiteLogo(from: source, size: logoSize)
-let logoRect = content.insetBy(dx: content.width * 0.17, dy: content.height * 0.17)
+let logoRect = content.insetBy(dx: content.width * 0.13, dy: content.height * 0.13)
 logo.draw(in: logoRect, from: .zero, operation: .sourceOver, fraction: 1.0)
 
 NSGraphicsContext.restoreGraphicsState()

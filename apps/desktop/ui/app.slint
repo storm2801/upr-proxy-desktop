@@ -13,117 +13,117 @@ import "../assets/fonts-outfit/Outfit-SemiBold.ttf";
 import "../assets/fonts-outfit/Outfit-Bold.ttf";
 
 export global P {
-    // Paleta principal (referencia Green Future).
-    out property <color> rich-black: #021b1a;
-    out property <color> dark-green: #032221;
-    out property <color> bangladesh: #03624c;
-    out property <color> meadow: #2cc295;
-    out property <color> caribbean: #00df81;
-    out property <color> white: #f1f7f6;
+    // Paleta principal (referencia verdes UPR).
+    out property <color> rich-black: #04160C;
+    out property <color> dark-green: #062312;
+    out property <color> bangladesh: #05532B;
+    out property <color> meadow: #1F9D55;
+    out property <color> caribbean: #2ECC71;
+    out property <color> white: #F3FAF5;
 
     // Tonos secundarios.
-    out property <color> pine: #06302b;
-    out property <color> basil: #0b453a;
-    out property <color> forest: #095e44;
-    out property <color> frog: #17876d;
-    out property <color> mint: #2fa98c;
-    out property <color> stone: #707d7d;
-    out property <color> pistachio: #aacbc4;
+    out property <color> pine: #08301B;
+    out property <color> basil: #0B4024;
+    out property <color> forest: #0F5C32;
+    out property <color> frog: #178447;
+    out property <color> mint: #29A65E;
+    out property <color> stone: #74877D;
+    out property <color> pistachio: #B5D6C1;
 
     // Apoyo y estados.
-    out property <color> ink: #021b1a;
-    out property <color> line: #aacbc424;
-    out property <color> line-soft: #aacbc414;
-    out property <color> field: #011413;
-    out property <color> hint: #8ca8a2;
+    out property <color> ink: #04160C;
+    out property <color> line: #B5D6C124;
+    out property <color> line-soft: #B5D6C114;
+    out property <color> field: #03110A;
+    out property <color> hint: #8FAA9B;
     out property <color> red: #ff6b5e;
     out property <color> red-deep: #d92d20;
     out property <color> red-soft: #ffb4aa;
 }
 
 // Tema de la interfaz. El modo oscuro es el predeterminado y conserva la paleta
-// Green Future original; el modo claro solo cambia fondos y textos, no acentos.
+// UPR original; el modo claro solo cambia fondos y textos, no acentos.
 export global Theme {
     in-out property <bool> light: false;
 
     // Fondos.
-    out property <color> window-top: light ? #f7fbf9 : #042724;
-    out property <color> window-mid: light ? #eff7f4 : #021b1a;
-    out property <color> window-bottom: light ? #e4efeb : #011211;
+    out property <color> window-top: light ? #F7FBF8 : #062515;
+    out property <color> window-mid: light ? #EEF6F1 : #04190F;
+    out property <color> window-bottom: light ? #E3EFE7 : #03120B;
 
-    out property <color> card-top: light ? #ffffff : #052a26;
-    out property <color> card-mid: light ? #f8fbfa : #032221;
-    out property <color> card-bottom: light ? #eef6f3 : #021b1a;
+    out property <color> card-top: light ? #FFFFFF : #072B19;
+    out property <color> card-mid: light ? #F8FBF9 : #052112;
+    out property <color> card-bottom: light ? #EDF5F0 : #04190F;
 
-    out property <color> hero-top: light ? #ffffff : #052c27;
-    out property <color> hero-mid: light ? #f7fbfa : #032221;
-    out property <color> hero-bottom: light ? #edf6f2 : #021614;
+    out property <color> hero-top: light ? #FFFFFF : #082D1A;
+    out property <color> hero-mid: light ? #F6FBF8 : #052112;
+    out property <color> hero-bottom: light ? #EAF4EE : #03160D;
 
-    out property <color> modal-top: light ? #ffffff : #062e29;
-    out property <color> modal-mid: light ? #f7fbfa : #032221;
-    out property <color> modal-bottom: light ? #eaf3ef : #021614;
+    out property <color> modal-top: light ? #FFFFFF : #09301C;
+    out property <color> modal-mid: light ? #F6FBF8 : #052112;
+    out property <color> modal-bottom: light ? #E8F3EC : #03160D;
 
-    out property <color> panel: light ? #ffffff : #011413;
-    out property <color> panel-disabled: light ? #ffffffb3 : #01141399;
-    out property <color> panel-soft: light ? #f3f9f6 : #01100f;
+    out property <color> panel: light ? #FFFFFF : #03140C;
+    out property <color> panel-disabled: light ? #FFFFFFB3 : #03140C99;
+    out property <color> panel-soft: light ? #F2F8F4 : #021009;
 
     // Bordes.
-    out property <color> border: light ? #0b453a1f : #aacbc424;
-    out property <color> border-soft: light ? #0b453a10 : #aacbc414;
-    out property <color> border-strong: light ? #0b453a26 : #aacbc433;
+    out property <color> border: light ? #063E221F : #B5D6C124;
+    out property <color> border-soft: light ? #063E2210 : #B5D6C114;
+    out property <color> border-strong: light ? #063E2226 : #B5D6C133;
 
     // Textos.
-    out property <color> text: light ? #062e29 : #f1f7f6;
-    out property <color> text-soft: light ? #41615a : #aacbc4;
-    out property <color> text-soft-dim: light ? #41615acc : #aacbc4cc;
-    out property <color> text-hint: light ? #5f7d76 : #8ca8a2;
-    out property <color> text-stone: light ? #748b86 : #707d7d;
-    out property <color> field-text: light ? #24413b : #d9f4ec;
-    out property <color> ok-soft: light ? #0b7a5c : #2cc295;
-    out property <color> focus: light ? #0b8f68 : #00df81;
+    out property <color> text: light ? #062B18 : #F3FAF5;
+    out property <color> text-soft: light ? #3E5E4D : #B5D6C1;
+    out property <color> text-soft-dim: light ? #3E5E4DCC : #B5D6C1CC;
+    out property <color> text-hint: light ? #5A7868 : #8FAA9B;
+    out property <color> text-stone: light ? #728A7B : #7B9184;
+    out property <color> field-text: light ? #1F3D2D : #DCF3E3;
+    out property <color> ok-soft: light ? #006122 : #2ECC71;
+    out property <color> focus: light ? #00792B : #3BD680;
 
     // Detalles.
-    out property <color> grid-line: light ? #0b453a0f : #2cc2950a;
-    out property <color> hover: light ? #062e29 : #f1f7f6;
-    out property <color> hover-soft: light ? #0b453a10 : #ffffff0a;
-    out property <color> track-soft: light ? #0b453a14 : #f1f7f614;
-    out property <color> ring: light ? #2cc29559 : #2cc29538;
+    out property <color> grid-line: light ? #063E220F : #2ECC710A;
+    out property <color> hover: light ? #062B18 : #F3FAF5;
+    out property <color> hover-soft: light ? #063E2210 : #FFFFFF0A;
+    out property <color> track-soft: light ? #063E2214 : #F3FAF514;
+    out property <color> ring: light ? #1F9D5559 : #2ECC7138;
 
     // Botones.
-    out property <color> ghost-bg: light ? #0b453a08 : #f1f7f60a;
-    out property <color> ghost-border: light ? #0b453a26 : #aacbc42b;
-    out property <color> box-border: light ? #0b453a33 : #aacbc43d;
-    out property <color> accent-bg: light ? #00b56a14 : #2cc2951f;
-    out property <color> accent-border: light ? #00b56a40 : #2cc2954a;
-    out property <color> accent-text: light ? #0b7a5c : #8fefd1;
-    out property <color> ink-bg: light ? #062e29 : #021b1a;
-    out property <color> ink-text: #f1f7f6;
+    out property <color> ghost-bg: light ? #063E2208 : #F3FAF50A;
+    out property <color> ghost-border: light ? #063E2226 : #B5D6C12B;
+    out property <color> box-border: light ? #063E2233 : #B5D6C13D;
+    out property <color> accent-bg: light ? #00792B14 : #2ECC711F;
+    out property <color> accent-border: light ? #00792B40 : #2ECC714A;
+    out property <color> accent-text: light ? #006122 : #A8E8C0;
+    out property <color> ink-bg: light ? #052B18 : #04160C;
+    out property <color> ink-text: #F3FAF5;
 
     // Insignias y conmutadores.
-    out property <color> badge-bg: light ? #00b56a1a : #2cc2951a;
-    out property <color> badge-border: light ? #00b56a33 : #2cc29538;
-    out property <color> badge-text: light ? #0b7a5c : #2cc295;
-    out property <color> pill-bg: light ? #0b453a08 : #f1f7f608;
-    out property <color> track-off: light ? #d7e6e1 : #093a33;
-    out property <color> track-off-border: light ? #0b453a26 : #aacbc429;
-    out property <color> knob-off: light ? #ffffff : #8ca8a2;
+    out property <color> badge-bg: light ? #00792B1A : #2ECC711A;
+    out property <color> badge-border: light ? #00792B33 : #2ECC7138;
+    out property <color> badge-text: light ? #006122 : #2ECC71;
+    out property <color> pill-bg: light ? #063E2208 : #F3FAF508;
+    out property <color> track-off: light ? #D6E5DC : #0A3823;
+    out property <color> track-off-border: light ? #063E2226 : #B5D6C129;
+    out property <color> knob-off: light ? #FFFFFF : #8FAA9B;
 
     // Estados.
-    out property <color> status-lit-text: light ? #0b6b4f : #c9f7e6;
-    out property <color> pill-lit-bg: light ? #00df8112 : #f1f7f608;
-    out property <color> pill-lit-border: light ? #00b56a66 : #00df8159;
+    out property <color> status-lit-text: light ? #05532B : #C9F2D9;
+    out property <color> pill-lit-bg: light ? #2ECC7112 : #F3FAF508;
+    out property <color> pill-lit-border: light ? #00792B66 : #2ECC7159;
     out property <color> red-text: light ? #b42318 : #ffb4aa;
 
     // Ondas de la tarjeta hero.
-    out property <color> wave-a: light ? #00a86b20 : #00df8126;
-    out property <color> wave-a-fade: light ? #00a86b00 : #00df8100;
-    out property <color> wave-b: light ? #2cc2951c : #2cc29522;
-    out property <color> wave-b-fade: light ? #2cc29500 : #2cc29500;
-    out property <color> wave-line: light ? #0b8f6828 : #2cc2952b;
-    out property <color> wave-line-soft: light ? #0b8f6814 : #2cc29517;
+    out property <color> wave-a: light ? #00792B20 : #2ECC7126;
+    out property <color> wave-a-fade: light ? #00792B00 : #2ECC7100;
+    out property <color> wave-b: light ? #1F9D551C : #29A65E22;
+    out property <color> wave-b-fade: light ? #1F9D5500 : #29A65E00;
+    out property <color> wave-line: light ? #00792B28 : #2ECC712B;
+    out property <color> wave-line-soft: light ? #00792B14 : #2ECC7117;
 
     // Capas modales.
-    out property <color> overlay: light ? #0b2a2566 : #000c0bb8;
+    out property <color> overlay: light ? #05221466 : #000C07B8;
 }
 
 export global UiState {
@@ -184,7 +184,7 @@ component ActionButton inherits Rectangle {
         : root.kind == "accent" ? Theme.accent-bg
         : Theme.ghost-bg;
     border-width: root.kind == "primary" || root.kind == "ink" ? 0px : 1px;
-    border-color: root.kind == "soft" ? #2cc2953d
+    border-color: root.kind == "soft" ? #1F9D553D
         : root.kind == "accent" ? Theme.accent-border
         : Theme.ghost-border;
     animate background { duration: 240ms; easing: ease-in-out; }
@@ -434,7 +434,7 @@ component Field inherits Rectangle {
         input-type: InputType.text;
         color: root.masked ? transparent : Theme.text;
         selection-foreground-color: root.masked ? transparent : P.rich-black;
-        selection-background-color: root.masked ? transparent : #2cc29566;
+        selection-background-color: root.masked ? transparent : #2ECC7166;
         font-size: 13px;
         font-weight: 500;
         vertical-alignment: TextVerticalAlignment.center;
@@ -479,7 +479,7 @@ component StatTile inherits Rectangle {
         width: 150px;
         height: 150px;
         border-radius: 75px;
-        background: @radial-gradient(circle, #00df811f 0%, #00df8100 70%);
+        background: @radial-gradient(circle, #2ECC711F 0%, #2ECC7100 70%);
     }
 
     VerticalLayout {
@@ -721,7 +721,7 @@ export component AppWindow inherits Window {
         width: 680px;
         height: 680px;
         border-radius: 340px;
-        background: @radial-gradient(circle, #00df8129 0%, #00df8114 38%, #00df8100 70%);
+        background: @radial-gradient(circle, #2ECC7129 0%, #2ECC7114 38%, #2ECC7100 70%);
         animate x { duration: 4600ms; easing: ease-in-out; }
         animate y { duration: 4600ms; easing: ease-in-out; }
     }
@@ -733,7 +733,7 @@ export component AppWindow inherits Window {
         width: 620px;
         height: 620px;
         border-radius: 310px;
-        background: @radial-gradient(circle, #2cc2951f 0%, #2cc2950d 42%, #2cc29500 70%);
+        background: @radial-gradient(circle, #1F9D551F 0%, #1F9D550D 42%, #1F9D5500 70%);
         animate x { duration: 4600ms; easing: ease-in-out; }
         animate y { duration: 4600ms; easing: ease-in-out; }
     }
@@ -745,7 +745,7 @@ export component AppWindow inherits Window {
         width: 420px;
         height: 420px;
         border-radius: 210px;
-        background: @radial-gradient(circle, #00df8124 0%, #00df8100 68%);
+        background: @radial-gradient(circle, #2ECC7124 0%, #2ECC7100 68%);
         opacity: root.lit ? 1.0 : 0.35;
         animate opacity { duration: 900ms; easing: ease-in-out; }
     }
@@ -942,7 +942,7 @@ export component AppWindow inherits Window {
                         border-radius: 22px;
                         background: @linear-gradient(150deg, Theme.hero-top 0%, Theme.hero-mid 42%, Theme.hero-bottom 100%);
                         border-width: 1px;
-                        border-color: root.lit ? #2cc29580 : (root.failed ? #ff6b5e66 : Theme.border);
+                        border-color: root.lit ? #2ECC7180 : (root.failed ? #ff6b5e66 : Theme.border);
                         clip: true;
                         animate background { duration: 320ms; easing: ease-in-out; }
                         animate border-color { duration: 500ms; easing: ease-out; }
@@ -1009,7 +1009,7 @@ export component AppWindow inherits Window {
                     Rectangle {
                         width: 100%;
                         height: 100%;
-                        background: @linear-gradient(125deg, #00c978 0%, #00df81 28%, #2cc295 62%, #8ff0d2 100%);
+                        background: @linear-gradient(125deg, #1F9D55 0%, #2ECC71 28%, #5FD98F 62%, #B4EDC8 100%);
                         opacity: root.lit ? 1.0 : 0.0;
                         animate opacity { duration: root.lit ? 520ms : 380ms; easing: ease-out; }
                     }
@@ -1033,7 +1033,7 @@ export component AppWindow inherits Window {
                         width: 360px;
                         height: 360px;
                         border-radius: 180px;
-                        background: @radial-gradient(circle, #00df813d 0%, #00df8100 70%);
+                        background: @radial-gradient(circle, #2ECC713D 0%, #2ECC7100 70%);
                         opacity: root.lit ? 0.0 : 1.0;
                         animate opacity { duration: 500ms; easing: ease-in-out; }
                     }
@@ -1058,7 +1058,7 @@ export component AppWindow inherits Window {
                         height: 210px;
                         border-radius: 105px;
                         border-width: 1.5px;
-                        border-color: root.lit ? #021b1a24 : Theme.ring;
+                        border-color: root.lit ? #04160C24 : Theme.ring;
                         background: transparent;
                         animate border-color { duration: 500ms; easing: ease-out; }
                     }
@@ -1070,10 +1070,10 @@ export component AppWindow inherits Window {
                         width: 58px;
                         height: 58px;
                         border-radius: 17px;
-                        background: @linear-gradient(140deg, #00df81 0%, #0b7a5c 100%);
+                        background: @linear-gradient(140deg, #2ECC71 0%, #1F9D55 100%);
                         opacity: root.lit ? 0.0 : 0.6;
                         drop-shadow-blur: 26px;
-                        drop-shadow-color: #00df8199;
+                        drop-shadow-color: #2ECC7199;
                         animate opacity { duration: 500ms; easing: ease-out; }
                     }
 
@@ -1113,7 +1113,7 @@ export component AppWindow inherits Window {
                             }
                             Text {
                                 text: "UPR PROXY DESKTOP";
-                                color: root.lit ? #021b1abf : Theme.text-soft-dim;
+                                color: root.lit ? #04160CBF : Theme.text-soft-dim;
                                 font-size: 10px;
                                 font-weight: 600;
                                 letter-spacing: 1.4px;
@@ -1130,9 +1130,9 @@ export component AppWindow inherits Window {
                                     height: 24px;
                                     width: sysproxy-text.preferred-width + 36px;
                                     border-radius: 12px;
-                                    background: root.lit ? #021b1a17 : Theme.ghost-bg;
+                                    background: root.lit ? #04160C17 : Theme.ghost-bg;
                                     border-width: 1px;
-                                    border-color: root.lit ? #021b1a26 : Theme.border;
+                                    border-color: root.lit ? #04160C26 : Theme.border;
                                     animate background { duration: 280ms; easing: ease-in-out; }
 
                                     HorizontalLayout {
@@ -1149,7 +1149,7 @@ export component AppWindow inherits Window {
                                                 height: 6px;
                                                 border-radius: 3px;
                                                 background: root.lit
-                                                    ? (UiState.system-proxy-on ? P.rich-black : #021b1a66)
+                                                    ? (UiState.system-proxy-on ? P.rich-black : #04160C66)
                                                     : (UiState.system-proxy-on ? P.caribbean : P.stone);
                                                 animate background { duration: 300ms; easing: ease-out; }
                                             }
@@ -1158,7 +1158,7 @@ export component AppWindow inherits Window {
                                             text: UiState.system-proxy-on ? "Proxy del sistema activo"
                                                 : UiState.running ? "Proxy del sistema inactivo"
                                                 : "Proxy del sistema —";
-                                            color: root.lit ? #021b1ad9 : Theme.text-soft;
+                                            color: root.lit ? #04160CD9 : Theme.text-soft;
                                             font-size: 10px;
                                             font-weight: 500;
                                             vertical-alignment: TextVerticalAlignment.center;
@@ -1187,7 +1187,7 @@ export component AppWindow inherits Window {
                                 width: 220px;
                                 height: 220px;
                                 border-radius: 110px;
-                                background: @radial-gradient(circle, #2fa98c45 0%, #2fa98c00 68%);
+                                background: @radial-gradient(circle, #29A65E45 0%, #29A65E00 68%);
                                 opacity: root.lit ? 0.0 : (root.failed ? 0.0 : 1.0);
                                 animate opacity { duration: 450ms; easing: ease-out; }
                             }
@@ -1221,8 +1221,8 @@ export component AppWindow inherits Window {
                                 border-radius: 66px;
                                 border-width: 1px;
                                 border-color: root.failed ? #ff6b5e66
-                                    : root.lit ? #021b1a30
-                                    : #2cc29542;
+                                    : root.lit ? #04160C30
+                                    : #2ECC7142;
                                 background: transparent;
                                 animate border-color { duration: 400ms; easing: ease-out; }
                             }
@@ -1235,7 +1235,7 @@ export component AppWindow inherits Window {
                                 height: root.pulse-phase ? 196px : 132px;
                                 border-radius: self.width / 2;
                                 border-width: 1px;
-                                border-color: root.lit ? #021b1a3d : #00df8166;
+                                border-color: root.lit ? #04160C3D : #2ECC7166;
                                 background: transparent;
                                 opacity: root.pulse-phase ? 0.0
                                     : (UiState.running && UiState.animations-active ? 0.6 : 0.0);
@@ -1267,7 +1267,7 @@ export component AppWindow inherits Window {
                                 Rectangle {
                                     width: 100%;
                                     height: 100%;
-                                    background: @linear-gradient(145deg, #4a8a76 0%, #235b4d 45%, #0e342c 100%);
+                                    background: @linear-gradient(145deg, #4F7D63 0%, #28543B 45%, #0F3020 100%);
                                     opacity: root.lit ? 0.0 : (root.failed ? 0.0 : 1.0);
                                     animate opacity { duration: 400ms; easing: ease-out; }
                                 }
@@ -1275,7 +1275,7 @@ export component AppWindow inherits Window {
                                 Rectangle {
                                     width: 100%;
                                     height: 100%;
-                                    background: @linear-gradient(145deg, #35e3a5 0%, #0fa875 45%, #087452 100%);
+                                    background: @linear-gradient(145deg, #5FD98F 0%, #2ECC71 45%, #178447 100%);
                                     opacity: root.lit ? 1.0 : 0.0;
                                     animate opacity { duration: 500ms; easing: ease-out; }
                                 }
@@ -1326,7 +1326,7 @@ export component AppWindow inherits Window {
                         Text {
                             text: UiState.status;
                             width: 100%;
-                            color: root.lit ? #021b1ad9
+                            color: root.lit ? #04160CD9
                                 : root.failed ? Theme.red-text
                                 : Theme.text-soft;
                             font-size: 11.8px;
@@ -1341,7 +1341,7 @@ export component AppWindow inherits Window {
                         Rectangle {
                             height: 3px;
                             border-radius: 2px;
-                            background: root.lit ? #021b1a1f : Theme.track-soft;
+                            background: root.lit ? #04160C1F : Theme.track-soft;
                             clip: true;
                             animate background { duration: 280ms; easing: ease-in-out; }
                             opacity: UiState.tone == "busy" ? 1.0 : 0.0;
@@ -1800,7 +1800,7 @@ export component AppWindow inherits Window {
                 y: 0px;
                 width: 100%;
                 height: 3px;
-                background: @linear-gradient(90deg, #00df81 0%, #2cc295 45%, #00df8100 100%);
+                background: @linear-gradient(90deg, #2ECC71 0%, #1F9D55 45%, #2ECC7100 100%);
             }
 
             VerticalLayout {
@@ -1917,7 +1917,7 @@ export component AppWindow inherits Window {
                 y: 0px;
                 width: 100%;
                 height: 3px;
-                background: @linear-gradient(90deg, #00df81 0%, #2cc295 45%, #00df8100 100%);
+                background: @linear-gradient(90deg, #2ECC71 0%, #1F9D55 45%, #2ECC7100 100%);
             }
 
             about-content := VerticalLayout {
@@ -1934,7 +1934,7 @@ export component AppWindow inherits Window {
                         width: 46px;
                         height: 46px;
                         border-radius: 10px;
-                        background: @linear-gradient(145deg, #00df81 0%, #2cc295 100%);
+                        background: @linear-gradient(145deg, #2ECC71 0%, #1F9D55 100%);
 
                         Image {
                             source: @image-url("../assets/logo.png");
