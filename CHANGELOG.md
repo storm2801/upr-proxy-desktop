@@ -3,6 +3,14 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Versionado semántico independiente del repositorio Android.
 
+## [1.0.2] - 2026-12-21
+
+### Cambiado
+
+- Nuevo logo UPR en la app, iconos de escritorio y bandeja, y documentación.
+- Paleta de colores actualizada a los verdes UPR en tema oscuro y claro.
+- Banner, diagramas, capturas y `demo.gif` regenerados.
+
 ## [1.0.1] - 2026-12-19
 
 ### Cambiado
