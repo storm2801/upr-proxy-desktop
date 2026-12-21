@@ -320,8 +320,8 @@ crea una rama desde `main`, usa Conventional Commits y ejecuta `cargo fmt`,
 
 Creadores:
 
-- **Héctor Manuel** — [@storm2801](https://github.com/storm2801)
-- **Marcel** — [@m4rc3lex](https://github.com/m4rc3lex)
+- **Héctor Manuel Gutiérrez** — [@storm2801](https://github.com/storm2801)
+- **Marcel Expósito del Collado** — [@m4rc3lex](https://github.com/m4rc3lex)
 
 ## Licencia
 
