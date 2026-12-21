@@ -3,33 +3,33 @@
   <desc id="desc">Diagrama animado: las aplicaciones entran al proxy local 127.0.0.1:8081, que se autentica contra proxy.upr.edu.cu:8080 y la salida a Internet. La captura transparente, el portal cautivo, el llavero y el proxy del sistema acompañan el flujo.</desc>
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#042724"/>
-      <stop offset="0.55" stop-color="#021b1a"/>
-      <stop offset="1" stop-color="#011211"/>
+      <stop offset="0" stop-color="#062515"/>
+      <stop offset="0.55" stop-color="#04190F"/>
+      <stop offset="1" stop-color="#03120B"/>
     </linearGradient>
     <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#00df81"/>
-      <stop offset="1" stop-color="#2cc295"/>
+      <stop offset="0" stop-color="#2ECC71"/>
+      <stop offset="1" stop-color="#1F9D55"/>
     </linearGradient>
     <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
-      <stop offset="0" stop-color="#00df81" stop-opacity="0.22"/>
-      <stop offset="1" stop-color="#00df81" stop-opacity="0"/>
+      <stop offset="0" stop-color="#2ECC71" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#2ECC71" stop-opacity="0"/>
     </radialGradient>
     <pattern id="grid" width="46" height="46" patternUnits="userSpaceOnUse">
-      <path d="M 46 0 L 0 0 0 46" fill="none" stroke="#2cc295" stroke-opacity="0.07" stroke-width="1"/>
+      <path d="M 46 0 L 0 0 0 46" fill="none" stroke="#1F9D55" stroke-opacity="0.07" stroke-width="1"/>
     </pattern>
     <clipPath id="frame">
       <rect width="1200" height="690" rx="28"/>
     </clipPath>
     <style>
-      .h1 { font: 700 34px Outfit, 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif; fill: #f1f7f6; }
-      .sub { font: 500 16px Outfit, 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif; fill: #93bdb4; }
-      .kicker { font: 600 10.5px Outfit, 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif; fill: #72a79c; letter-spacing: 1.3px; }
-      .card-title { font: 600 18px Outfit, 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif; fill: #f1f7f6; }
-      .mono { font: 600 17px 'SFMono-Regular', Consolas, 'Liberation Mono', monospace; fill: #8ff0d2; }
-      .body { font: 500 12.5px Outfit, 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif; fill: #a8cbc3; }
-      .muted { font: 500 11.5px Outfit, 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif; fill: #6f9b91; }
-      .pill { font: 600 11px Outfit, 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif; fill: #b9eadc; }
+      .h1 { font: 700 34px Outfit, 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif; fill: #F3FAF5; }
+      .sub { font: 500 16px Outfit, 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif; fill: #B5D6C1; }
+      .kicker { font: 600 10.5px Outfit, 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif; fill: #8FAA9B; letter-spacing: 1.3px; }
+      .card-title { font: 600 18px Outfit, 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif; fill: #F3FAF5; }
+      .mono { font: 600 17px 'SFMono-Regular', Consolas, 'Liberation Mono', monospace; fill: #B4EDC8; }
+      .body { font: 500 12.5px Outfit, 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif; fill: #B5D6C1; }
+      .muted { font: 500 11.5px Outfit, 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif; fill: #8FAA9B; }
+      .pill { font: 600 11px Outfit, 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif; fill: #DCF3E3; }
       .dash { stroke-dasharray: 7 9; animation: dash 1.5s linear infinite; }
       .pulse { animation: pulse 2.8s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
       .pulse-slow { animation: pulse 4.5s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
@@ -51,30 +51,30 @@
     <!-- Flujo principal -->
     <g>
       <!-- Aplicaciones -->
-      <rect x="48" y="150" width="200" height="154" rx="20" fill="#062f2a" stroke="#2cc295" stroke-opacity="0.3"/>
-      <circle cx="76" cy="180" r="4.5" fill="#2cc295" class="pulse"/>
+      <rect x="48" y="150" width="200" height="154" rx="20" fill="#072B19" stroke="#1F9D55" stroke-opacity="0.3"/>
+      <circle cx="76" cy="180" r="4.5" fill="#1F9D55" class="pulse"/>
       <text x="90" y="184" class="kicker">ORIGEN</text>
       <text x="70" y="220" class="card-title">Aplicaciones</text>
       <text x="70" y="244" class="body">Navegador, git, cargo,</text>
       <text x="70" y="262" class="body">Telegram, terminal…</text>
-      <rect x="70" y="276" width="144" height="22" rx="11" fill="#0a3f36"/>
+      <rect x="70" y="276" width="144" height="22" rx="11" fill="#0B4024"/>
       <text x="142" y="291" text-anchor="middle" class="pill">HTTP · HTTPS · SOCKS5</text>
 
       <!-- Proxy local -->
-      <rect x="304" y="138" width="280" height="178" rx="22" fill="#073a33" stroke="#00df81" stroke-opacity="0.6" stroke-width="1.6"/>
-      <circle cx="332" cy="168" r="5" fill="#00df81" class="pulse"/>
-      <circle cx="332" cy="168" r="12" fill="none" stroke="#00df81" stroke-opacity="0.35" class="pulse"/>
+      <rect x="304" y="138" width="280" height="178" rx="22" fill="#0A3823" stroke="#2ECC71" stroke-opacity="0.6" stroke-width="1.6"/>
+      <circle cx="332" cy="168" r="5" fill="#2ECC71" class="pulse"/>
+      <circle cx="332" cy="168" r="12" fill="none" stroke="#2ECC71" stroke-opacity="0.35" class="pulse"/>
       <text x="348" y="172" class="kicker">PROXY LOCAL</text>
       <text x="328" y="212" class="mono">127.0.0.1:8081</text>
       <text x="328" y="238" class="body">Sin auth para tus apps.</text>
       <text x="328" y="256" class="body">Detecta HTTP o SOCKS5 por el</text>
       <text x="328" y="274" class="body">primer byte y valida antes de conectar.</text>
-      <rect x="328" y="286" width="168" height="22" rx="11" fill="#0b4a3d"/>
+      <rect x="328" y="286" width="168" height="22" rx="11" fill="#0F5C32"/>
       <text x="412" y="301" text-anchor="middle" class="pill">nunca un falso conectado</text>
 
       <!-- Proxy UPR -->
-      <rect x="640" y="150" width="260" height="154" rx="20" fill="#062f2a" stroke="#2cc295" stroke-opacity="0.3"/>
-      <circle cx="668" cy="180" r="4.5" fill="#2cc295" class="pulse"/>
+      <rect x="640" y="150" width="260" height="154" rx="20" fill="#072B19" stroke="#1F9D55" stroke-opacity="0.3"/>
+      <circle cx="668" cy="180" r="4.5" fill="#1F9D55" class="pulse"/>
       <text x="682" y="184" class="kicker">UPSTREAM</text>
       <text x="662" y="220" class="card-title">Proxy de la UPR</text>
       <text x="662" y="243" class="mono" style="font-size:13px">proxy.upr.edu.cu:8080</text>
@@ -82,33 +82,33 @@
       <text x="662" y="282" class="muted">respaldo por IP 10.2.1.80</text>
 
       <!-- Internet -->
-      <rect x="956" y="150" width="196" height="154" rx="20" fill="#062f2a" stroke="#2cc295" stroke-opacity="0.3"/>
-      <circle cx="984" cy="180" r="4.5" fill="#00df81" class="pulse"/>
+      <rect x="956" y="150" width="196" height="154" rx="20" fill="#072B19" stroke="#1F9D55" stroke-opacity="0.3"/>
+      <circle cx="984" cy="180" r="4.5" fill="#2ECC71" class="pulse"/>
       <text x="998" y="184" class="kicker">DESTINO</text>
       <text x="978" y="220" class="card-title">Internet</text>
       <text x="978" y="244" class="body">Solo salida autorizada</text>
       <text x="978" y="262" class="body">de la red UPR.</text>
-      <rect x="978" y="276" width="120" height="22" rx="11" fill="#0a3f36"/>
+      <rect x="978" y="276" width="120" height="22" rx="11" fill="#0B4024"/>
       <text x="1038" y="291" text-anchor="middle" class="pill">TLS intacto</text>
 
       <!-- Flechas principales -->
-      <line x1="248" y1="222" x2="304" y2="222" stroke="#2cc295" stroke-opacity="0.55" stroke-width="2.2" class="dash"/>
-      <polygon points="304,222 293,215 293,229" fill="#2cc295" opacity="0.85"/>
-      <line x1="584" y1="222" x2="640" y2="222" stroke="#2cc295" stroke-opacity="0.55" stroke-width="2.2" class="dash"/>
-      <polygon points="640,222 629,215 629,229" fill="#2cc295" opacity="0.85"/>
-      <line x1="900" y1="222" x2="956" y2="222" stroke="#2cc295" stroke-opacity="0.55" stroke-width="2.2" class="dash"/>
-      <polygon points="956,222 945,215 945,229" fill="#2cc295" opacity="0.85"/>
+      <line x1="248" y1="222" x2="304" y2="222" stroke="#1F9D55" stroke-opacity="0.55" stroke-width="2.2" class="dash"/>
+      <polygon points="304,222 293,215 293,229" fill="#1F9D55" opacity="0.85"/>
+      <line x1="584" y1="222" x2="640" y2="222" stroke="#1F9D55" stroke-opacity="0.55" stroke-width="2.2" class="dash"/>
+      <polygon points="640,222 629,215 629,229" fill="#1F9D55" opacity="0.85"/>
+      <line x1="900" y1="222" x2="956" y2="222" stroke="#1F9D55" stroke-opacity="0.55" stroke-width="2.2" class="dash"/>
+      <polygon points="956,222 945,215 945,229" fill="#1F9D55" opacity="0.85"/>
 
       <!-- Paquetes -->
-      <circle r="5" fill="#8ff0d2">
+      <circle r="5" fill="#B4EDC8">
         <animateMotion dur="1.5s" repeatCount="indefinite" path="M248 222 L304 222"/>
         <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.15;0.8;1" dur="1.5s" repeatCount="indefinite"/>
       </circle>
-      <circle r="5" fill="#8ff0d2">
+      <circle r="5" fill="#B4EDC8">
         <animateMotion dur="1.9s" begin="0.5s" repeatCount="indefinite" path="M584 222 L640 222"/>
         <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.15;0.8;1" dur="1.9s" begin="0.5s" repeatCount="indefinite"/>
       </circle>
-      <circle r="5" fill="#8ff0d2">
+      <circle r="5" fill="#B4EDC8">
         <animateMotion dur="1.6s" begin="1s" repeatCount="indefinite" path="M900 222 L956 222"/>
         <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.15;0.8;1" dur="1.6s" begin="1s" repeatCount="indefinite"/>
       </circle>
@@ -116,8 +116,8 @@
 
     <!-- Captura transparente -->
     <g>
-      <rect x="304" y="386" width="300" height="124" rx="20" fill="#062f2a" stroke="#2cc295" stroke-opacity="0.34"/>
-      <circle cx="326" cy="416" r="4.5" fill="#2cc295" class="pulse"/>
+      <rect x="304" y="386" width="300" height="124" rx="20" fill="#072B19" stroke="#1F9D55" stroke-opacity="0.34"/>
+      <circle cx="326" cy="416" r="4.5" fill="#1F9D55" class="pulse"/>
       <text x="340" y="420" class="kicker">CAPTURA TRANSPARENTE</text>
       <text x="322" y="446" class="card-title" style="font-size:14.5px">TUN en Windows/macOS · iptables</text>
       <text x="322" y="468" class="body" style="font-size:12px">TLS por SNI · HTTP con auth</text>
@@ -125,9 +125,9 @@
       <text x="322" y="503" class="muted" style="font-size:10.5px">Para apps que ignoran el proxy</text>
 
       <!-- enlace captura -> proxy local -->
-      <path d="M444 386 V316" fill="none" stroke="#2cc295" stroke-opacity="0.6" stroke-width="2" class="dash"/>
-      <polygon points="444,316 438,327 450,327" fill="#2cc295" opacity="0.85"/>
-      <circle r="4.5" fill="#8ff0d2">
+      <path d="M444 386 V316" fill="none" stroke="#1F9D55" stroke-opacity="0.6" stroke-width="2" class="dash"/>
+      <polygon points="444,316 438,327 450,327" fill="#1F9D55" opacity="0.85"/>
+      <circle r="4.5" fill="#B4EDC8">
         <animateMotion dur="1.7s" repeatCount="indefinite" path="M444 386 L444 316"/>
         <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.15;0.8;1" dur="1.7s" repeatCount="indefinite"/>
       </circle>
@@ -136,9 +136,9 @@
     <!-- Tarjetas de apoyo -->
     <g>
       <!-- Portal cautivo -->
-      <rect x="48" y="386" width="220" height="124" rx="20" fill="#062f2a" stroke="#2cc295" stroke-opacity="0.26"/>
-      <circle cx="74" cy="414" r="8" fill="none" stroke="#2cc295" stroke-width="1.5" class="pulse"/>
-      <circle cx="74" cy="414" r="2.5" fill="#2cc295"/>
+      <rect x="48" y="386" width="220" height="124" rx="20" fill="#072B19" stroke="#1F9D55" stroke-opacity="0.26"/>
+      <circle cx="74" cy="414" r="8" fill="none" stroke="#1F9D55" stroke-width="1.5" class="pulse"/>
+      <circle cx="74" cy="414" r="2.5" fill="#1F9D55"/>
       <text x="92" y="418" class="kicker">PORTAL CAUTIVO</text>
       <text x="70" y="448" class="card-title" style="font-size:16px">Auto-login al conectar</text>
       <text x="70" y="470" class="body">Si el proxy no responde en la</text>
@@ -146,9 +146,9 @@
       <text x="70" y="504" class="body">de arrancar el proxy local.</text>
 
       <!-- Llavero -->
-      <rect x="640" y="386" width="260" height="124" rx="20" fill="#062f2a" stroke="#2cc295" stroke-opacity="0.26"/>
-      <circle cx="667" cy="414" r="8" fill="none" stroke="#2cc295" stroke-width="1.5" class="pulse"/>
-      <circle cx="667" cy="414" r="2.5" fill="#2cc295"/>
+      <rect x="640" y="386" width="260" height="124" rx="20" fill="#072B19" stroke="#1F9D55" stroke-opacity="0.26"/>
+      <circle cx="667" cy="414" r="8" fill="none" stroke="#1F9D55" stroke-width="1.5" class="pulse"/>
+      <circle cx="667" cy="414" r="2.5" fill="#1F9D55"/>
       <text x="685" y="418" class="kicker">LLAvero · PRIVACIDAD</text>
       <text x="662" y="448" class="card-title" style="font-size:16px">Credenciales del sistema</text>
       <text x="662" y="470" class="body">Keychain, Credential Manager</text>
@@ -156,9 +156,9 @@
       <text x="662" y="504" class="body">memoria, nunca contraseñas.</text>
 
       <!-- Proxy del sistema -->
-      <rect x="932" y="386" width="220" height="124" rx="20" fill="#062f2a" stroke="#2cc295" stroke-opacity="0.26"/>
-      <circle cx="958" cy="414" r="8" fill="none" stroke="#2cc295" stroke-width="1.5" class="pulse"/>
-      <circle cx="958" cy="414" r="2.5" fill="#2cc295"/>
+      <rect x="932" y="386" width="220" height="124" rx="20" fill="#072B19" stroke="#1F9D55" stroke-opacity="0.26"/>
+      <circle cx="958" cy="414" r="8" fill="none" stroke="#1F9D55" stroke-width="1.5" class="pulse"/>
+      <circle cx="958" cy="414" r="2.5" fill="#1F9D55"/>
       <text x="976" y="418" class="kicker">SISTEMA</text>
       <text x="954" y="448" class="card-title" style="font-size:16px">Proxy del SO</text>
       <text x="954" y="470" class="body">Apunta HTTP y HTTPS a</text>
@@ -168,12 +168,12 @@
 
     <!-- Pie -->
     <g>
-      <rect x="48" y="558" width="1104" height="88" rx="18" fill="#031f1d" stroke="#2cc295" stroke-opacity="0.2"/>
-      <circle cx="80" cy="602" r="5" fill="#00df81" class="pulse"/>
+      <rect x="48" y="558" width="1104" height="88" rx="18" fill="#03140C" stroke="#1F9D55" stroke-opacity="0.2"/>
+      <circle cx="80" cy="602" r="5" fill="#2ECC71" class="pulse"/>
       <text x="98" y="590" class="kicker">SEGURIDAD</text>
       <text x="98" y="612" class="body" style="font-size:13.5px">Verificación previa con CONNECT real: si el upstream responde 407,</text>
       <text x="98" y="631" class="body" style="font-size:13.5px">se muestra el error y nunca se activa un falso «Conectado».</text>
-      <rect x="910" y="586" width="218" height="34" rx="17" fill="#0b4a3d" stroke="#2cc295" stroke-opacity="0.35"/>
+      <rect x="910" y="586" width="218" height="34" rx="17" fill="#0F5C32" stroke="#1F9D55" stroke-opacity="0.35"/>
       <text x="1019" y="608" text-anchor="middle" class="pill">407 → error claro, sin captura</text>
     </g>
   </g>
