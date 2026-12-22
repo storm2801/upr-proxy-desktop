@@ -11,7 +11,7 @@
 #   scripts/install-macos.sh --no-open    # no abre la app al terminar
 #
 # Variables opcionales:
-#   UPR_PROXY_TAG          etiqueta concreta (p. ej. desktop-v1.0.0)
+#   UPR_PROXY_TAG          etiqueta concreta (p. ej. desktop-v1.0.3)
 #   UPR_PROXY_LOCAL_ZIP    ruta a un UPR-Proxy-*-macos.zip concreto
 #   UPR_PROXY_INSTALL_DIR  directorio de instalación alternativo
 #   GH_TOKEN               token opcional para la API de GitHub (límites de tasa)
@@ -33,7 +33,7 @@ for arg in "$@"; do
             exit 2
             ;;
         -h|--help)
-            sed -n '2,20p' "$0"
+            sed -n '2,17p' "$0"
             exit 0
             ;;
         *)
@@ -77,11 +77,18 @@ else
     else
         API_HOST="${GITHUB_API_URL:-https://api.github.com}"
         if [[ -z "$TAG" ]]; then
+            # Sin python3: macOS recién instalado no trae intérpretes hasta
+            # instalar las herramientas de desarrollo. `sed` siempre existe.
             TAG="$(curl -fsSL "$API_HOST/repos/$REPO/releases/latest" \
-                | python3 -c 'import json,sys; print(json.load(sys.stdin)["tag_name"])')" || {
+                | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' \
+                | head -1)" || {
                 echo "no se pudo consultar la release; comprueba tu conexión o define UPR_PROXY_TAG=desktop-vX.Y.Z" >&2
                 exit 1
             }
+        fi
+        if [[ -z "$TAG" ]]; then
+            echo "la release no tiene etiqueta; define UPR_PROXY_TAG=desktop-vX.Y.Z" >&2
+            exit 1
         fi
         VERSION="${TAG#desktop-v}"
         ZIP_NAME="UPR-Proxy-$VERSION-macos.zip"

@@ -1,22 +1,30 @@
 #!/usr/bin/env bash
-# Instalador de UPR Proxy para Linux x86_64 con un solo comando.
+# Instalador de UPR Proxy para Linux (x86_64 y aarch64) con un solo comando.
 #
 # Descarga el paquete oficial de la última release, verifica su SHA-256 y lo
 # instala en ~/.local sin privilegios de administrador.
 #
 # Uso:
 #   scripts/install-linux.sh              # instala la última release
-#   scripts/install-linux.sh --local      # usa dist/upr-proxy-desktop-linux-x86_64.tar.gz
+#   scripts/install-linux.sh --local      # usa dist/upr-proxy-desktop-linux-<arquitectura>.tar.gz
 #
 # Variables opcionales:
-#   UPR_PROXY_TAG            etiqueta concreta (p. ej. desktop-v1.0.0)
+#   UPR_PROXY_TAG            etiqueta concreta (p. ej. desktop-v1.0.3)
 #   UPR_PROXY_LOCAL_TARBALL  ruta a un .tar.gz concreto
 #   UPR_PROXY_INSTALL_PREFIX prefijo de instalación (por defecto ~/.local)
 
 set -euo pipefail
 
 REPO="storm2801/upr-proxy-desktop"
-TARBALL="upr-proxy-desktop-linux-x86_64.tar.gz"
+case "$(uname -m)" in
+    x86_64|amd64) ARCH="x86_64" ;;
+    aarch64|arm64) ARCH="aarch64" ;;
+    *)
+        echo "arquitectura no soportada: $(uname -m) (se esperaba x86_64 o aarch64)" >&2
+        exit 1
+        ;;
+esac
+TARBALL="upr-proxy-desktop-linux-$ARCH.tar.gz"
 LOCAL="${UPR_PROXY_LOCAL:-0}"
 TAG="${UPR_PROXY_TAG:-}"
 
@@ -24,7 +32,7 @@ for arg in "$@"; do
     case "$arg" in
         --local) LOCAL=1 ;;
         -h|--help)
-            sed -n '2,17p' "$0"
+            sed -n '2,14p' "$0"
             exit 0
             ;;
         *)
@@ -72,6 +80,7 @@ else
         echo "la release no tiene etiqueta; define UPR_PROXY_TAG=desktop-vX.Y.Z" >&2
         exit 1
     fi
+    echo "==> Arquitectura detectada: $ARCH"
     BASE_URL="https://github.com/$REPO/releases/download/$TAG"
     echo "==> Descargando $TAG"
     curl -fL --retry 3 -o "$TMP/$TARBALL" "$BASE_URL/$TARBALL"
@@ -102,7 +111,7 @@ fi
 
 mkdir -p "$TMP/unpack"
 tar -xzf "$TAR_PATH" -C "$TMP/unpack"
-DIR="$TMP/unpack/upr-proxy-desktop-linux-x86_64"
+DIR="$TMP/unpack/upr-proxy-desktop-linux-$ARCH"
 if [[ ! -x "$DIR/install.sh" ]]; then
     echo "el paquete no contiene install.sh" >&2
     exit 1

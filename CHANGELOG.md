@@ -3,6 +3,34 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Versionado semántico independiente del repositorio Android.
 
+## [1.0.3] - 2026-12-22
+
+### Añadido
+
+- Paquetes de Linux para `aarch64`/`arm64` (`.deb` y `.tar.gz`) además de
+  `x86_64`/`amd64`. El instalador `scripts/install-linux.sh` detecta la
+  arquitectura automáticamente.
+- El workflow de release comprueba la versión y las arquitecturas de los
+  paquetes de macOS, Linux y Windows antes de publicarlos.
+
+### Corregido
+
+- **Linux:** «Copiar» en el registro ya funciona tanto en Wayland (`wl-copy`)
+  como en X11 (`xclip` o `xsel`). Antes solo intentaba `wl-copy` y fallaba en
+  sesiones X11.
+- **Linux:** el proxy del sistema elige el backend según el escritorio: usa
+  `kwriteconfig` en KDE/Plasma aunque `gsettings` esté instalado, y
+  `gsettings` en GNOME. El aviso a KDE también prueba `qdbus6` y `qdbus-qt6`.
+- **macOS:** `scripts/install-macos.sh` ya no depende de `python3` para
+  consultar la última release; funciona en macOS recién instalado sin las
+  herramientas de desarrollo.
+- **Windows:** «Copiar» usa la API nativa del portapapeles (Unicode, sin
+  ventana de consola) y abrir enlaces usa `ShellExecuteW`.
+- El `.desktop` del paquete portable entrecomilla la ruta de `Exec` y escapa
+  prefijos con caracteres especiales.
+- README y listas de validación actualizados a la versión actual y a las
+  nuevas plataformas.
+
 ## [1.0.2] - 2026-12-21
 
 ### Cambiado

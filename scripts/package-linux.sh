@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Empaqueta UPR Proxy para Linux x86_64: .deb (instala en el sistema) y .tar.gz
-# con install.sh para ~/.local. Se ejecuta en Ubuntu/Debian (CI incluido).
+# Empaqueta UPR Proxy para Linux (x86_64 o aarch64): .deb (instala en el
+# sistema) y .tar.gz con install.sh para ~/.local. Se ejecuta en Ubuntu/Debian
+# (CI incluido). La arquitectura se detecta con `dpkg` y `uname -m`.
 
 set -euo pipefail
 
@@ -17,7 +18,28 @@ DIST="$ROOT/dist"
 BUILD="$ROOT/build/linux"
 ICON_SMALL="$ROOT/apps/desktop/assets/app-icon-256.png"
 
-echo "==> Versión $VERSION"
+if command -v dpkg >/dev/null 2>&1; then
+    DEB_ARCH="$(dpkg --print-architecture)"
+else
+    case "$(uname -m)" in
+        x86_64|amd64) DEB_ARCH="amd64" ;;
+        aarch64|arm64) DEB_ARCH="arm64" ;;
+        *)
+            echo "arquitectura no soportada: $(uname -m)" >&2
+            exit 1
+            ;;
+    esac
+fi
+case "$(uname -m)" in
+    x86_64|amd64) TAR_ARCH="x86_64" ;;
+    aarch64|arm64) TAR_ARCH="aarch64" ;;
+    *)
+        echo "arquitectura no soportada: $(uname -m)" >&2
+        exit 1
+        ;;
+esac
+
+echo "==> Versión $VERSION ($DEB_ARCH / $TAR_ARCH)"
 mkdir -p "$DIST"
 echo "==> Compilando"
 cargo build --release --locked -p upr-proxy-desktop -p upr-proxy-cli
@@ -25,7 +47,7 @@ cargo build --release --locked -p upr-proxy-desktop -p upr-proxy-cli
 # --------------------------------------------------------------- .deb ---
 echo "==> Creando .deb"
 rm -rf "$BUILD"
-DEB_ROOT="$BUILD/deb/upr-proxy-desktop_${VERSION}_amd64"
+DEB_ROOT="$BUILD/deb/upr-proxy-desktop_${VERSION}_${DEB_ARCH}"
 mkdir -p \
     "$DEB_ROOT/DEBIAN" \
     "$DEB_ROOT/usr/bin" \
@@ -77,7 +99,7 @@ Package: upr-proxy-desktop
 Version: $VERSION
 Section: net
 Priority: optional
-Architecture: amd64
+Architecture: $DEB_ARCH
 Maintainer: storm2801 <https://github.com/storm2801>
 Homepage: https://github.com/storm2801/upr-proxy-desktop
 Installed-Size: $SIZE
@@ -102,7 +124,7 @@ EOF
 cp "$DEB_ROOT/DEBIAN/postinst" "$DEB_ROOT/DEBIAN/postrm"
 chmod 755 "$DEB_ROOT/DEBIAN/postinst" "$DEB_ROOT/DEBIAN/postrm"
 
-DEB="$DIST/upr-proxy-desktop_${VERSION}_amd64.deb"
+DEB="$DIST/upr-proxy-desktop_${VERSION}_${DEB_ARCH}.deb"
 if command -v dpkg-deb >/dev/null 2>&1; then
     rm -f "$DEB"
     dpkg-deb --build --root-owner-group "$DEB_ROOT" "$DEB"
@@ -113,7 +135,7 @@ fi
 
 # ------------------------------------------------------------- .tar.gz ---
 echo "==> Creando .tar.gz con install.sh"
-TAR_ROOT="$BUILD/tar/upr-proxy-desktop-linux-x86_64"
+TAR_ROOT="$BUILD/tar/upr-proxy-desktop-linux-${TAR_ARCH}"
 mkdir -p \
     "$TAR_ROOT/bin" \
     "$TAR_ROOT/share/applications" \
@@ -126,9 +148,9 @@ install -m 644 "$ICON_SMALL" "$TAR_ROOT/share/icons/hicolor/256x256/apps/upr-pro
 install -m 644 "$ROOT/README.md" "$TAR_ROOT/README.md"
 install -m 644 "$ROOT/LICENSE" "$TAR_ROOT/LICENSE"
 
-TAR="$DIST/upr-proxy-desktop-linux-x86_64.tar.gz"
+TAR="$DIST/upr-proxy-desktop-linux-${TAR_ARCH}.tar.gz"
 rm -f "$TAR"
-tar -czf "$TAR" -C "$BUILD/tar" upr-proxy-desktop-linux-x86_64
+tar -czf "$TAR" -C "$BUILD/tar" "upr-proxy-desktop-linux-${TAR_ARCH}"
 echo "==> TAR: $TAR"
 
 rm -rf "$BUILD"

@@ -207,7 +207,8 @@ y notarización si están configuradas, o firma ad-hoc como respaldo.
 el ZIP, verifica SHA-256, quita la cuarentena y copia la app a `/Aplicaciones`.
 
 La etiqueta `desktop-v<versión>` dispara `release.yml`: macOS universal, Linux
-`.deb`/`tar.gz` y Windows Setup/`zip`, todo adjunto a la release de GitHub.
+`.deb`/`tar.gz` para x86_64 y arm64 (compilados en Ubuntu 22.04 para glibc 2.35)
+y Windows Setup/`zip`, todo adjunto a la release de GitHub.
 
 ## Datos de la red UPR
 

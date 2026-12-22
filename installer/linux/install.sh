@@ -18,7 +18,10 @@ install -m 755 "$HERE/bin/upr-proxy-cli" "$PREFIX/bin/upr-proxy-cli"
 install -m 644 "$HERE/share/icons/hicolor/256x256/apps/upr-proxy.png" \
     "$PREFIX/share/icons/hicolor/256x256/apps/upr-proxy.png"
 
-sed "s|@EXEC@|$PREFIX/bin/upr-proxy-desktop|g" \
+EXEC_PATH="$PREFIX/bin/upr-proxy-desktop"
+# Escapa los caracteres especiales de `sed` para prefijos con &, | o \.
+EXEC_SED="$(printf '%s' "$EXEC_PATH" | sed -e 's/[&|\\]/\\&/g')"
+sed "s|@EXEC@|$EXEC_SED|g" \
     "$HERE/share/applications/upr-proxy.desktop.in" \
     > "$PREFIX/share/applications/upr-proxy.desktop"
 chmod 644 "$PREFIX/share/applications/upr-proxy.desktop"

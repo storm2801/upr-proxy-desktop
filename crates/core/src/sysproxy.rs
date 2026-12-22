@@ -248,6 +248,33 @@ fn which(program: &str) -> bool {
     std::env::split_paths(&path).any(|dir| dir.join(program).is_file())
 }
 
+#[cfg(any(all(unix, not(target_os = "macos")), test))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum LinuxBackend {
+    Gnome,
+    Kde(&'static str),
+}
+
+/// Elige el backend de proxy del escritorio Linux.
+///
+/// KDE suele traer `gsettings` instalado aunque no use los esquemas de GNOME;
+/// por eso, si la sesión es KDE/Plasma, se prefiere `kwriteconfig`. En el
+/// resto se usa GNOME si sus esquemas responden y, si no, KDE como respaldo.
+#[cfg(any(all(unix, not(target_os = "macos")), test))]
+fn choose_linux_backend(
+    prefers_kde: bool,
+    gnome_ready: bool,
+    kde_tool: Option<&'static str>,
+) -> Option<LinuxBackend> {
+    if prefers_kde && let Some(tool) = kde_tool {
+        return Some(LinuxBackend::Kde(tool));
+    }
+    if gnome_ready {
+        return Some(LinuxBackend::Gnome);
+    }
+    kde_tool.map(LinuxBackend::Kde)
+}
+
 #[cfg(all(unix, not(target_os = "macos")))]
 mod platform {
     use super::*;
@@ -255,30 +282,54 @@ mod platform {
     /// Hosts que no deben pasar por el proxy local.
     const IGNORE_HOSTS: [&str; 3] = ["localhost", "127.0.0.1", "::1"];
 
+    fn prefers_kde() -> bool {
+        [
+            "XDG_CURRENT_DESKTOP",
+            "XDG_SESSION_DESKTOP",
+            "DESKTOP_SESSION",
+        ]
+        .iter()
+        .filter_map(|variable| std::env::var(variable).ok())
+        .any(|value| {
+            let value = value.to_ascii_lowercase();
+            value.contains("kde") || value.contains("plasma")
+        })
+    }
+
+    fn kde_tool() -> Option<&'static str> {
+        ["kwriteconfig6", "kwriteconfig5"]
+            .into_iter()
+            .find(|tool| which(tool))
+    }
+
+    fn gnome_ready() -> bool {
+        if !which("gsettings") {
+            return false;
+        }
+        Command::new("gsettings")
+            .args(["get", "org.gnome.system.proxy", "mode"])
+            .output()
+            .is_ok_and(|output| output.status.success())
+    }
+
+    fn backend() -> Option<LinuxBackend> {
+        choose_linux_backend(prefers_kde(), gnome_ready(), kde_tool())
+    }
+
     pub fn enable(listen: SocketAddr) -> Result<(), SysProxyError> {
-        if which("gsettings") {
-            return enable_gnome(listen);
+        match backend() {
+            Some(LinuxBackend::Gnome) => enable_gnome(listen),
+            Some(LinuxBackend::Kde(tool)) => enable_kde(tool, listen),
+            None => Err(SysProxyError::Unsupported),
         }
-        if which("kwriteconfig6") {
-            return enable_kde("kwriteconfig6", listen);
-        }
-        if which("kwriteconfig5") {
-            return enable_kde("kwriteconfig5", listen);
-        }
-        Err(SysProxyError::Unsupported)
     }
 
     pub fn disable() -> Result<(), SysProxyError> {
-        if which("gsettings") {
-            return disable_gnome();
+        match backend() {
+            Some(LinuxBackend::Gnome) => disable_gnome(),
+            Some(LinuxBackend::Kde(tool)) => disable_kde(tool),
+            None => Err(SysProxyError::Unsupported),
         }
-        if which("kwriteconfig6") {
-            return disable_kde("kwriteconfig6");
-        }
-        if which("kwriteconfig5") {
-            return disable_kde("kwriteconfig5");
-        }
-        Err(SysProxyError::Unsupported)
     }
 
     fn enable_gnome(listen: SocketAddr) -> Result<(), SysProxyError> {
@@ -381,16 +432,22 @@ mod platform {
 
     /// Sin este aviso, las aplicaciones de KDE siguen con el proxy anterior.
     fn notify_kde() {
-        for service in ["org.kde.kded6", "org.kde.kded5"] {
-            for module in ["/modules/proxyscout", "/KPAC"] {
-                run_quiet(
-                    "qdbus",
-                    &[
-                        service,
-                        module,
-                        "org.kde.KPAC.ProxyScout.reparseConfiguration",
-                    ],
-                );
+        let tools: Vec<&str> = ["qdbus", "qdbus6", "qdbus-qt6"]
+            .into_iter()
+            .filter(|tool| which(tool))
+            .collect();
+        for tool in tools {
+            for service in ["org.kde.kded6", "org.kde.kded5"] {
+                for module in ["/modules/proxyscout", "/KPAC"] {
+                    run_quiet(
+                        tool,
+                        &[
+                            service,
+                            module,
+                            "org.kde.KPAC.ProxyScout.reparseConfiguration",
+                        ],
+                    );
+                }
             }
         }
     }
@@ -489,5 +546,26 @@ mod tests {
     #[test]
     fn fills_an_empty_ignore_list() {
         assert_eq!(merge_gvariant_list("@as []", &["::1"]), "['::1']");
+    }
+
+    #[test]
+    fn linux_backend_prefers_kde_in_a_kde_session() {
+        assert_eq!(
+            choose_linux_backend(true, true, Some("kwriteconfig6")),
+            Some(LinuxBackend::Kde("kwriteconfig6"))
+        );
+    }
+
+    #[test]
+    fn linux_backend_uses_gnome_when_available_else_kde() {
+        assert_eq!(
+            choose_linux_backend(false, true, Some("kwriteconfig6")),
+            Some(LinuxBackend::Gnome)
+        );
+        assert_eq!(
+            choose_linux_backend(false, false, Some("kwriteconfig5")),
+            Some(LinuxBackend::Kde("kwriteconfig5"))
+        );
+        assert_eq!(choose_linux_backend(false, false, None), None);
     }
 }

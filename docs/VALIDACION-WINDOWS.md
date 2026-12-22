@@ -1,6 +1,6 @@
 # Lista de comprobación · Windows
 
-Prueba manual para la versión `1.0.0` (interfaz Slint). Se prueba en
+Prueba manual para la versión `1.0.3` (interfaz Slint). Se prueba en
 Windows 10 y Windows 11, en 64 bits (`x64`) y 32 bits (`x86`).
 
 ## Paquetes
@@ -12,8 +12,8 @@ Windows 10 y Windows 11, en 64 bits (`x64`) y 32 bits (`x86`).
 
 ## Arranque y ventana
 
-- [ ] La ventana abre con marco nativo y título «UPR Proxy 1.0.0».
-- [ ] El pie muestra «UPR Proxy Desktop · Windows · versión 1.0.0», sin
+- [ ] La ventana abre con marco nativo y título «UPR Proxy 1.0.3».
+- [ ] El pie muestra «UPR Proxy Desktop · Windows · versión 1.0.3», sin
       nombres personales.
 - [ ] La interfaz entra en 1040×820 y se puede desplazar si la ventana es más
       pequeña.
@@ -83,7 +83,7 @@ Windows 10 y Windows 11, en 64 bits (`x64`) y 32 bits (`x86`).
 ## Registro y «Acerca de»
 
 - [ ] «Registro» abre el panel superpuesto con los mensajes de la sesión.
-- [ ] «Copiar» copia el registro al portapapeles.
+- [ ] «Copiar» copia el registro al portapapeles (con tildes y eñes correctas).
 - [ ] El registro no se guarda en disco.
 - [ ] «Acerca de» abre el diálogo con versión, creadores enlazados a GitHub,
       enlace al repositorio, atribución de Slint y botón «Cerrar» funcional.
