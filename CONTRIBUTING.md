@@ -110,7 +110,8 @@ archivos de otros.
   credenciales.
 - **Logs:** solo en memoria, con buffer acotado; nunca escribas logs en disco ni
   incluyas contraseñas o tokens.
-- **Compatibilidad:** no rompas Windows x64/x86, macOS universal ni Linux.
+- **Compatibilidad:** no rompas Windows x64/x86, macOS universal ni Linux
+  x86_64/arm64.
 
 ## Comprobaciones antes de un PR o release
 
@@ -124,7 +125,8 @@ cargo test --locked --workspace
 
 Además:
 
-- Verifica que la CI pase en Windows x64, Windows i686, Ubuntu y macOS.
+- Verifica que la CI pase en Windows x64, Windows i686, Ubuntu x86_64/arm64
+  y macOS.
 - En cambios de interfaz, prueba la app en tu plataforma y adjunta captura si
   aplica.
 - Mantén los presupuestos de tamaño y recursos: exe x64 < 12 MB, exe x86 <
@@ -181,10 +183,11 @@ Atajos de depuración útiles (solo compilación debug):
   4. Fusionar el PR de release en `main` y crear/empujar la etiqueta
      `desktop-vX.Y.Z` (debe coincidir con `version` de `Cargo.toml`).
   5. El workflow `.github/workflows/release.yml` comprueba esa coincidencia,
-     compila macOS universal, Linux `.deb`/`.tar.gz` y Windows
+     compila macOS universal, Linux x86_64/arm64 (`.deb`/`.tar.gz`) y Windows
      Setup/portables, calcula `SHA256SUMS.txt` y publica la release con notas
      clasificadas por `.github/release.yml`.
-  6. Verificar los 9 artefactos, el SHA-256 del ZIP de macOS y la app instalada.
+  6. Verificar los 11 artefactos (más `SHA256SUMS.txt`), el SHA-256 del ZIP de
+     macOS y la app instalada.
 - La app Android (y su APK) se publica en el repositorio separado
   [`storm2801/upr-proxy`](https://github.com/storm2801/upr-proxy); no mezcles sus
   etiquetas con las de escritorio.

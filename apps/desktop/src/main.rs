@@ -2,6 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use std::cell::RefCell;
+#[cfg(not(target_os = "windows"))]
 use std::process::Command;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
@@ -618,22 +619,89 @@ fn write_ppm(
     Ok(())
 }
 
+/// Ordena las herramientas de portapapeles según la sesión gráfica.
+///
+/// Wayland necesita `wl-copy` para publicar en el compositor; X11 usa
+/// `xclip` o `xsel`. Se prueban todas en orden por si alguna no está
+/// instalada o falla.
+#[cfg(any(all(unix, not(target_os = "macos")), test))]
+fn linux_clipboard_candidates(wayland: bool) -> &'static [(&'static str, &'static [&'static str])] {
+    const WAYLAND: &[(&str, &[&str])] = &[
+        ("wl-copy", &[]),
+        ("xclip", &["-selection", "clipboard"]),
+        ("xsel", &["--clipboard", "--input"]),
+    ];
+    const X11: &[(&str, &[&str])] = &[
+        ("xclip", &["-selection", "clipboard"]),
+        ("xsel", &["--clipboard", "--input"]),
+        ("wl-copy", &[]),
+    ];
+
+    if wayland { WAYLAND } else { X11 }
+}
+
+#[cfg(all(unix, not(target_os = "macos")))]
 fn copy_text(text: &str) -> Result<(), String> {
     use std::io::Write;
     use std::process::Stdio;
 
-    #[cfg(target_os = "macos")]
-    let mut command = Command::new("pbcopy");
-    #[cfg(target_os = "windows")]
-    let mut command = {
-        let mut command = Command::new("cmd");
-        command.args(["/C", "clip"]);
-        command
-    };
-    #[cfg(all(unix, not(target_os = "macos")))]
-    let mut command = Command::new("wl-copy");
+    let wayland = std::env::var_os("WAYLAND_DISPLAY").is_some();
+    let mut errors = Vec::new();
 
-    let mut child = command
+    for (program, args) in linux_clipboard_candidates(wayland) {
+        let child = Command::new(program)
+            .args(*args)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn();
+
+        let mut child = match child {
+            Ok(child) => child,
+            Err(error) => {
+                errors.push(format!("{program}: {error}"));
+                continue;
+            }
+        };
+
+        let written = child
+            .stdin
+            .take()
+            .ok_or_else(|| format!("{program}: sin entrada estándar"))
+            .and_then(|mut stdin| {
+                stdin
+                    .write_all(text.as_bytes())
+                    .map_err(|error| format!("{program}: {error}"))
+            });
+        if let Err(error) = written {
+            let _ = child.wait();
+            errors.push(error);
+            continue;
+        }
+
+        match child.wait() {
+            Ok(status) if status.success() => return Ok(()),
+            Ok(status) => errors.push(format!("{program} terminó con {status}")),
+            Err(error) => errors.push(format!("{program}: {error}")),
+        }
+    }
+
+    if errors.is_empty() {
+        Err("No se pudo copiar al portapapeles.".to_string())
+    } else {
+        Err(format!(
+            "No se pudo copiar al portapapeles: {}",
+            errors.join("; ")
+        ))
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn copy_text(text: &str) -> Result<(), String> {
+    use std::io::Write;
+    use std::process::Stdio;
+
+    let mut child = Command::new("pbcopy")
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
@@ -645,29 +713,128 @@ fn copy_text(text: &str) -> Result<(), String> {
         .ok_or_else(|| "No se pudo copiar al portapapeles.".to_string())?
         .write_all(text.as_bytes())
         .map_err(|error| format!("No se pudo copiar al portapapeles: {error}"))?;
-    child
+    let status = child
         .wait()
         .map_err(|error| format!("No se pudo copiar al portapapeles: {error}"))?;
-    Ok(())
+    if status.success() {
+        Ok(())
+    } else {
+        Err(format!(
+            "No se pudo copiar al portapapeles: pbcopy {status}"
+        ))
+    }
 }
 
-fn open_url(url: &str) -> Result<(), String> {
-    #[cfg(target_os = "macos")]
-    let mut command = Command::new("open");
-    #[cfg(target_os = "windows")]
-    let mut command = {
-        let mut command = Command::new("cmd");
-        command.args(["/C", "start", ""]);
-        command
+#[cfg(target_os = "windows")]
+#[allow(unsafe_code)]
+fn copy_text(text: &str) -> Result<(), String> {
+    use windows_sys::Win32::Foundation::GlobalFree;
+    use windows_sys::Win32::System::DataExchange::{
+        CloseClipboard, EmptyClipboard, OpenClipboard, SetClipboardData,
     };
-    #[cfg(all(unix, not(target_os = "macos")))]
-    let mut command = Command::new("xdg-open");
+    use windows_sys::Win32::System::Memory::{
+        GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalUnlock,
+    };
+    use windows_sys::Win32::System::Ole::CF_UNICODETEXT;
 
-    command
+    let mut wide: Vec<u16> = text.encode_utf16().collect();
+    wide.push(0);
+
+    // El portapapeles puede estar ocupado un instante por otra aplicación.
+    let mut opened = 0;
+    for _ in 0..5 {
+        // SAFETY: `OpenClipboard` solo recibe un propietario nulo, que es el
+        // uso documentado para abrir el portapapeles sin ventana asociada.
+        opened = unsafe { OpenClipboard(std::ptr::null_mut()) };
+        if opened != 0 {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    if opened == 0 {
+        return Err("No se pudo abrir el portapapeles.".to_string());
+    }
+
+    // SAFETY: el bloque mantiene el portapapeles abierto y libera el bloque
+    // global si `SetClipboardData` falla; tras tener éxito, el sistema pasa a
+    // ser dueño de la memoria y no debe liberarse aquí.
+    unsafe {
+        let result = if EmptyClipboard() == 0 {
+            Err("No se pudo vaciar el portapapeles.".to_string())
+        } else {
+            let bytes = wide.len() * std::mem::size_of::<u16>();
+            let handle = GlobalAlloc(GMEM_MOVEABLE, bytes);
+            if handle.is_null() {
+                Err("No hay memoria para copiar al portapapeles.".to_string())
+            } else {
+                let pointer = GlobalLock(handle) as *mut u16;
+                if pointer.is_null() {
+                    GlobalFree(handle);
+                    Err("No se pudo bloquear la memoria del portapapeles.".to_string())
+                } else {
+                    std::ptr::copy_nonoverlapping(wide.as_ptr(), pointer, wide.len());
+                    let _ = GlobalUnlock(handle);
+                    if SetClipboardData(u32::from(CF_UNICODETEXT), handle).is_null() {
+                        GlobalFree(handle);
+                        Err("No se pudo escribir en el portapapeles.".to_string())
+                    } else {
+                        Ok(())
+                    }
+                }
+            }
+        };
+        let _ = CloseClipboard();
+        result
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn open_url(url: &str) -> Result<(), String> {
+    Command::new("open")
         .arg(url)
         .spawn()
         .map(|_| ())
         .map_err(|error| format!("No se pudo abrir el navegador: {error}"))
+}
+
+#[cfg(all(unix, not(target_os = "macos")))]
+fn open_url(url: &str) -> Result<(), String> {
+    Command::new("xdg-open")
+        .arg(url)
+        .spawn()
+        .map(|_| ())
+        .map_err(|error| format!("No se pudo abrir el navegador: {error}"))
+}
+
+#[cfg(target_os = "windows")]
+#[allow(unsafe_code)]
+fn open_url(url: &str) -> Result<(), String> {
+    use windows_sys::Win32::UI::Shell::ShellExecuteW;
+    use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+
+    let operation: Vec<u16> = "open\0".encode_utf16().collect();
+    let file: Vec<u16> = url.encode_utf16().chain(std::iter::once(0)).collect();
+
+    // SAFETY: ambos punteros apuntan a cadenas UTF-16 terminadas en nulo y
+    // siguen vivos durante la llamada.
+    let result = unsafe {
+        ShellExecuteW(
+            std::ptr::null_mut(),
+            operation.as_ptr(),
+            file.as_ptr(),
+            std::ptr::null(),
+            std::ptr::null(),
+            SW_SHOWNORMAL,
+        )
+    };
+    if result as isize > 32 {
+        Ok(())
+    } else {
+        Err(format!(
+            "No se pudo abrir el navegador (código {}).",
+            result as isize
+        ))
+    }
 }
 
 /// Sustituye cada carácter de la contraseña por un asterisco para mostrarla.
@@ -702,5 +869,26 @@ fn format_uptime(uptime: Duration) -> String {
         format!("{days}d {hours:02}:{minutes:02}:{seconds:02}")
     } else {
         format!("{hours:02}:{minutes:02}:{seconds:02}")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn linux_clipboard_prefers_the_session_tool() {
+        let wayland = linux_clipboard_candidates(true);
+        assert_eq!(
+            wayland.first().map(|(program, _)| *program),
+            Some("wl-copy")
+        );
+        assert!(wayland.iter().any(|(program, _)| *program == "xclip"));
+        assert!(wayland.iter().any(|(program, _)| *program == "xsel"));
+
+        let x11 = linux_clipboard_candidates(false);
+        assert_eq!(x11.first().map(|(program, _)| *program), Some("xclip"));
+        assert!(x11.iter().any(|(program, _)| *program == "xsel"));
+        assert_eq!(x11.last().map(|(program, _)| *program), Some("wl-copy"));
     }
 }

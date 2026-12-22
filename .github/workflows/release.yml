@@ -83,6 +83,20 @@ jobs:
       - name: Empaquetar .app, ZIP, PKG y DMG
         run: scripts/bundle-macos.sh
 
+      - name: Comprobar la app empaquetada
+        run: |
+          set -euo pipefail
+          version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
+          check="$RUNNER_TEMP/upr-app-check"
+          rm -rf "$check"
+          ditto -x -k "dist/UPR-Proxy-$version-macos.zip" "$check"
+          app="$check/UPR Proxy.app"
+          lipo -archs "$app/Contents/MacOS/upr-proxy-desktop" | grep -q "x86_64"
+          lipo -archs "$app/Contents/MacOS/upr-proxy-desktop" | grep -q "arm64"
+          codesign --verify --deep --strict "$app"
+          "$app/Contents/MacOS/upr-proxy-desktop" --version | grep -qx "UPR Proxy Desktop $version"
+          rm -rf "$check"
+
       - name: Borrar llavero temporal
         if: always()
         run: security delete-keychain "$RUNNER_TEMP/upr-signing.keychain-db" 2>/dev/null || true
@@ -98,35 +112,55 @@ jobs:
           if-no-files-found: error
 
   linux:
-    name: Linux · x86_64
+    name: Linux · ${{ matrix.arch }}
     needs: [version]
-    # Ubuntu 22.04 (glibc 2.35) para que el .deb funcione también en 22.04,
-    # 24.04, Debian 12 y derivadas, no solo en la última versión.
-    runs-on: ubuntu-22.04
-    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-22.04
+            arch: amd64
+            tar_arch: x86_64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+            tar_arch: aarch64
+    # Ubuntu 22.04 (glibc 2.35) en ambas arquitecturas para que el .deb
+    # funcione también en 22.04, 24.04, Debian 12 y derivadas, no solo en la
+    # última versión.
+    runs-on: ${{ matrix.runner }}
+    container: ubuntu:22.04
+    timeout-minutes: 45
     steps:
+      - name: Dependencias del sistema
+        shell: bash
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            build-essential ca-certificates curl dpkg-dev git \
+            libdbus-1-dev libfontconfig1-dev pkg-config zstd
+
       - name: Descargar el código
         uses: actions/checkout@v5
 
       - name: Instalar Rust
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Caché de compilación
-        uses: Swatinem/rust-cache@v2
-
-      - name: Dependencias del sistema
-        run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev libfontconfig1-dev pkg-config
-
       - name: Empaquetar (.deb y .tar.gz con install.sh)
-        run: scripts/package-linux.sh
+        shell: bash
+        run: |
+          set -euo pipefail
+          scripts/package-linux.sh
+          version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
+          target/release/upr-proxy-desktop --version | grep -qx "UPR Proxy Desktop $version"
+          target/release/upr-proxy-cli --version | grep -q "$version"
 
       - name: Guardar artefactos
         uses: actions/upload-artifact@v5
         with:
-          name: linux
+          name: linux-${{ matrix.arch }}
           path: |
-            dist/upr-proxy-desktop_*_amd64.deb
-            dist/upr-proxy-desktop-linux-x86_64.tar.gz
+            dist/upr-proxy-desktop_*_${{ matrix.arch }}.deb
+            dist/upr-proxy-desktop-linux-${{ matrix.tar_arch }}.tar.gz
           if-no-files-found: error
 
   windows:
@@ -154,6 +188,23 @@ jobs:
 
       - name: Compilar x86
         run: cargo build --release --locked -p upr-proxy-desktop -p upr-proxy-cli --target i686-pc-windows-msvc
+
+      - name: Comprobar versiones de los ejecutables
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          foreach ($target in @("x86_64-pc-windows-msvc", "i686-pc-windows-msvc")) {
+            $cli = "target\$target\release\upr-proxy-cli.exe"
+            $output = & $cli --version
+            if ($LASTEXITCODE -ne 0 -or ($output -notmatch [regex]::Escape($version))) {
+              throw "versión inesperada en $cli`: $output"
+            }
+            $desktop = "target\$target\release\upr-proxy-desktop.exe"
+            $process = Start-Process -FilePath $desktop -ArgumentList "--version" -PassThru -Wait -NoNewWindow
+            if ($process.ExitCode -ne 0) {
+              throw "$desktop --version terminó con $($process.ExitCode)"
+            }
+          }
 
       - name: Comprobar presupuesto de tamaño
         shell: pwsh
@@ -244,7 +295,9 @@ jobs:
             UPR-Proxy-*-macos.dmg \
             UPR-Proxy-*-windows-setup.exe \
             upr-proxy-desktop_*_amd64.deb \
+            upr-proxy-desktop_*_arm64.deb \
             upr-proxy-desktop-linux-x86_64.tar.gz \
+            upr-proxy-desktop-linux-aarch64.tar.gz \
             upr-proxy-desktop-windows-x86_64.zip \
             upr-proxy-desktop-windows-i686.zip > SHA256SUMS.txt
           cat SHA256SUMS.txt
@@ -260,7 +313,9 @@ jobs:
             dist/UPR-Proxy-*-macos.dmg
             dist/UPR-Proxy-*-windows-setup.exe
             dist/upr-proxy-desktop_*_amd64.deb
+            dist/upr-proxy-desktop_*_arm64.deb
             dist/upr-proxy-desktop-linux-x86_64.tar.gz
+            dist/upr-proxy-desktop-linux-aarch64.tar.gz
             dist/upr-proxy-desktop-windows-x86_64.zip
             dist/upr-proxy-desktop-windows-i686.zip
             dist/SHA256SUMS.txt
