@@ -1,12 +1,12 @@
 # Lista de comprobación · Linux
 
-Prueba manual para la versión `1.0.6` (interfaz Slint). Se prueba en Linux
+Prueba manual para la versión `1.0.7` (interfaz Slint). Se prueba en Linux
 x86_64 y arm64 con escritorio gráfico (X11 y Wayland si es posible), en una
 distro Debian/Ubuntu y en otra con el paquete portable.
 
 ## Paquetes
 
-- `upr-proxy-desktop_1.0.6_amd64.deb` / `upr-proxy-desktop_1.0.6_arm64.deb`:
+- `upr-proxy-desktop_1.0.7_amd64.deb` / `upr-proxy-desktop_1.0.7_arm64.deb`:
   instalador para Debian/Ubuntu, compilado en Ubuntu 22.04 (glibc 2.35).
   Depende de `libdbus-1-3`, `libfontconfig1` y `libgcc-s1`.
 - `upr-proxy-desktop-linux-x86_64.tar.gz` /
@@ -15,18 +15,18 @@ distro Debian/Ubuntu y en otra con el paquete portable.
 
 ## Instalación
 
-- [ ] `sudo apt install ./upr-proxy-desktop_1.0.6_<arquitectura>.deb` termina
+- [ ] `sudo apt install ./upr-proxy-desktop_1.0.7_<arquitectura>.deb` termina
       sin errores de dependencias.
 - [ ] Aparece el lanzador **UPR Proxy** en el menú de aplicaciones con su icono.
 - [ ] En el `tar.gz`, `./install.sh` deja los binarios en `~/.local/bin` y el
       lanzador en `~/.local/share/applications`.
-- [ ] `upr-proxy-desktop --version` muestra `UPR Proxy Desktop 1.0.6`.
+- [ ] `upr-proxy-desktop --version` muestra `UPR Proxy Desktop 1.0.7`.
 - [ ] `upr-proxy-cli --help` muestra la ayuda.
 
 ## Arranque y ventana
 
-- [ ] La ventana abre con marco nativo y título «UPR Proxy 1.0.6».
-- [ ] El pie muestra «UPR Proxy Desktop · Linux · versión 1.0.6», sin nombres
+- [ ] La ventana abre con marco nativo y título «UPR Proxy 1.0.7».
+- [ ] El pie muestra «UPR Proxy Desktop · Linux · versión 1.0.7», sin nombres
       personales.
 - [ ] La interfaz entra en 1040×820 y se puede desplazar si la ventana es más
       pequeña.
