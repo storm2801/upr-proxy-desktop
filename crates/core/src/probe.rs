@@ -6,11 +6,16 @@
 
 use std::time::Duration;
 
+use tracing::debug;
+
 use crate::config::{Config, Credentials, is_upr_proxy_host};
 use crate::upstream::{UpstreamError, UpstreamProxy};
 
-/// Host de prueba. Un `CONNECT` aceptado demuestra que el proxy funciona.
-pub const PROBE_TARGET: &str = "www.google.com:443";
+/// Destinos de prueba. Un `CONNECT` aceptado demuestra que el proxy funciona.
+///
+/// Se prueban varios destinos porque el proxy de la UPR puede responder `503`
+/// a un sitio concreto (por ejemplo, `www.google.com`) y sí aceptar otros.
+pub const PROBE_TARGETS: &[&str] = &["example.com:443", "github.com:443", "www.google.com:443"];
 /// Tiempo límite por defecto de una prueba.
 pub const PROBE_TIMEOUT: Duration = Duration::from_secs(8);
 /// IP de respaldo del proxy cuando el nombre no resuelve.
@@ -69,37 +74,54 @@ pub async fn check_with(
             status: ProbeStatus::Ok,
             message: "El proxy responde y acepta las credenciales.".to_string(),
         },
-        Err(error @ UpstreamError::AuthRequired) => ProbeResult {
+        Err(ProbeFailure {
+            error: UpstreamError::AuthRequired,
+            ..
+        }) => ProbeResult {
             status: ProbeStatus::AuthFailed,
-            message: format!("El proxy rechazó el usuario o la contraseña ({error})."),
+            message:
+                "El proxy rechazó el usuario o la contraseña (407 Proxy Authentication Required)."
+                    .to_string(),
         },
-        Err(error) if is_upr_proxy_host(host) => {
+        Err(failure) if is_upr_proxy_host(host) => {
             // Un fallo de red no descarta el 407: si el respaldo responde 407,
             // las credenciales son el problema real.
             match probe_once(FALLBACK_HOST, port, credentials, timeout).await {
                 Ok(()) => ProbeResult {
                     status: ProbeStatus::Ok,
                     message: format!(
-                        "El dominio del proxy falló ({error}), pero la IP de respaldo {FALLBACK_HOST} responde."
+                        "El dominio del proxy falló ({}), pero la IP de respaldo {FALLBACK_HOST} responde.",
+                        failure.details
                     ),
                 },
-                Err(UpstreamError::AuthRequired) => ProbeResult {
+                Err(ProbeFailure {
+                    error: UpstreamError::AuthRequired,
+                    ..
+                }) => ProbeResult {
                     status: ProbeStatus::AuthFailed,
-                    message: "El proxy rechazó el usuario o la contraseña.".to_string(),
+                    message: "El proxy rechazó el usuario o la contraseña (407 Proxy Authentication Required)."
+                        .to_string(),
                 },
-                Err(backup_error) => ProbeResult {
-                    status: classify(&backup_error),
+                Err(backup) => ProbeResult {
+                    status: classify(&backup.error),
                     message: format!(
-                        "El dominio del proxy falló ({error}) y la IP de respaldo también ({backup_error})."
+                        "El dominio del proxy falló ({}) y la IP de respaldo también ({}).",
+                        failure.details, backup.details
                     ),
                 },
             }
         }
-        Err(error) => ProbeResult {
-            status: classify(&error),
-            message: error.to_string(),
+        Err(failure) => ProbeResult {
+            status: classify(&failure.error),
+            message: failure.details,
         },
     }
+}
+
+/// Fallo de todos los destinos de una prueba contra un mismo candidato.
+struct ProbeFailure {
+    error: UpstreamError,
+    details: String,
 }
 
 async fn probe_once(
@@ -107,12 +129,54 @@ async fn probe_once(
     port: u16,
     credentials: Option<&Credentials>,
     timeout: Duration,
-) -> Result<(), UpstreamError> {
+) -> Result<(), ProbeFailure> {
     let proxy = UpstreamProxy::new(host, port, credentials.cloned());
-    proxy
-        .connect_with_timeout(PROBE_TARGET, timeout)
-        .await
-        .map(|_| ())
+    // `check_with` prueba por separado el host configurado y la IP de
+    // respaldo. Aquí se restringe este intento al host indicado para no
+    // repetir la IP dos veces y saber qué candidato falló.
+    let proxy = if is_upr_proxy_host(host) {
+        proxy.with_fallback(host, port)
+    } else {
+        proxy
+    };
+
+    let attempt = async {
+        let mut failures: Vec<(String, UpstreamError)> = Vec::new();
+
+        for target in PROBE_TARGETS {
+            match proxy.connect_with_timeout(target, timeout).await {
+                Ok(_) => return Ok(()),
+                Err(error @ UpstreamError::AuthRequired) => {
+                    let details = format!("{target}: {error}");
+                    return Err(ProbeFailure { error, details });
+                }
+                Err(error) => {
+                    debug!(%target, %error, "destino de prueba falló");
+                    failures.push(((*target).to_string(), error));
+                }
+            }
+        }
+
+        let details = failures
+            .iter()
+            .map(|(target, error)| format!("{target}: {error}"))
+            .collect::<Vec<_>>()
+            .join("; ");
+        let chosen = failures
+            .iter()
+            .position(|(_, error)| matches!(error, UpstreamError::Status { .. }))
+            .unwrap_or(0);
+        let (_, error) = failures.swap_remove(chosen);
+        Err(ProbeFailure { error, details })
+    };
+
+    match tokio::time::timeout(timeout, attempt).await {
+        Ok(result) => result,
+        Err(_) => Err(ProbeFailure {
+            error: UpstreamError::Timeout("probando los destinos de prueba"),
+            details: format!("tiempo agotado probando {}", PROBE_TARGETS.join(", ")),
+        }),
+    }
 }
 
 fn classify(error: &UpstreamError) -> ProbeStatus {

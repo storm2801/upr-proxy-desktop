@@ -278,7 +278,10 @@ impl AppCore {
                     if outcome.ok {
                         Ok(config)
                     } else {
-                        Err(outcome.message)
+                        Err(format!(
+                            "{} Prueba del proxy: {}",
+                            outcome.message, first.message
+                        ))
                     }
                 }
                 _ => {

@@ -4,7 +4,7 @@ use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::time::timeout;
-use upr_proxy_core::{Config, Credentials, ProxyServer};
+use upr_proxy_core::{Config, Credentials, ProbeStatus, ProxyServer};
 
 const USER: &str = "alumno";
 const PASSWORD: &str = "s3cr3t";
@@ -17,16 +17,24 @@ const IO_TIMEOUT: Duration = Duration::from_secs(5);
 /// - `CONNECT` abre un túnel de eco.
 /// - Peticiones HTTP planas reciben una respuesta fija.
 async fn fake_upstream() -> SocketAddr {
-    fake_upstream_with(false).await
+    fake_upstream_with(false, &[]).await
 }
 
 /// Variante que imita al Squid de la UPR: rechaza `CONNECT` a IP literales
 /// con `403` y acepta los nombres de host.
 async fn fake_upstream_rejecting_ip_connect() -> SocketAddr {
-    fake_upstream_with(true).await
+    fake_upstream_with(true, &[]).await
 }
 
-async fn fake_upstream_with(reject_ip_connect: bool) -> SocketAddr {
+/// Rechaza con `503` los destinos indicados y acepta el resto.
+async fn fake_upstream_rejecting_targets(targets: &'static [&'static str]) -> SocketAddr {
+    fake_upstream_with(false, targets).await
+}
+
+async fn fake_upstream_with(
+    reject_ip_connect: bool,
+    reject_targets: &'static [&'static str],
+) -> SocketAddr {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
 
@@ -63,15 +71,23 @@ async fn fake_upstream_with(reject_ip_connect: bool) -> SocketAddr {
                     return;
                 }
 
+                let target = head_text.split_whitespace().nth(1).unwrap_or_default();
+                if reject_targets.contains(&target) {
+                    let _ = stream
+                        .write_all(
+                            b"HTTP/1.1 503 Service Unavailable\r\n\
+                              Content-Length: 0\r\n\r\n",
+                        )
+                        .await;
+                    return;
+                }
+
                 if reject_ip_connect {
-                    let target = head_text
-                        .split_whitespace()
-                        .nth(1)
-                        .unwrap_or_default()
+                    let host = target
                         .rsplit_once(':')
                         .map(|(host, _)| host.trim_matches(['[', ']']))
                         .unwrap_or_default();
-                    if target.parse::<std::net::IpAddr>().is_ok() {
+                    if host.parse::<std::net::IpAddr>().is_ok() {
                         let _ = stream
                             .write_all(
                                 b"HTTP/1.1 403 Forbidden\r\n\
@@ -452,4 +468,56 @@ async fn rejects_target_that_points_to_itself() {
     );
 
     server.shutdown().await;
+}
+
+#[tokio::test]
+async fn probe_tries_another_target_when_one_returns_503() {
+    let upstream = fake_upstream_rejecting_targets(&["example.com:443"]).await;
+    let credentials = Credentials::new(USER, PASSWORD);
+
+    let result = upr_proxy_core::probe::check_with(
+        "127.0.0.1",
+        upstream.port(),
+        Some(&credentials),
+        Duration::from_secs(2),
+    )
+    .await;
+
+    assert_eq!(
+        result.status,
+        ProbeStatus::Ok,
+        "mensaje: {}",
+        result.message
+    );
+}
+
+#[tokio::test]
+async fn probe_reports_rejected_when_all_targets_return_503() {
+    let upstream = fake_upstream_rejecting_targets(upr_proxy_core::probe::PROBE_TARGETS).await;
+    let credentials = Credentials::new(USER, PASSWORD);
+
+    let result = upr_proxy_core::probe::check_with(
+        "127.0.0.1",
+        upstream.port(),
+        Some(&credentials),
+        Duration::from_secs(2),
+    )
+    .await;
+
+    assert_eq!(
+        result.status,
+        ProbeStatus::Rejected,
+        "mensaje: {}",
+        result.message
+    );
+    assert!(
+        result.message.contains("example.com:443"),
+        "{}",
+        result.message
+    );
+    assert!(
+        result.message.contains("503 Service Unavailable"),
+        "{}",
+        result.message
+    );
 }
