@@ -9,7 +9,7 @@
 #   scripts/install-linux.sh --local      # usa dist/upr-proxy-desktop-linux-<arquitectura>.tar.gz
 #
 # Variables opcionales:
-#   UPR_PROXY_TAG            etiqueta concreta (p. ej. desktop-v1.0.5)
+#   UPR_PROXY_TAG            etiqueta concreta (p. ej. desktop-v1.0.6)
 #   UPR_PROXY_LOCAL_TARBALL  ruta a un .tar.gz concreto
 #   UPR_PROXY_INSTALL_PREFIX prefijo de instalación (por defecto ~/.local)
 
