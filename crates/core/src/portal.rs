@@ -170,8 +170,21 @@ pub async fn post_login(credentials: &Credentials) -> PortalOutcome {
     match response {
         Ok(response) => {
             let status = response.status().as_u16();
+            let location = response
+                .headers()
+                .get(reqwest::header::LOCATION)
+                .and_then(|value| value.to_str().ok())
+                .unwrap_or("")
+                .to_string();
             let body = response.text().await.unwrap_or_default();
-            debug!(status, bytes = body.len(), "respuesta del portal");
+            let form_again = has_login_form(&body.to_lowercase());
+            info!(
+                status,
+                bytes = body.len(),
+                form_again,
+                location = %location,
+                "respuesta del portal"
+            );
             classify_response(status, &body)
         }
         Err(error) if error.is_timeout() => {
@@ -208,9 +221,7 @@ fn classify_response(status: u16, body: &str) -> PortalOutcome {
     }
 
     let lower = body.to_lowercase();
-    let form_again = lower.contains("name=\"auth_user\"")
-        || lower.contains("name='auth_user'")
-        || lower.contains("id=\"auth_user\"");
+    let form_again = has_login_form(&lower);
 
     let error_text = [
         "invalid",
@@ -225,6 +236,8 @@ fn classify_response(status: u16, body: &str) -> PortalOutcome {
         "contraseña incorrecta",
         "contrasena incorrecta",
         "usuario incorrecto",
+        "credenciales incorrectas",
+        "invalid credentials",
     ]
     .iter()
     .any(|needle| lower.contains(needle));
@@ -233,7 +246,22 @@ fn classify_response(status: u16, body: &str) -> PortalOutcome {
         return PortalOutcome::rejected("El portal rechazó el usuario o la contraseña.");
     }
 
+    if form_again {
+        // El portal volvió a mostrar el formulario sin un error reconocible.
+        // No es éxito: la verificación posterior del proxy confirmará o no.
+        return PortalOutcome::failure(
+            "El portal devolvió el formulario de inicio de sesión sin confirmar la sesión.",
+        );
+    }
+
     PortalOutcome::success("Petición de login enviada.")
+}
+
+/// Detecta el formulario de login de pfSense en el cuerpo (ya en minúsculas).
+fn has_login_form(lower: &str) -> bool {
+    lower.contains("name=\"auth_user\"")
+        || lower.contains("name='auth_user'")
+        || lower.contains("id=\"auth_user\"")
 }
 
 #[cfg(test)]
@@ -284,11 +312,16 @@ mod tests {
     }
 
     #[test]
-    fn form_without_error_text_does_not_claim_much() {
+    fn form_without_error_text_is_not_success() {
         let body = r#"<form><input name="auth_user"></form>"#;
         let outcome = classify_response(200, body);
 
-        assert!(outcome.ok);
+        assert!(!outcome.ok);
         assert!(!outcome.auth_rejected);
+        assert!(
+            outcome.message.contains("formulario"),
+            "{}",
+            outcome.message
+        );
     }
 }

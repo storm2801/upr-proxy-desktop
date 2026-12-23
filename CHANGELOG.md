@@ -3,6 +3,17 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Versionado semántico independiente del repositorio Android.
 
+## [Unreleased]
+
+### Corregido
+
+- La prueba del proxy contra la UPR intenta varios destinos (`example.com`,
+  `github.com` y `www.google.com`) antes de marcarlo como caído, porque el
+  proxy puede responder `503` a un destino concreto.
+- El auto-login del portal ya no da por buena una respuesta que vuelve a
+  mostrar el formulario de inicio de sesión; el error de la prueba del proxy
+  se muestra junto al del portal para facilitar el diagnóstico.
+
 ## [1.0.6] - 2026-12-23
 
 ### Añadido
