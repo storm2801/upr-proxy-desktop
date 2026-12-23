@@ -3,6 +3,18 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Versionado semántico independiente del repositorio Android.
 
+## [1.0.5] - 2026-12-22
+
+### Cambiado
+
+- Animaciones de conexión y desconexión más completas: anillos dobles con
+  retardo, brillo diagonal al conectar, contracción suave al desconectar y
+  aros sincronizados en el orbe.
+- Transiciones de color más coordinadas en la tarjeta hero, la píldora de
+  estado, los textos y el botón principal.
+- Paleta del estado conectado más nítida y con mayor contraste en tema claro
+  y oscuro.
+
 ## [1.0.4] - 2026-12-22
 
 ### Cambiado
