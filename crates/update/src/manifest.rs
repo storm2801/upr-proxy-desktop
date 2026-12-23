@@ -462,6 +462,22 @@ mod tests {
 
     use super::test_support::*;
     use super::*;
+    use crate::keys::ANDROID_PUBLIC_KEYS;
+
+    #[test]
+    fn embedded_ed25519_public_keys_are_valid() {
+        for (id, key) in PUBLIC_KEYS.iter().chain(ANDROID_PUBLIC_KEYS.iter()) {
+            let raw = STANDARD
+                .decode(key)
+                .unwrap_or_else(|_| panic!("clave base64 inválida: {id}"));
+            let bytes: [u8; 32] = raw
+                .as_slice()
+                .try_into()
+                .unwrap_or_else(|_| panic!("clave de 32 bytes esperada: {id}"));
+            VerifyingKey::from_bytes(&bytes)
+                .unwrap_or_else(|_| panic!("clave Ed25519 inválida: {id}"));
+        }
+    }
 
     #[test]
     fn accepts_valid_signature() {

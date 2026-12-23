@@ -27,6 +27,6 @@ pub const ANDROID_PUBLIC_KEYS: &[(&str, &str)] = &[
     ),
     (
         "android-2027-01",
-        "bN1EhtS/J2VsUmsYUnL4rx2CdFT6SoBSHo1Y/pojG8=",
+        "bN1EhtS/J2VsUmsYUnL4rx2CdFT6SoBSHo1Y/pojG8Y=",
     ),
 ];
