@@ -1,6 +1,6 @@
 # Lista de comprobación · Windows
 
-Prueba manual para la versión `1.0.4` (interfaz Slint). Se prueba en
+Prueba manual para la versión `1.0.5` (interfaz Slint). Se prueba en
 Windows 10 y Windows 11, en 64 bits (`x64`) y 32 bits (`x86`).
 
 ## Paquetes
@@ -12,8 +12,8 @@ Windows 10 y Windows 11, en 64 bits (`x64`) y 32 bits (`x86`).
 
 ## Arranque y ventana
 
-- [ ] La ventana abre con marco nativo y título «UPR Proxy 1.0.4».
-- [ ] El pie muestra «UPR Proxy Desktop · Windows · versión 1.0.4», sin
+- [ ] La ventana abre con marco nativo y título «UPR Proxy 1.0.5».
+- [ ] El pie muestra «UPR Proxy Desktop · Windows · versión 1.0.5», sin
       nombres personales.
 - [ ] La interfaz entra en 1040×820 y se puede desplazar si la ventana es más
       pequeña.
