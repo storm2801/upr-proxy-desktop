@@ -568,7 +568,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!(
             "upr-manifest-cli-{}-{}",
             std::process::id(),
-            utc_now()
+            utc_now().replace(':', "-")
         ));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
