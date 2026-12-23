@@ -15,7 +15,7 @@ de 1.1.0 las actualizaciones posteriores se avisan y aplican desde la app.
   versión nueva, se muestra un diálogo con versión, fecha, notas, tamaño y las
   acciones **Actualizar ahora** y **Más tarde**.
 - La comprobación automática se repite cada **6 horas** mientras la app sigue
-  abierta. Si falla (sin red, GitHub no responde,etc.) no molesta al usuario.
+  abierta. Si falla (sin red, GitHub no responde, etc.) no molesta al usuario.
 - En **Acerca de → Actualizaciones** hay un botón **Buscar actualizaciones**.
   La comprobación manual sí muestra el resultado o el error.
 - El campo `mandatory` del manifiesto **no bloquea la actualización**: cambia
