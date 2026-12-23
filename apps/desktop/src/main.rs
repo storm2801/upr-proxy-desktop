@@ -238,6 +238,46 @@ fn main() -> Result<(), slint::PlatformError> {
             ui.set_animations_active(animations_active);
         }
         tray.set_running(core.is_running());
+
+        let update = &core.update;
+        ui.set_update_open(update.modal_open);
+        ui.set_update_title(update.title().into());
+        ui.set_update_mandatory(update.mandatory());
+        ui.set_update_phase(update.phase.key().into());
+        ui.set_update_progress(update.progress);
+        ui.set_update_status(update.status.clone().into());
+        ui.set_update_status_error(update.status_error);
+        ui.set_update_primary_label(update.primary_label().into());
+        ui.set_update_later_label(update.later_label().into());
+        ui.set_about_update_status(update.about_status.clone().into());
+        ui.set_about_update_error(update.about_error);
+        ui.set_about_update_checking(update.checking);
+
+        let (version, date, notes, size) = match &update.available {
+            Some(available) => {
+                let date = available
+                    .published_at
+                    .split('T')
+                    .next()
+                    .unwrap_or(&available.published_at)
+                    .to_string();
+                let size = match &available.asset {
+                    Some(asset) => format!("{} · {}", format_bytes(asset.size), asset.name),
+                    None => "Actualización manual".to_string(),
+                };
+                (
+                    available.version.clone(),
+                    date,
+                    available.notes.clone(),
+                    size,
+                )
+            }
+            None => (String::new(), String::new(), String::new(), String::new()),
+        };
+        ui.set_update_version(version.into());
+        ui.set_update_date(date.into());
+        ui.set_update_notes(notes.into());
+        ui.set_update_size(size.into());
     }
 
     let sync_all: Rc<dyn Fn()> = Rc::new({
@@ -320,6 +360,54 @@ fn main() -> Result<(), slint::PlatformError> {
             tracing::warn!(%error, "no se pudo abrir el perfil de Marcel");
         }
     });
+    {
+        let core = core.clone();
+        let sync_all = sync_all.clone();
+        window.on_check_updates(move || {
+            core.borrow_mut().check_updates_manual();
+            sync_all();
+        });
+    }
+    {
+        let core = core.clone();
+        let sync_all = sync_all.clone();
+        window.on_update_primary(move || {
+            let url = core.borrow_mut().update_primary();
+            if let Some(url) = url
+                && let Err(error) = open_url(&url)
+            {
+                tracing::warn!(%error, "no se pudo abrir la página de la versión");
+            }
+            sync_all();
+        });
+    }
+    {
+        let core = core.clone();
+        window.on_update_open_release(move || {
+            let url = core.borrow().update_release_url();
+            if let Some(url) = url
+                && let Err(error) = open_url(&url)
+            {
+                tracing::warn!(%error, "no se pudo abrir la página de la versión");
+            }
+        });
+    }
+    {
+        let core = core.clone();
+        let sync_all = sync_all.clone();
+        window.on_update_dismiss(move || {
+            core.borrow_mut().update_dismiss();
+            sync_all();
+        });
+    }
+    {
+        let core = core.clone();
+        let sync_all = sync_all.clone();
+        window.on_update_cancel(move || {
+            core.borrow_mut().update_cancel();
+            sync_all();
+        });
+    }
     {
         let window_weak = window.as_weak();
         let core = core.clone();
@@ -503,6 +591,20 @@ fn main() -> Result<(), slint::PlatformError> {
     }
 
     sync_all();
+    core.borrow_mut().check_updates_auto();
+
+    // Repetición periódica del chequeo automático mientras la app sigue abierta.
+    let update_timer = slint::Timer::default();
+    {
+        let core = core.clone();
+        update_timer.start(
+            slint::TimerMode::Repeated,
+            Duration::from_secs(6 * 60 * 60),
+            move || {
+                core.borrow_mut().check_updates_auto();
+            },
+        );
+    }
 
     #[cfg(debug_assertions)]
     if let Some(size) = debug_window_size() {

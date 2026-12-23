@@ -13,6 +13,12 @@ use upr_proxy_core::{
     ProxyServer, ProxyStats, RunningServer, autostart, creds, network, portal, probe, sysproxy,
     transparent,
 };
+use upr_proxy_update::{
+    AvailableUpdate, InstallResult, InstallTarget, UpdateCheck, UpdateError, UpdateLock,
+};
+
+mod update;
+pub use update::{UpdatePhase, UpdateState};
 
 /// Recuerda si el proxy del sistema quedó puesto por nosotros.
 static SYSTEM_PROXY_ACTIVE: AtomicBool = AtomicBool::new(false);
@@ -91,6 +97,25 @@ enum Message {
     Saved(Result<(), String>),
     /// El sistema pidió cerrar: Ctrl-C o SIGTERM.
     Signal,
+    /// Terminó un chequeo de actualizaciones.
+    UpdateCheckDone {
+        manual: bool,
+        result: Result<UpdateCheck, UpdateError>,
+    },
+    /// Avance de la descarga de la actualización.
+    UpdateProgress {
+        downloaded: u64,
+        total: u64,
+    },
+    /// Descarga verificada y lista para instalar.
+    UpdateDownloaded {
+        update: AvailableUpdate,
+        archive: std::path::PathBuf,
+    },
+    /// La descarga falló o se canceló.
+    UpdateDownloadFailed(UpdateError),
+    /// Terminó la aplicación de la actualización.
+    UpdateApplyDone(Result<InstallResult, UpdateError>, std::path::PathBuf),
 }
 
 pub struct AppCore {
@@ -118,6 +143,8 @@ pub struct AppCore {
     pub quitting: bool,
     pub pending_quit: bool,
     pub started_hidden: bool,
+    /// Estado del actualizador firmado.
+    pub update: UpdateState,
 }
 
 impl AppCore {
@@ -173,6 +200,7 @@ impl AppCore {
             quitting: false,
             pending_quit: false,
             started_hidden: options.hidden,
+            update: UpdateState::load(),
         }
     }
 
@@ -529,10 +557,237 @@ impl AppCore {
 
     /// Cierra el proxy y guarda preferencias antes de salir.
     pub fn shutdown(&mut self) {
+        if let Some(cancel) = &self.update.cancel {
+            cancel.store(true, Ordering::SeqCst);
+        }
         if self.is_running() || self.transparent.is_some() {
             self.stop();
         }
         self.save_prefs();
+    }
+
+    /// Comprueba actualizaciones en segundo plano sin molestar si falla.
+    pub fn check_updates_auto(&mut self) {
+        self.start_update_check(false);
+    }
+
+    /// Comprobación manual desde «Acerca de»: muestra el resultado o el error.
+    pub fn check_updates_manual(&mut self) {
+        self.update.about_status = "Comprobando actualizaciones…".to_string();
+        self.update.about_error = false;
+        self.start_update_check(true);
+    }
+
+    fn start_update_check(&mut self, manual: bool) {
+        if matches!(
+            self.update.phase,
+            UpdatePhase::Downloading | UpdatePhase::Installing
+        ) {
+            if manual {
+                self.update.about_status = "Hay una actualización en curso.".to_string();
+                self.update.about_error = false;
+            }
+            return;
+        }
+        if !manual && self.update.modal_open {
+            return;
+        }
+        if self.update.checking {
+            if manual {
+                self.update.manual_pending = true;
+            }
+            return;
+        }
+        self.update.checking = true;
+        update::spawn_check(&self.runtime, self.tx.clone(), self.local_addr(), manual);
+    }
+
+    /// URL de la release de la actualización disponible, si la hay.
+    pub fn update_release_url(&self) -> Option<String> {
+        self.update.release_url()
+    }
+
+    /// Acción principal del diálogo de actualización.
+    ///
+    /// Devuelve la URL que debe abrir el navegador cuando la instalación no
+    /// admite actualización automática. En el resto de casos lanza la descarga
+    /// o la instalación y devuelve `None`.
+    pub fn update_primary(&mut self) -> Option<String> {
+        if matches!(
+            self.update.phase,
+            UpdatePhase::Downloading | UpdatePhase::Installing
+        ) {
+            return None;
+        }
+        if self.update.phase == UpdatePhase::Error && !self.update.can_retry {
+            return None;
+        }
+        let update = self.update.available.clone()?;
+        if update.asset.is_none() {
+            return Some(update.release_url.clone());
+        }
+        if let Some((cached_update, archive)) = self.update.downloaded_archive.clone()
+            && cached_update.version == update.version
+            && archive.is_file()
+        {
+            self.start_update_apply(update, archive);
+            return None;
+        }
+        self.start_update_download(update);
+        None
+    }
+
+    fn acquire_update_lock(&mut self) -> bool {
+        if self.update.lock.is_some() {
+            return true;
+        }
+        let Some(path) = update::lock_path() else {
+            self.update.fail_action(
+                "No se pudo preparar la actualización: falta el directorio de configuración."
+                    .to_string(),
+                false,
+            );
+            return false;
+        };
+        match UpdateLock::acquire(&path) {
+            Ok(lock) => {
+                self.update.lock = Some(lock);
+                true
+            }
+            Err(error) => {
+                self.update.fail_action(
+                    format!("No se pudo iniciar la actualización: {error}"),
+                    true,
+                );
+                false
+            }
+        }
+    }
+
+    fn start_update_download(&mut self, update: AvailableUpdate) {
+        if !self.acquire_update_lock() {
+            return;
+        }
+        let Some(base) = update::updates_dir() else {
+            self.update.fail_action(
+                "No se pudo preparar la actualización: falta el directorio de configuración."
+                    .to_string(),
+                false,
+            );
+            return;
+        };
+        let cancel = std::sync::Arc::new(AtomicBool::new(false));
+        self.update.cancel = Some(cancel.clone());
+        self.update.available = Some(update.clone());
+        self.update.phase = UpdatePhase::Downloading;
+        self.update.progress = 0.0;
+        self.update.downloaded = 0;
+        self.update.total = update.asset.as_ref().map(|asset| asset.size).unwrap_or(0);
+        self.update.status = "Iniciando descarga…".to_string();
+        self.update.status_error = false;
+        self.update.can_retry = false;
+        let dest_dir = base.join("downloads").join(&update.tag);
+        update::spawn_download(
+            &self.runtime,
+            self.tx.clone(),
+            self.local_addr(),
+            update,
+            dest_dir,
+            cancel,
+        );
+    }
+
+    fn start_update_apply(&mut self, update: AvailableUpdate, archive: std::path::PathBuf) {
+        if !self.acquire_update_lock() {
+            return;
+        }
+        let Some(base) = update::updates_dir() else {
+            self.update.fail_action(
+                "No se pudo preparar la instalación: falta el directorio de configuración."
+                    .to_string(),
+                false,
+            );
+            return;
+        };
+        self.update.available = Some(update.clone());
+        self.update.phase = UpdatePhase::Installing;
+        self.update.status = "Instalando actualización… La aplicación se reiniciará.".to_string();
+        self.update.status_error = false;
+        self.update.can_retry = false;
+        self.update.cancel = None;
+        // Antes de tocar la instalación se cierra el proxy y se restaura el
+        // proxy del sistema y la captura transparente.
+        self.shutdown();
+        let work_dir = base.join(format!("work-{}", std::process::id()));
+        let marker_path = base.join("update-pending.json");
+        update::spawn_apply(
+            &self.runtime,
+            self.tx.clone(),
+            update,
+            archive,
+            work_dir,
+            marker_path,
+            InstallTarget::detect(),
+        );
+    }
+
+    /// Descarta el aviso («Más tarde»). No interrumpe una descarga en curso.
+    pub fn update_dismiss(&mut self) {
+        self.update.dismiss();
+    }
+
+    /// Cancela la descarga en curso.
+    pub fn update_cancel(&mut self) {
+        if let Some(cancel) = &self.update.cancel {
+            cancel.store(true, Ordering::SeqCst);
+            if self.update.phase == UpdatePhase::Downloading {
+                self.update.status = "Cancelando descarga…".to_string();
+                self.update.status_error = false;
+            }
+        }
+    }
+
+    fn handle_update_apply_done(
+        &mut self,
+        result: Result<InstallResult, UpdateError>,
+        marker_path: std::path::PathBuf,
+    ) {
+        self.update.cancel = None;
+        match result {
+            Ok(InstallResult::ExitForHelper) => {
+                tracing::info!("actualización preparada; la app se cerrará para instalarla");
+                self.update.phase = UpdatePhase::Installing;
+                self.update.status =
+                    "La aplicación se cerrará para completar la actualización.".to_string();
+                self.update.status_error = false;
+                self.update.exit_requested = true;
+            }
+            Ok(InstallResult::Relaunch(executable)) => match relaunch_app(&executable) {
+                Ok(()) => {
+                    tracing::info!(ruta = %executable.display(), "nueva versión lanzada");
+                    self.update.exit_requested = true;
+                }
+                Err(error) => {
+                    self.update.lock = None;
+                    self.update.phase = UpdatePhase::Error;
+                    self.update.status = format!(
+                        "La actualización se instaló, pero no se pudo reiniciar automáticamente: {error}. Abre UPR Proxy de nuevo."
+                    );
+                    self.update.status_error = true;
+                    self.update.can_retry = false;
+                    tracing::warn!(%error, "no se pudo relanzar la app actualizada");
+                }
+            },
+            Err(error) => {
+                upr_proxy_update::clear_pending(&marker_path);
+                self.update.lock = None;
+                self.update.phase = UpdatePhase::Error;
+                self.update.status = format!("No se pudo instalar la actualización: {error}");
+                self.update.status_error = true;
+                self.update.can_retry = true;
+                tracing::warn!(%error, "falló la instalación de la actualización");
+            }
+        }
     }
 
     /// Procesa los resultados pendientes de las tareas en segundo plano.
@@ -575,11 +830,14 @@ impl AppCore {
         }
 
         while let Ok(message) = self.rx.try_recv() {
-            self.busy = None;
             match message {
-                Message::Preflight(Ok(config)) => self.start_server(config),
+                Message::Preflight(Ok(config)) => {
+                    self.busy = None;
+                    self.start_server(config);
+                }
                 Message::Preflight(Err(message)) => self.fail(message),
                 Message::Probe(result) => {
+                    self.busy = None;
                     if result.is_ok() {
                         tracing::info!(mensaje = %result.message, "prueba manual correcta");
                     } else {
@@ -593,6 +851,7 @@ impl AppCore {
                     self.status = result.message;
                 }
                 Message::Portal(outcome) => {
+                    self.busy = None;
                     if outcome.ok {
                         tracing::info!(mensaje = %outcome.message, "portal: acceso correcto");
                     } else {
@@ -606,11 +865,13 @@ impl AppCore {
                     self.status = outcome.message;
                 }
                 Message::Saved(Ok(())) => {
+                    self.busy = None;
                     tracing::info!("credenciales guardadas en el llavero del sistema");
                     self.status = "Credenciales guardadas en el llavero del sistema.".to_string();
                     self.status_is_error = false;
                 }
                 Message::Saved(Err(error)) => {
+                    self.busy = None;
                     tracing::warn!(%error, "no se pudieron guardar las credenciales");
                     self.status = format!("No se pudieron guardar las credenciales: {error}");
                     self.status_is_error = true;
@@ -619,9 +880,27 @@ impl AppCore {
                     tracing::info!("señal de cierre recibida");
                     self.pending_quit = true;
                 }
+                Message::UpdateCheckDone { manual, result } => {
+                    self.update.on_check_done(manual, result);
+                }
+                Message::UpdateProgress { downloaded, total } => {
+                    self.update.on_progress(downloaded, total);
+                }
+                Message::UpdateDownloaded { update, archive } => {
+                    self.update.downloaded = self.update.total;
+                    self.update.progress = 1.0;
+                    self.update.downloaded_archive = Some((update.clone(), archive.clone()));
+                    self.start_update_apply(update, archive);
+                }
+                Message::UpdateDownloadFailed(error) => {
+                    self.update.on_download_failed(error);
+                }
+                Message::UpdateApplyDone(result, marker_path) => {
+                    self.handle_update_apply_done(result, marker_path);
+                }
             }
         }
-        self.pending_quit
+        self.pending_quit || self.update.exit_requested
     }
 
     /// Aspecto del estado actual. Distingue «activo con avisos» de «conectado»
@@ -648,12 +927,27 @@ impl Drop for AppCore {
     fn drop(&mut self) {
         // Último seguro: si la app se destruye sin pasar por `shutdown`,
         // el proxy del sistema y las reglas de captura no deben quedar puestos.
+        if let Some(cancel) = &self.update.cancel {
+            cancel.store(true, Ordering::SeqCst);
+        }
         if let Some(mut capture) = self.transparent.take() {
             capture.disable();
             TRANSPARENT_ACTIVE.store(false, Ordering::SeqCst);
         }
         restore_system_proxy();
     }
+}
+
+/// Lanza el ejecutable de la versión recién instalada sin heredar consola.
+fn relaunch_app(executable: &std::path::Path) -> Result<(), String> {
+    use std::process::{Command, Stdio};
+    Command::new(executable)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map(|_| ())
+        .map_err(|error| error.to_string())
 }
 
 /// Espera `Ctrl-C` o `SIGTERM` en segundo plano y avisa al núcleo.

@@ -15,3 +15,4 @@ workspace = true
 tokio.workspace = true
 tracing.workspace = true
 upr-proxy-core.workspace = true
+upr-proxy-update.workspace = true
