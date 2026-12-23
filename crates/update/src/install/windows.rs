@@ -13,9 +13,10 @@ const APP_ID: &str = "{8B4E6F7A-7E2D-4C9B-A1F5-6D3C9E8A0B21}_is1";
 const EXE_NAME: &str = "upr-proxy-desktop.exe";
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
-fn hidden(command: &mut Command) -> &mut Command {
+fn hidden(mut command: Command) -> Command {
     use std::os::windows::process::CommandExt as _;
-    command.creation_flags(CREATE_NO_WINDOW)
+    command.creation_flags(CREATE_NO_WINDOW);
+    command
 }
 
 pub fn detect() -> InstallTarget {
