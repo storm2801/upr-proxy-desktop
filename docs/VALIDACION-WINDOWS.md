@@ -70,6 +70,10 @@ Windows 10 y Windows 11, en 64 bits (`x64`) y 32 bits (`x86`).
       el proxy de la UPR.
 - [ ] HTTP plano, HTTPS con SNI y Telegram funcionan; las redes locales
       (`10.0.0.0/8`, `192.168.0.0/16`, etc.) siguen accesibles directamente.
+- [ ] En PowerShell y cmd con captura activa: `curl.exe -I https://github.com`,
+      `git ls-remote https://github.com/storm2801/upr-proxy-desktop.git HEAD` y
+      `gh api zen` salen por el proxy; `upr-proxy-cli --env powershell` y
+      `--env cmd` imprimen las variables con la sintaxis correcta.
 - [ ] «Desconectar» cierra el ayudante y quita las rutas `10.10.10.1`; el
       tráfico directo vuelve a la normalidad.
 - [ ] Matar el proceso `upr-proxy-desktop.exe` elevado desde el Administrador

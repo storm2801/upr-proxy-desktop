@@ -68,8 +68,12 @@ para una versión posterior.
 - **Auto-login del portal cautivo** cuando la red aún no autoriza la salida.
 - **Proxy del sistema** activado y restaurado automáticamente.
 - **Captura transparente** de todas las apps con túnel TUN en Windows/macOS y
-  `iptables`/`ip6tables` en Linux.
-- Enrutado de **Telegram MTProto** por el proxy de la UPR.
+  `iptables`/`ip6tables` en Linux (TCP/80 y TCP/443).
+- Enrutado de **Telegram MTProto** por el proxy de la UPR (captura transparente,
+  `CONNECT` HTTP y SOCKS5), con alias de data center cuando el proxy rechaza IPs
+  literales.
+- **Variables de terminal** listas para `eval "$(upr-proxy-cli --env)"` en
+  bash/zsh, fish, PowerShell y `cmd.exe`.
 - **Bandeja del sistema** con estados visibles, arranque automático y modo
   oculto `--hidden`.
 - Interfaz Slint con estética bento, **tema oscuro por defecto** y modo claro
@@ -164,8 +168,16 @@ Los `.deb` se compilan sobre Ubuntu 22.04 (glibc 2.35) para ambas
 arquitecturas. El icono de bandeja usa D-Bus (KSNI); en GNOME puede requerir la
 extensión *AppIndicator*. El proxy del sistema usa `gsettings` en GNOME y
 `kwriteconfig` en KDE/Plasma. La captura transparente usa
-`iptables`/`ip6tables` y pide permisos con `pkexec`. «Copiar» en el registro
-funciona en Wayland (`wl-copy`) y en X11 (`xclip` o `xsel`).
+`iptables`/`ip6tables` y pide permisos con `pkexec`; requiere un agente de
+polkit y esos comandos disponibles. En Arch/derivadas:
+
+```sh
+sudo pacman -S iptables polkit
+```
+
+Si falta alguna dependencia, la app muestra un error claro y no activa la
+captura. «Copiar» en el registro funciona en Wayland (`wl-copy`) y en X11
+(`xclip` o `xsel`).
 
 ### Desde el código
 
@@ -194,7 +206,7 @@ La CLI se ejecuta con `cargo run -p upr-proxy-cli -- --help`.
 | Opción | Qué hace |
 | --- | --- |
 | **Usar proxy del sistema** | Apunta HTTP y HTTPS del SO a `127.0.0.1:8081` y lo restaura al detener. |
-| **Capturar tráfico de todas las apps** | Túnel TUN en Windows/macOS o `iptables` en Linux. Pide permisos de administrador al conectar. |
+| **Capturar tráfico de todas las apps** | Túnel TUN en Windows/macOS o `iptables`/`ip6tables` (TCP/80 y 443) en Linux. Pide permisos de administrador al conectar. |
 | **Portal al conectar** | Si el proxy no responde en la red UPR, intenta el login cautivo antes de arrancar. |
 | **Cerrar a la bandeja** | El botón de cerrar oculta la ventana en vez de salir. |
 | **Arranque automático** | Inicia la app oculta con el proxy conectado al iniciar sesión. |
@@ -220,8 +232,10 @@ conexiones al proxy de la UPR.
 - **Windows y macOS:** túnel TUN IPv4 (`wintun.dll` / `utun`) con TLS por SNI,
   HTTP plano con autenticación, Telegram MTProto y UDP directo (QUIC se
   descarta).
-- **Linux:** `iptables`/`ip6tables` redirigen TCP/443 a `127.0.0.1:18443` y el
-  proxy lee el SNI sin descifrar TLS.
+- **Linux:** `iptables`/`ip6tables` redirigen TCP/443 y TCP/80 a
+  `127.0.0.1:18443`; el proxy lee el SNI sin descifrar TLS y reenvía HTTP plano
+  con autenticación. Requiere `iptables`, `ip6tables` y `pkexec`/polkit; si
+  faltan, se muestra el error sin activar la captura.
 - Solo IPv4. TLS sin SNI y TCP no-TLS que no sea Telegram van directo.
 - Al conectar se pide permiso de administrador cada vez. Si hay otra VPN que
   cambia las rutas, desconéctala antes.
@@ -229,6 +243,94 @@ conexiones al proxy de la UPR.
   `route print -4` (rutas del túnel: `10.10.10.1`/`10.10.10.2`).
 
 Más detalle técnico en [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Terminal: git, curl, paquetes y Telegram
+
+La terminal puede salir por el proxy de la UPR de dos formas. Elige una según
+el caso; no hace falta configurar cada herramienta.
+
+### 1. Captura transparente (recomendado)
+
+Con **«Capturar tráfico de todas las apps»** activado, los comandos de terminal
+salen por el proxy sin exportar variables:
+
+- **macOS y Windows:** el TUN captura el TCP IPv4 de la terminal. Funcionan
+  `git` con remotos HTTPS, `curl`, `gh`, `brew`, `npm`, `cargo`, `sudo` y
+  clientes de Telegram.
+- **Linux:** `iptables`/`ip6tables` capturan TCP/443 y TCP/80. Funcionan
+  `git` con remotos HTTPS, `curl`, `gh`, `pacman`, `paru`/`yay`, `brew`,
+  `npm`, `cargo` y `sudo pacman` sin configurar nada más. Instala antes
+  `iptables` y `polkit` (`pkexec`) si tu distribución no los trae.
+- `sudo` no pierde la conexión porque la captura es a nivel de red.
+- **SSH no va por el proxy HTTP:** `git@github.com:...` usa el puerto 22.
+  Configura tus remotos con HTTPS (`https://github.com/...`) o reescríbelos
+  con `git config --global url."https://github.com/".insteadOf "git@github.com:"`.
+- En Linux solo se capturan TCP/80 y TCP/443. Otros puertos siguen directos.
+- Si hay otra VPN activa que cambie las rutas, desconéctala mientras uses la
+  captura transparente.
+
+### 2. Proxy por variables de entorno
+
+Útil sin permisos de administrador, en CI/contenedores o cuando otra VPN
+impide la captura transparente. Arranca el proxy local en una terminal:
+
+```sh
+upr-proxy-cli --user TU_USUARIO --password TU_CONTRASEÑA
+```
+
+En cada terminal donde quieras usar herramientas que respetan las variables de
+proxy (`curl`, `git`, `gh` y la mayoría de CLIs) carga las variables apuntando
+al proxy local:
+
+```sh
+# bash / zsh
+eval "$(upr-proxy-cli --env)"
+```
+
+```fish
+# fish
+upr-proxy-cli --env fish | source
+```
+
+```powershell
+# PowerShell
+upr-proxy-cli --env powershell | Invoke-Expression
+```
+
+```bat
+:: cmd.exe
+for /f "delims=" %i in ('upr-proxy-cli --env cmd') do %i
+```
+
+El comando imprime `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY` y `NO_PROXY` (y sus
+variantes en minúsculas) con `http://127.0.0.1:8081`. Las variables solo duran
+esa sesión de terminal.
+
+Comprobaciones rápidas en otra terminal:
+
+```sh
+curl -I https://github.com
+curl -I http://example.com
+git ls-remote https://github.com/storm2801/upr-proxy-desktop.git HEAD
+```
+
+Para `git`, `curl`, `gh`, `brew`, `pacman`, `paru`/`yay`, `npm`, `cargo` y
+`sudo`, usa la captura transparente. El modo por variables depende de que cada
+herramienta lea `HTTP_PROXY`/`HTTPS_PROXY`; si una la ignora, no pasa por el
+proxy local.
+
+Notas importantes del modo por variables:
+
+- **`sudo` suele borrar las variables de entorno.** Usa `sudo -E` si tu
+  política de `sudoers` lo permite; si no, usa la captura transparente, que no
+  depende de variables.
+- **Git:** usa remotos HTTPS. `git@github.com:...` (SSH) no lee `HTTPS_PROXY`.
+- **Telegram:** los clientes que permiten proxy HTTP o SOCKS5 pueden apuntar a
+  `127.0.0.1:8081`. Las IPs MTProto conocidas se traducen al alias del data
+  center cuando el proxy de la UPR rechaza la IP literal. Con captura
+  transparente funciona sin configurar nada.
+- `NO_PROXY` excluye `localhost`, `127.0.0.1` y `::1` para no enviar tráfico
+  local al proxy.
 
 ## Línea de comandos
 
@@ -255,6 +357,7 @@ Opciones principales:
 | `--test` / `--diagnose` | Prueba el proxy o muestra un diagnóstico |
 | `--portal-login` | Inicia sesión en el portal antes de arrancar |
 | `--autostart` | `on`, `off` o `status` del arranque automático |
+| `--env [shell]` | Imprime variables de proxy para `sh` (por defecto), `fish`, `powershell` o `cmd` y sale |
 
 ## Seguridad y privacidad
 

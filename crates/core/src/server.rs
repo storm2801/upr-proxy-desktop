@@ -15,11 +15,10 @@ use tracing::{debug, info, warn};
 use socket2::{Domain, Protocol, Socket, Type};
 
 use crate::config::Config;
+use crate::telegram::proxy_targets;
 use crate::upstream::{UpstreamError, UpstreamProxy};
 use crate::wire::{read_head, split_host_port};
 
-#[cfg(target_os = "linux")]
-use crate::telegram::proxy_targets;
 #[cfg(target_os = "linux")]
 use crate::wire::{InitialRecord, read_initial_record, tls_sni};
 
@@ -28,7 +27,6 @@ const SOCKS5_CMD_CONNECT: u8 = 0x01;
 /// Tiempo máximo para que el cliente complete el saludo inicial.
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(20);
 /// Tiempo máximo por destino `CONNECT` del tráfico MTProto.
-#[cfg(target_os = "linux")]
 const TELEGRAM_CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 /// Una conexión sin tráfico en ninguna dirección se cierra.
 const IDLE_TIMEOUT: Duration = Duration::from_secs(15 * 60);
@@ -112,7 +110,10 @@ impl ProxyServer {
         }
     }
 
-    /// Activa la captura transparente de TLS:443. Sólo tiene efecto en Linux.
+    /// Activa el segundo oyente de la captura transparente de Linux.
+    ///
+    /// En el puerto `18443` atiende TLS:443, HTTP:80 y el tráfico que
+    /// `iptables`/`ip6tables` redirijan allí.
     pub fn with_transparent_tls(mut self, enabled: bool) -> Self {
         self.transparent_tls = enabled && cfg!(target_os = "linux");
         self
@@ -263,19 +264,16 @@ fn original_dst(stream: &TcpStream) -> io::Result<SocketAddr> {
 }
 
 /// Abre un túnel MTProto probando la IP literal antes que el alias del DC.
-#[cfg(target_os = "linux")]
 async fn connect_telegram_tunnel(
     targets: [String; 2],
     upstream: &UpstreamProxy,
+    handshake_timeout: Duration,
 ) -> Result<(TcpStream, Vec<u8>, String), UpstreamError> {
     let mut last_error = None;
 
     for target in targets {
         debug!(%target, "abriendo túnel MTProto");
-        match upstream
-            .connect_tunnel(&target, TELEGRAM_CONNECT_TIMEOUT)
-            .await
-        {
+        match upstream.connect_tunnel(&target, handshake_timeout).await {
             Ok((stream, greeting)) => return Ok((stream, greeting, target)),
             Err(error) => {
                 debug!(%target, %error, "destino MTProto falló");
@@ -285,6 +283,30 @@ async fn connect_telegram_tunnel(
     }
 
     Err(last_error.unwrap_or(UpstreamError::Timeout("sin destinos MTProto")))
+}
+
+/// Abre el túnel de un `CONNECT` HTTP o SOCKS5. Si el destino es una IP
+/// conocida de Telegram, prueba primero la IP literal y luego el alias del
+/// centro de datos, porque el proxy de la UPR suele rechazar la IP.
+async fn connect_tunnel_with_telegram_fallback(
+    target: &str,
+    upstream: &UpstreamProxy,
+    handshake_timeout: Duration,
+) -> Result<(TcpStream, Vec<u8>, String), UpstreamError> {
+    if let Some(targets) = telegram_targets(target) {
+        let timeout = TELEGRAM_CONNECT_TIMEOUT.min(handshake_timeout);
+        return connect_telegram_tunnel(targets, upstream, timeout).await;
+    }
+
+    let (stream, greeting) = upstream.connect_tunnel(target, handshake_timeout).await?;
+    Ok((stream, greeting, target.to_string()))
+}
+
+/// Destinos de fallback para una IP literal de Telegram en `host:puerto`.
+fn telegram_targets(target: &str) -> Option<[String; 2]> {
+    let (host, port) = split_host_port(target)?;
+    let ip: IpAddr = host.parse().ok()?;
+    proxy_targets(SocketAddr::new(ip, port))
 }
 
 /// Conecta al destino original con un puerto de origen reservado.
@@ -383,7 +405,8 @@ async fn accept_loop(
                                     stats.active.fetch_add(1, Ordering::Relaxed);
                                     let _active = ActiveGuard(&stats);
                                     if let Err(error) =
-                                        handle_transparent_tls(stream, &upstream, &stats).await
+                                        handle_transparent(stream, local_addr, &upstream, &stats)
+                                            .await
                                     {
                                         debug!(%peer, %error, "conexión transparente cerrada");
                                     }
@@ -483,12 +506,40 @@ async fn handle_connection(
 
 /// Atiende una conexión capturada por iptables.
 ///
-/// Si el cliente habla TLS, el nombre del SNI se envía al proxy de la UPR.
-/// El tráfico MTProto de Telegram va por el mismo proxy usando el alias del
-/// data center. El resto sigue hacia el destino original sin pasar por él.
+/// HTTP plano en el puerto 80 se reenvía al proxy de la UPR con
+/// `Proxy-Authorization`. En el 443 (y TLS en cualquier puerto) el nombre del
+/// SNI viaja en el `CONNECT`; el tráfico MTProto de Telegram usa el alias del
+/// data center y el resto de tráfico no-TLS sigue directo al destino original.
+#[cfg(target_os = "linux")]
+async fn handle_transparent(
+    client: TcpStream,
+    local_addr: SocketAddr,
+    upstream: &UpstreamProxy,
+    stats: &StatsInner,
+) -> Result<(), HandlerError> {
+    let target = original_dst(&client)?;
+    let mut first = [0u8; 1];
+    let peeked = timeout(HANDSHAKE_TIMEOUT, client.peek(&mut first))
+        .await
+        .map_err(|_| {
+            HandlerError::Protocol("tiempo agotado leyendo el primer byte".to_string())
+        })??;
+
+    if peeked == 0 {
+        return Ok(());
+    }
+
+    if target.port() == 80 && first[0] != 0x16 {
+        return handle_http(client, local_addr, upstream, stats).await;
+    }
+
+    handle_transparent_tls(client, target, upstream, stats).await
+}
+
 #[cfg(target_os = "linux")]
 async fn handle_transparent_tls(
     mut client: TcpStream,
+    target: SocketAddr,
     upstream: &UpstreamProxy,
     stats: &StatsInner,
 ) -> Result<(), HandlerError> {
@@ -502,10 +553,8 @@ async fn handle_transparent_tls(
 
     match initial {
         InitialRecord::Raw(raw) => {
-            let target = original_dst(&client)?;
-
             if let Some(targets) = proxy_targets(target) {
-                match connect_telegram_tunnel(targets, upstream).await {
+                match connect_telegram_tunnel(targets, upstream, TELEGRAM_CONNECT_TIMEOUT).await {
                     Ok((mut server, greeting, proxy_target)) => {
                         debug!(%target, %proxy_target, "reenvío no-TLS por proxy UPR");
 
@@ -541,7 +590,7 @@ async fn handle_transparent_tls(
             let Some(host) = tls_sni(&hello) else {
                 return Err(HandlerError::Protocol("ClientHello sin SNI".to_string()));
             };
-            let target = format!("{host}:443");
+            let target = format!("{host}:{}", target.port());
 
             match upstream.connect_tunnel(&target, HANDSHAKE_TIMEOUT).await {
                 Ok((mut server, greeting)) => {
@@ -665,7 +714,7 @@ async fn forward_connect(
     upstream: &UpstreamProxy,
     stats: &StatsInner,
 ) -> Result<(), HandlerError> {
-    if is_ip_literal(target) {
+    if is_ip_literal(target) && telegram_targets(target).is_none() {
         // Squid de la UPR rechaza destinos con IP literal sobre CONNECT.
         warn!(
             target,
@@ -673,8 +722,9 @@ async fn forward_connect(
         );
     }
 
-    match upstream.connect_tunnel(target, HANDSHAKE_TIMEOUT).await {
-        Ok((mut server, greeting)) => {
+    match connect_tunnel_with_telegram_fallback(target, upstream, HANDSHAKE_TIMEOUT).await {
+        Ok((mut server, greeting, proxy_target)) => {
+            debug!(target, %proxy_target, "túnel CONNECT abierto");
             client
                 .write_all(
                     b"HTTP/1.1 200 Connection Established\r\nProxy-Agent: upr-proxy-desktop\r\n\r\n",
@@ -780,8 +830,9 @@ async fn handle_socks5(
         return Ok(());
     };
 
-    match upstream.connect_tunnel(&target, HANDSHAKE_TIMEOUT).await {
-        Ok((server, greeting)) => {
+    match connect_tunnel_with_telegram_fallback(&target, upstream, HANDSHAKE_TIMEOUT).await {
+        Ok((server, greeting, proxy_target)) => {
+            debug!(%target, %proxy_target, "túnel SOCKS5 abierto");
             write_socks5_reply(&mut client, 0x00).await?;
             if !greeting.is_empty() {
                 client.write_all(&greeting).await?;
@@ -874,7 +925,16 @@ async fn socks5_handshake(client: &mut TcpStream) -> Result<Socks5Request, Handl
     };
 
     let port = client.read_u16().await?;
-    Ok(Socks5Request::Connect(format!("{host}:{port}")))
+    Ok(Socks5Request::Connect(format_authority(&host, port)))
+}
+
+/// Da formato `host:puerto`, con corchetes cuando el host es IPv6.
+fn format_authority(host: &str, port: u16) -> String {
+    if host.contains(':') {
+        format!("[{host}]:{port}")
+    } else {
+        format!("{host}:{port}")
+    }
 }
 
 /// Copia datos en ambas direcciones y cuenta los bytes.
@@ -1199,6 +1259,32 @@ mod tests {
         assert!(is_ip_literal("10.2.1.80:8080"));
         assert!(is_ip_literal("[::1]:443"));
         assert!(!is_ip_literal("proxy.upr.edu.cu:8080"));
+    }
+
+    #[test]
+    fn maps_telegram_literal_targets_to_dc_alias() {
+        assert_eq!(
+            telegram_targets("149.154.175.51:443"),
+            Some([
+                "149.154.175.51:443".to_string(),
+                "pluto.telegram.org:443".to_string(),
+            ])
+        );
+        assert_eq!(
+            telegram_targets("[::ffff:149.154.167.41]:443"),
+            Some([
+                "[::ffff:149.154.167.41]:443".to_string(),
+                "venus.telegram.org:443".to_string(),
+            ])
+        );
+        assert_eq!(telegram_targets("github.com:443"), None);
+        assert_eq!(telegram_targets("149.154.175.60:443"), None);
+    }
+
+    #[test]
+    fn brackets_ipv6_authorities() {
+        assert_eq!(format_authority("::1", 443), "[::1]:443");
+        assert_eq!(format_authority("example.com", 443), "example.com:443");
     }
 
     #[test]

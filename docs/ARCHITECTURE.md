@@ -34,7 +34,7 @@ directas al proxy (con `Proxy-Authorization`), porque Squid suele rechazar
 | `crates/core::prefs` | listo | Preferencias no secretas persistentes |
 | `crates/core::upstream` | listo | `CONNECT` + Basic auth, errores tipados |
 | `crates/core::server` | listo | Servidor local HTTP `CONNECT` + SOCKS5 |
-| `crates/core::transparent` | listo | Captura transparente: iptables en Linux, sesión TUN en Windows/macOS |
+| `crates/core::transparent` | listo | Captura transparente: iptables TCP/80 y 443 en Linux, sesión TUN en Windows/macOS |
 | `crates/core::tunnel` | listo | Ayudante TUN, stack de red, rutas, IPC y vigilante (Windows/macOS) |
 | `crates/core::telegram` | listo | Traducción de IPs de Telegram a alias de data center |
 | `crates/core::creds` | listo | Llavero del sistema (`keyring`) |
@@ -52,7 +52,9 @@ directas al proxy (con `Proxy-Authorization`), porque Squid suele rechazar
 ### Un puerto para HTTP y SOCKS5
 
 Se distingue por el primer byte: `0x05` es SOCKS5, una letra ASCII es HTTP. Así
-una sola dirección sirve para `HTTP_PROXY` y `ALL_PROXY`.
+una sola dirección sirve para `HTTP_PROXY` y `ALL_PROXY`. En ambos protocolos,
+si el destino es una IP conocida de Telegram, se intenta primero la IP literal
+y luego el alias del data center (`telegram::proxy_targets`).
 
 ### Nunca usar el proxy del sistema para el upstream
 
@@ -74,11 +76,13 @@ portal cautivo y solo entonces arranca el proxy local.
 El proxy local responde `502` con la cabecera `X-Upr-Proxy-Error: upstream-auth`
 y un mensaje claro. SOCKS5 responde `0x02` (no permitido).
 
-### Sin IP literal en `CONNECT`
+### Telegram y direcciones IP literales en `CONNECT`
 
-El servidor registra una advertencia si el destino es una IP literal, porque el
-Squid de la UPR puede rechazarlo. En el futuro el core podría resolver nombres
-con los DNS de la UPR y usar un mapa tipo `198.18.0.0/16` como en Android.
+El Squid de la UPR suele rechazar `CONNECT` a una IP literal. Para las IPs
+conocidas de Telegram, el proxy local prueba la IP y, si falla, el alias del
+data center (`pluto.telegram.org`, `venus.telegram.org`, etc.). Esto aplica a
+`CONNECT` HTTP, SOCKS5 y a la captura transparente. Para otras IPs literales se
+registra una advertencia y se reenvía el destino tal cual.
 
 ### Respaldo por IP y métricas
 
@@ -91,21 +95,31 @@ credenciales.
 `RunningServer` publica contadores atómicos (conexiones, activas, bytes y tiempo
 activo) que la ventana lee cada segundo sin bloquear la interfaz.
 
-### Captura transparente TLS (Linux)
+### Captura transparente (Linux)
 
 En Linux, la preferencia `transparent_proxy` (activada por defecto) añade un
-segundo oyente en el puerto `18443`. La app instala con `pkexec` cadenas propias
-en `iptables` e `ip6tables` que redirigen TCP/443 hacia ese oyente. El servidor
-lee el primer registro con `wire::read_initial_record`:
+segundo oyente en el puerto `18443`. Antes de instalar reglas se comprueba que
+existan `iptables`, `ip6tables` y `pkexec`; si falta alguno se devuelve un
+error claro y no se toca la red. La app instala con `pkexec` cadenas propias en
+`iptables` e `ip6tables` que redirigen TCP/443 y TCP/80 hacia ese oyente.
 
-- Si es TLS, saca el SNI con `wire::tls_sni` y abre un `CONNECT` al proxy de la
-  UPR con ese nombre; después reenvía los bytes tal cual, sin descifrar TLS.
+- HTTP plano en el puerto 80 (petición en forma de origen y cabecera `Host`)
+  se reescribe a URI absoluta y se reenvía al proxy de la UPR con
+  `Proxy-Authorization`, igual que el tráfico HTTP del TUN.
+- En el puerto 443 el servidor lee el primer registro con
+  `wire::read_initial_record`: si es TLS, saca el SNI con `wire::tls_sni` y abre
+  un `CONNECT` al proxy de la UPR con ese nombre; después reenvía los bytes tal
+  cual, sin descifrar TLS. El `CONNECT` usa el puerto original (`host:80` si el
+  TLS llegó por el 80).
 - Si son IPs conocidas de Telegram (MTProto), `telegram::proxy_targets` prueba
   primero la IP literal y luego el alias del centro de datos por `CONNECT`.
 - El resto de tráfico no-TLS se reenvía directo al destino original leído con
   `SO_ORIGINAL_DST`, usando puertos de origen del rango `18444-18907` que
   `iptables` excluye de la redirección. Sin reutilización de puertos para no
   chocar con conexiones concurrentes.
+- Las herramientas que ignoran el proxy del sistema (`git`, `curl`, `gh`,
+  `pacman`, `paru`, `brew`, `sudo`) quedan cubiertas mientras su tráfico use
+  TCP/80 o TCP/443. SSH y otros puertos siguen directos.
 
 Un vigilante lanzado con `pkexec` retira las reglas cuando la app termina,
 incluso si muere de golpe. Al desconectar se quitan también desde la app sin
