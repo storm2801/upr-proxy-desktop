@@ -64,6 +64,19 @@ curl -sS -o /dev/null -w "http=%{http_code}\n"  -x http://127.0.0.1:8081 http://
 Esperado: `200` en ambos. El HTTP plano debe funcionar: es la prueba de que el
 reenvío directo con `Proxy-Authorization` sirve contra el Squid real.
 
+Con el proxy local en marcha, en otra terminal:
+
+```sh
+eval "$(upr-proxy-cli --env)"
+curl -I https://github.com
+curl -I http://example.com
+git ls-remote https://github.com/storm2801/upr-proxy-desktop.git HEAD
+```
+
+Las variables exportadas deben apuntar a `http://127.0.0.1:8081`. Si necesitas
+`sudo` en este modo, usa `sudo -E` (si `sudoers` lo permite) o la captura
+transparente.
+
 ## 4. Credenciales incorrectas
 
 ```sh

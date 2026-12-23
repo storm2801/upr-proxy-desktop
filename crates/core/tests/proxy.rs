@@ -17,6 +17,16 @@ const IO_TIMEOUT: Duration = Duration::from_secs(5);
 /// - `CONNECT` abre un túnel de eco.
 /// - Peticiones HTTP planas reciben una respuesta fija.
 async fn fake_upstream() -> SocketAddr {
+    fake_upstream_with(false).await
+}
+
+/// Variante que imita al Squid de la UPR: rechaza `CONNECT` a IP literales
+/// con `403` y acepta los nombres de host.
+async fn fake_upstream_rejecting_ip_connect() -> SocketAddr {
+    fake_upstream_with(true).await
+}
+
+async fn fake_upstream_with(reject_ip_connect: bool) -> SocketAddr {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
 
@@ -51,6 +61,25 @@ async fn fake_upstream() -> SocketAddr {
                         )
                         .await;
                     return;
+                }
+
+                if reject_ip_connect {
+                    let target = head_text
+                        .split_whitespace()
+                        .nth(1)
+                        .unwrap_or_default()
+                        .rsplit_once(':')
+                        .map(|(host, _)| host.trim_matches(['[', ']']))
+                        .unwrap_or_default();
+                    if target.parse::<std::net::IpAddr>().is_ok() {
+                        let _ = stream
+                            .write_all(
+                                b"HTTP/1.1 403 Forbidden\r\n\
+                                  Content-Length: 0\r\n\r\n",
+                            )
+                            .await;
+                        return;
+                    }
                 }
 
                 let _ = stream
@@ -246,6 +275,74 @@ async fn socks5_connect_with_valid_credentials_tunnels_data() {
         .unwrap()
         .unwrap();
     assert_eq!(&echoed, b"pong");
+
+    server.shutdown().await;
+}
+
+#[tokio::test]
+async fn http_connect_telegram_literal_falls_back_to_dc_alias() {
+    let upstream = fake_upstream_rejecting_ip_connect().await;
+    let (local, server) = start_server(upstream, Some(Credentials::new(USER, PASSWORD))).await;
+
+    let mut client = TcpStream::connect(local).await.unwrap();
+    client
+        .write_all(b"CONNECT 149.154.175.51:443 HTTP/1.1\r\nHost: 149.154.175.51:443\r\n\r\n")
+        .await
+        .unwrap();
+
+    let (head, _) = timeout(IO_TIMEOUT, read_head(&mut client))
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(
+        String::from_utf8_lossy(&head).starts_with("HTTP/1.1 200"),
+        "respuesta inesperada: {}",
+        String::from_utf8_lossy(&head)
+    );
+
+    client.write_all(b"mtproto").await.unwrap();
+    let mut echoed = [0u8; 7];
+    timeout(IO_TIMEOUT, client.read_exact(&mut echoed))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(&echoed, b"mtproto");
+
+    server.shutdown().await;
+}
+
+#[tokio::test]
+async fn socks5_telegram_literal_falls_back_to_dc_alias() {
+    let upstream = fake_upstream_rejecting_ip_connect().await;
+    let (local, server) = start_server(upstream, Some(Credentials::new(USER, PASSWORD))).await;
+
+    let mut client = TcpStream::connect(local).await.unwrap();
+    client.write_all(&[0x05, 0x01, 0x00]).await.unwrap();
+    let mut method = [0u8; 2];
+    timeout(IO_TIMEOUT, client.read_exact(&mut method))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(method, [0x05, 0x00]);
+
+    // CONNECT a 149.154.175.51:443 como IPv4 (ATYP 0x01).
+    let request = [0x05, 0x01, 0x00, 0x01, 149, 154, 175, 51, 0x01, 0xBB];
+    client.write_all(&request).await.unwrap();
+
+    let mut reply = [0u8; 10];
+    timeout(IO_TIMEOUT, client.read_exact(&mut reply))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(reply[1], 0x00, "SOCKS5 rechazó la conexión: {reply:?}");
+
+    client.write_all(b"mtproto").await.unwrap();
+    let mut echoed = [0u8; 7];
+    timeout(IO_TIMEOUT, client.read_exact(&mut echoed))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(&echoed, b"mtproto");
 
     server.shutdown().await;
 }

@@ -59,6 +59,14 @@ distro Debian/Ubuntu y en otra con el paquete portable.
 - [ ] «Intranet» abre `http://intranet.upr.edu.cu/` en el navegador.
 - [ ] «Guardar credenciales» guarda en Secret Service (GNOME Keyring o KWallet)
       y muestra confirmación.
+- [ ] En una terminal con captura activa: `curl -I http://example.com`,
+      `curl -I https://github.com` y
+      `git ls-remote https://github.com/storm2801/upr-proxy-desktop.git HEAD`
+      responden correctamente. En Arch, `sudo pacman -Sy` y `paru` también
+      salen por el proxy.
+- [ ] `upr-proxy-cli --env` imprime `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`,
+      `NO_PROXY` y sus variantes en minúsculas; `eval "$(upr-proxy-cli --env)"`
+      funciona en bash/zsh y `--env fish` en fish.
 - [ ] «Conectar» con «Usar proxy del sistema» activado cambia el proxy de GNOME
       (`gsettings`) o KDE/Plasma (`kwriteconfig6`/`kwriteconfig5`) a
       `127.0.0.1:8081`, aunque `gsettings` esté instalado en KDE.
@@ -77,13 +85,19 @@ distro Debian/Ubuntu y en otra con el paquete portable.
 
 ## Captura transparente (iptables)
 
+- [ ] En un sistema sin `iptables`, `ip6tables` o `pkexec`, al pulsar «Conectar»
+      aparece un error que nombra las dependencias que faltan; no se crean
+      cadenas `UPR_PROXY*` ni reglas nuevas.
 - [ ] Con «Capturar tráfico de todas las apps» activado, al pulsar «Conectar»
       aparece el diálogo de `pkexec`; cancelarlo muestra un error claro y no
       deja reglas `UPR_PROXY*` ni procesos abiertos.
 - [ ] Aceptando `pkexec`, el estado muestra «Captura transparente activada» y
       las apps que ignoran el proxy navegan por el proxy de la UPR.
-- [ ] HTTP plano, HTTPS con SNI y Telegram funcionan; las redes locales
+- [ ] HTTP plano (TCP/80), HTTPS con SNI (TCP/443), Telegram y los comandos de
+      terminal de la sección anterior funcionan; las redes locales
       (`10.0.0.0/8`, `192.168.0.0/16`, etc.) siguen accesibles directamente.
+- [ ] `iptables -t nat -L UPR_PROXY -n` e `ip6tables -t nat -L UPR_PROXY_V6 -n`
+      muestran `REDIRECT --to-ports 18443` para los puertos 443 y 80.
 - [ ] «Desconectar» retira las cadenas `UPR_PROXY`, `UPR_PROXY_BLOCK`,
       `UPR_PROXY_V6` y `UPR_PROXY_BLOCK_V6`; el tráfico directo vuelve a la
       normalidad.

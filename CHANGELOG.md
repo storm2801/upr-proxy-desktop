@@ -3,6 +3,27 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Versionado semántico independiente del repositorio Android.
 
+## [Unreleased]
+
+### Añadido
+
+- `upr-proxy-cli --env [sh|fish|powershell|cmd]` imprime `HTTP_PROXY`,
+  `HTTPS_PROXY`, `ALL_PROXY`, `NO_PROXY` y sus variantes en minúsculas para
+  usar la terminal a través del proxy local.
+- Guía de terminal en el README para `git`, `curl`, `gh`, `brew`, `pacman`,
+  `paru`, `sudo` y CI/contenedores.
+
+### Corregido
+
+- **Linux:** la captura transparente con `iptables`/`ip6tables` redirige
+  también TCP/80 además de TCP/443, así que HTTP plano entra por el proxy. Se
+  comprueban `iptables`, `ip6tables` y `pkexec` antes de instalar reglas y se
+  muestra un error claro si falta alguno.
+- **Proxy local:** las IPs MTProto de Telegram se traducen ahora al alias del
+  data center también en `CONNECT` HTTP y SOCKS5, no solo en la captura
+  transparente. Se prueba primero la IP literal y luego el alias.
+- **SOCKS5:** los destinos IPv6 se formatean entre corchetes.
+
 ## [1.0.5] - 2026-12-22
 
 ### Cambiado

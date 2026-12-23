@@ -66,6 +66,51 @@ struct Args {
     /// Diagnóstico paso a paso: red, DNS, TCP, proxy y credenciales.
     #[arg(long)]
     diagnose: bool,
+
+    /// Imprime las variables de proxy para la terminal y sale.
+    ///
+    /// Con `sh` el resultado se carga con `eval "$(upr-proxy-cli --env)"`.
+    #[arg(
+        long,
+        value_enum,
+        value_name = "shell",
+        num_args = 0..=1,
+        default_missing_value = "sh"
+    )]
+    env: Option<EnvShell>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+enum EnvShell {
+    Sh,
+    Fish,
+    Powershell,
+    Cmd,
+}
+
+/// Variables de proxy para la terminal, en la sintaxis de cada shell.
+fn env_lines(listen: SocketAddr, shell: EnvShell) -> Vec<String> {
+    let proxy = format!("http://{listen}");
+    let no_proxy = "localhost,127.0.0.1,::1";
+    let vars = [
+        ("HTTP_PROXY", proxy.as_str()),
+        ("HTTPS_PROXY", proxy.as_str()),
+        ("ALL_PROXY", proxy.as_str()),
+        ("NO_PROXY", no_proxy),
+        ("http_proxy", proxy.as_str()),
+        ("https_proxy", proxy.as_str()),
+        ("all_proxy", proxy.as_str()),
+        ("no_proxy", no_proxy),
+    ];
+
+    vars.into_iter()
+        .map(|(name, value)| match shell {
+            EnvShell::Sh => format!("export {name}=\"{value}\""),
+            EnvShell::Fish => format!("set -gx {name} \"{value}\""),
+            EnvShell::Powershell => format!("$env:{name} = \"{value}\""),
+            EnvShell::Cmd => format!("set {name}={value}"),
+        })
+        .collect()
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
@@ -84,6 +129,13 @@ async fn main() -> ExitCode {
         .init();
 
     let args = Args::parse();
+
+    if let Some(shell) = args.env {
+        for line in env_lines(args.listen, shell) {
+            println!("{line}");
+        }
+        return ExitCode::from(EXIT_OK);
+    }
 
     if let Some(action) = args.autostart {
         return run_autostart(action);
@@ -332,5 +384,36 @@ async fn run_diagnose(config: &Config) -> ExitCode {
         ProbeStatus::AuthFailed => ExitCode::from(EXIT_AUTH),
         ProbeStatus::Unreachable | ProbeStatus::Rejected => ExitCode::from(EXIT_UNREACHABLE),
         ProbeStatus::Error => ExitCode::from(EXIT_FAILURE),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn prints_sh_exports() {
+        let listen: SocketAddr = "127.0.0.1:8081".parse().unwrap();
+        let lines = env_lines(listen, EnvShell::Sh);
+
+        assert!(lines.contains(&"export HTTP_PROXY=\"http://127.0.0.1:8081\"".to_string()));
+        assert!(lines.contains(&"export HTTPS_PROXY=\"http://127.0.0.1:8081\"".to_string()));
+        assert!(lines.contains(&"export ALL_PROXY=\"http://127.0.0.1:8081\"".to_string()));
+        assert!(lines.contains(&"export http_proxy=\"http://127.0.0.1:8081\"".to_string()));
+        assert!(lines.contains(&"export NO_PROXY=\"localhost,127.0.0.1,::1\"".to_string()));
+    }
+
+    #[test]
+    fn prints_windows_and_fish_syntax() {
+        let listen: SocketAddr = "127.0.0.1:8081".parse().unwrap();
+
+        let fish = env_lines(listen, EnvShell::Fish);
+        assert!(fish.contains(&"set -gx HTTPS_PROXY \"http://127.0.0.1:8081\"".to_string()));
+
+        let powershell = env_lines(listen, EnvShell::Powershell);
+        assert!(powershell.contains(&"$env:HTTPS_PROXY = \"http://127.0.0.1:8081\"".to_string()));
+
+        let cmd = env_lines(listen, EnvShell::Cmd);
+        assert!(cmd.contains(&"set HTTPS_PROXY=http://127.0.0.1:8081".to_string()));
     }
 }
