@@ -3,6 +3,31 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Versionado semántico independiente del repositorio Android.
 
+## [1.1.0] - 2026-12-23
+
+### Añadido
+
+- **Actualizador firmado propio**: consulta `manifest.json` y
+  `manifest.json.sig` de la última release, verifica la firma Ed25519 con
+  `desktop-2026-01` (y prepara la rotación con `desktop-2027-01`), valida el
+  esquema del manifiesto y selecciona el artefacto según la instalación.
+- **Aviso al usuario**: comprobación al abrir, cada 6 horas y manual desde
+  «Acerca de → Actualizaciones». La automática calla ante errores; la manual
+  informa del resultado. El campo `mandatory` solo cambia el énfasis del aviso
+  y **Más tarde** sigue disponible siempre.
+- **Descarga e instalación blindadas**: archivo `.part` con `Range` reanudable,
+  reintentos con espera creciente, uso del proxy local `127.0.0.1:8081` si el
+  directo falla, verificación de tamaño y SHA-256, bloqueo entre instancias,
+  aplicación atómica con rollback y marcador de actualización pendiente.
+- **Por plataforma**: macOS reemplaza el `.app` con `codesign` y ayudante de
+  rollback; Windows ejecuta el instalador Inno en silencio (los portables
+  reciben enlace de descarga); Linux usa `apt-get` con `pkexec` para `.deb` o
+  reemplaza el `.tar.gz` de usuario con extracción limitada y segura.
+- **Publicación firmada**: `upr-proxy-manifest` genera, firma y verifica el
+  manifiesto; el workflow de release requiere `UPDATE_SIGNING_KEY`, publica
+  `manifest.json` + `manifest.json.sig` y verifica los archivos descargados de
+  la release. Documentación en `docs/ACTUALIZACIONES.md`.
+
 ## [1.0.7] - 2026-12-23
 
 ### Corregido
