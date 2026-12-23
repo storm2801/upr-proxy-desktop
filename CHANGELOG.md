@@ -3,6 +3,16 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Versionado semántico independiente del repositorio Android.
 
+## [1.0.4] - 2026-12-22
+
+### Cambiado
+
+- Tarjeta conectada con más contraste: verde salvia en tema claro y
+  esmeralda profundo en oscuro, bien diferenciada del estado sin conexión.
+- Se mantiene la onda de conexión y se añade una onda de desconexión que se
+  contrae hacia el botón.
+- Capturas del README actualizadas con el nuevo estado conectado.
+
 ## [1.0.3] - 2026-12-22
 
 ### Añadido
