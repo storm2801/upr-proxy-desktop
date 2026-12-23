@@ -79,7 +79,7 @@ export global Theme {
     out property <color> text-hint: light ? #5A7868 : #8FAA9B;
     out property <color> text-stone: light ? #728A7B : #7B9184;
     out property <color> field-text: light ? #1F3D2D : #DCF3E3;
-    out property <color> ok-soft: light ? #006122 : #2ECC71;
+    out property <color> ok-soft: light ? #006122 : #7FD9A6;
     out property <color> focus: light ? #00792B : #3BD680;
 
     // Detalles.
@@ -100,19 +100,54 @@ export global Theme {
     out property <color> ink-text: #F3FAF5;
 
     // Insignias y conmutadores.
-    out property <color> badge-bg: light ? #00792B1A : #2ECC711A;
-    out property <color> badge-border: light ? #00792B33 : #2ECC7138;
-    out property <color> badge-text: light ? #006122 : #2ECC71;
+    out property <color> badge-bg: light ? #00792B1A : #3FBF7F1A;
+    out property <color> badge-border: light ? #00792B33 : #4FC98A3D;
+    out property <color> badge-text: light ? #006122 : #6FD99E;
     out property <color> pill-bg: light ? #063E2208 : #F3FAF508;
     out property <color> track-off: light ? #D6E5DC : #0A3823;
     out property <color> track-off-border: light ? #063E2226 : #B5D6C129;
     out property <color> knob-off: light ? #FFFFFF : #8FAA9B;
 
     // Estados.
-    out property <color> status-lit-text: light ? #05532B : #C9F2D9;
-    out property <color> pill-lit-bg: light ? #2ECC7112 : #F3FAF508;
-    out property <color> pill-lit-border: light ? #00792B66 : #2ECC7159;
+    out property <color> status-lit-text: light ? #05532B : #D7F2E2;
+    out property <color> pill-lit-bg: light ? #00792B12 : #3FBF7F1F;
+    out property <color> pill-lit-border: light ? #00792B4D : #5FCB984D;
     out property <color> red-text: light ? #b42318 : #ffb4aa;
+    out property <color> lit-dot: light ? #178447 : #58D08E;
+
+    // Estado conectado: tarjeta hero en verde salvia (claro) o esmeralda profundo (oscuro).
+    // Slint usa el formato #RRGGBBAA.
+    out property <color> lit-top: light ? #D2EFE1 : #1F7D53;
+    out property <color> lit-mid: light ? #B4E2C8 : #156640;
+    out property <color> lit-bottom: light ? #96D2B2 : #0D4B31;
+    out property <color> lit-glow: light ? #FFFFFF80 : #4FB98A40;
+    out property <color> lit-glow-fade: light ? #FFFFFF00 : #4FB98A00;
+    out property <color> lit-wave: light ? #FFFFFF40 : #B6F0C824;
+    out property <color> lit-wave-fade: light ? #FFFFFF00 : #B6F0C800;
+    out property <color> lit-wave-line: light ? #06301B33 : #D7F2E233;
+    out property <color> lit-wave-line-soft: light ? #06301B1F : #D7F2E21F;
+    out property <color> lit-ring: light ? #06301B33 : #F3FAF540;
+    out property <color> lit-border: light ? #00792B80 : #6FD9A080;
+    out property <color> lit-text: light ? #06301B : #F3FAF5;
+    out property <color> lit-text-soft: light ? #06301BCC : #D7EDE0D9;
+    out property <color> lit-text-muted: light ? #06301B99 : #D7EDE099;
+    out property <color> lit-pill-bg: light ? #FFFFFFCC : #F3FAF51F;
+    out property <color> lit-pill-border: light ? #00792B4D : #8AD6AD4D;
+    out property <color> lit-orb-glow: light ? #FFFFFF80 : #A8E8C040;
+    out property <color> lit-orb-glow-fade: light ? #FFFFFF00 : #A8E8C000;
+    out property <color> lit-orb-ring: light ? #06301B30 : #F3FAF540;
+    out property <color> lit-orb-pulse: light ? #06301B3D : #F3FAF54D;
+    out property <color> lit-orb-border: #FFFFFF59;
+    out property <color> lit-orb-core-top: light ? #3FB574 : #58D08E;
+    out property <color> lit-orb-core-mid: light ? #1F8A4C : #2AA862;
+    out property <color> lit-orb-core-bottom: light ? #136238 : #157043;
+    out property <color> lit-track: light ? #06301B1F : #F3FAF526;
+    out property <color> lit-progress: light ? #06301B : #F3FAF5;
+
+    // Acción destructiva (Desconectar).
+    out property <color> danger-bg: light ? #B42318 : #B93A32;
+    out property <color> danger-bg-2: light ? #971A12 : #9C2D26;
+    out property <color> danger-text: #FFF7F5;
 
     // Ondas de la tarjeta hero.
     out property <color> wave-a: light ? #00792B20 : #2ECC7126;
@@ -121,6 +156,12 @@ export global Theme {
     out property <color> wave-b-fade: light ? #1F9D5500 : #29A65E00;
     out property <color> wave-line: light ? #00792B28 : #2ECC712B;
     out property <color> wave-line-soft: light ? #00792B14 : #2ECC7117;
+
+    // Onda de transición (conectar y desconectar).
+    out property <color> wave-ring-soft: light ? #00792B1C : #FFFFFF1C;
+    out property <color> wave-ring-mid: light ? #00792B0D : #FFFFFF0D;
+    out property <color> wave-ring-fade: light ? #00792B00 : #FFFFFF00;
+    out property <color> wave-ring-strong: light ? #00792B8C : #FFFFFF8C;
 
     // Capas modales.
     out property <color> overlay: light ? #05221466 : #000C07B8;
@@ -179,11 +220,13 @@ component ActionButton inherits Rectangle {
     opacity: root.enabled ? 1.0 : 0.5;
     background: root.kind == "primary"
         ? @linear-gradient(100deg, P.caribbean 0%, P.meadow 100%)
+        : root.kind == "danger"
+            ? @linear-gradient(100deg, Theme.danger-bg 0%, Theme.danger-bg-2 100%)
         : root.kind == "ink" ? Theme.ink-bg
         : root.kind == "soft" ? P.basil
         : root.kind == "accent" ? Theme.accent-bg
         : Theme.ghost-bg;
-    border-width: root.kind == "primary" || root.kind == "ink" ? 0px : 1px;
+    border-width: root.kind == "primary" || root.kind == "ink" || root.kind == "danger" ? 0px : 1px;
     border-color: root.kind == "soft" ? #1F9D553D
         : root.kind == "accent" ? Theme.accent-border
         : Theme.ghost-border;
@@ -208,6 +251,7 @@ component ActionButton inherits Rectangle {
     Text {
         text: root.label;
         color: root.kind == "primary" ? P.rich-black
+            : root.kind == "danger" ? Theme.danger-text
             : root.kind == "ink" ? Theme.ink-text
             : root.kind == "accent" ? Theme.accent-text
             : Theme.text;
@@ -656,6 +700,14 @@ export component AppWindow inherits Window {
     private property <float> wave-inv: 1.0 - root.wave-progress;
     private property <length> wave-diameter: 52px + (1500px - 52px) * (1.0 - root.wave-inv * root.wave-inv * root.wave-inv);
     private property <float> wave-fade: root.wave-progress > 0.72 ? (1.0 - root.wave-progress) / 0.28 : 1.0;
+    // Onda de desconexión: se contrae desde los bordes hasta el botón.
+    private property <int> disconnect-step: 0;
+    private property <float> disc-progress: 0.0;
+    private property <bool> disc-active: false;
+    private property <length> disc-diameter: 52px + (1500px - 52px) * (1.0 - root.disc-progress * root.disc-progress * root.disc-progress);
+    private property <float> disc-fade: root.disc-progress > 0.72 ? (1.0 - root.disc-progress) / 0.28 : 1.0;
+    // Último estado iluminado para no disparar la onda de desconexión al arrancar.
+    private property <bool> lit-prev: false;
 
     callback connect();
     callback disconnect();
@@ -676,10 +728,14 @@ export component AppWindow inherits Window {
     callback open-hector();
     callback open-marcel();
 
-    // La onda de conexión solo se dispara al pasar de desconectado a conectado.
+    // La onda de conexión se dispara al pasar de desconectado a conectado y
+    // la de desconexión al volver a desconectado.
     changed lit => {
         if (root.lit) {
-            if (UiState.animations-active) {
+            root.disconnect-step = 0;
+            root.disc-active = false;
+            root.disc-progress = 0.0;
+            if (root.lit-prev == false && UiState.animations-active) {
                 root.wave-active = false;
                 root.wave-progress = 0.0;
                 root.connect-step = 1;
@@ -687,7 +743,14 @@ export component AppWindow inherits Window {
         } else {
             root.connect-step = 0;
             root.wave-active = false;
+            root.wave-progress = 0.0;
+            if (root.lit-prev && UiState.animations-active) {
+                root.disc-active = false;
+                root.disc-progress = 0.0;
+                root.disconnect-step = 1;
+            }
         }
+        root.lit-prev = root.lit;
     }
 
     // Los widgets estándar (ScrollView, AboutSlint) siguen el tema activo.
@@ -889,7 +952,7 @@ export component AppWindow inherits Window {
                                 height: 7px;
                                 border-radius: 4px;
                                 background: root.failed ? P.red
-                                    : root.lit ? P.caribbean
+                                    : root.lit ? Theme.lit-dot
                                     : UiState.tone == "busy" ? P.meadow
                                     : P.stone;
                                 animate background { duration: 300ms; easing: ease-out; }
@@ -942,7 +1005,7 @@ export component AppWindow inherits Window {
                         border-radius: 22px;
                         background: @linear-gradient(150deg, Theme.hero-top 0%, Theme.hero-mid 42%, Theme.hero-bottom 100%);
                         border-width: 1px;
-                        border-color: root.lit ? #2ECC7180 : (root.failed ? #ff6b5e66 : Theme.border);
+                        border-color: root.lit ? Theme.lit-border : (root.failed ? #ff6b5e66 : Theme.border);
                         clip: true;
                         animate background { duration: 320ms; easing: ease-in-out; }
                         animate border-color { duration: 500ms; easing: ease-out; }
@@ -954,7 +1017,7 @@ export component AppWindow inherits Window {
                         width: 540px;
                         height: 540px;
                         border-radius: 270px;
-                        background: @radial-gradient(circle, (root.lit ? #ffffff24 : Theme.wave-a) 0%, (root.lit ? #ffffff00 : Theme.wave-a-fade) 68%);
+                        background: @radial-gradient(circle, (root.lit ? Theme.lit-wave : Theme.wave-a) 0%, (root.lit ? Theme.lit-wave-fade : Theme.wave-a-fade) 68%);
                         opacity: root.failed ? 0.35 : 1.0;
                         animate x { duration: 7000ms; easing: ease-in-out; }
                         animate y { duration: 7000ms; easing: ease-in-out; }
@@ -968,7 +1031,7 @@ export component AppWindow inherits Window {
                         width: 500px;
                         height: 500px;
                         border-radius: 250px;
-                        background: @radial-gradient(circle, (root.lit ? #ffffff1c : Theme.wave-b) 0%, (root.lit ? #ffffff00 : Theme.wave-b-fade) 68%);
+                        background: @radial-gradient(circle, (root.lit ? Theme.lit-wave : Theme.wave-b) 0%, (root.lit ? Theme.lit-wave-fade : Theme.wave-b-fade) 68%);
                         opacity: root.failed ? 0.35 : 1.0;
                         animate x { duration: 9000ms; easing: ease-in-out; }
                         animate y { duration: 9000ms; easing: ease-in-out; }
@@ -983,7 +1046,7 @@ export component AppWindow inherits Window {
                         height: 380px;
                         border-radius: 190px;
                         border-width: 1px;
-                        border-color: root.lit ? #ffffff26 : Theme.wave-line;
+                        border-color: root.lit ? Theme.lit-wave-line : Theme.wave-line;
                         background: transparent;
                         animate x { duration: 7000ms; easing: ease-in-out; }
                         animate y { duration: 7000ms; easing: ease-in-out; }
@@ -998,30 +1061,30 @@ export component AppWindow inherits Window {
                         height: 350px;
                         border-radius: 175px;
                         border-width: 1px;
-                        border-color: root.lit ? #ffffff1a : Theme.wave-line-soft;
+                        border-color: root.lit ? Theme.lit-wave-line-soft : Theme.wave-line-soft;
                         background: transparent;
                         animate x { duration: 9000ms; easing: ease-in-out; }
                         animate y { duration: 9000ms; easing: ease-in-out; }
                         animate border-color { duration: 700ms; easing: ease-in-out; }
                     }
 
-                    // Iluminación conectada: fundido verde de la tarjeta.
+                    // Iluminación conectada: verde esmeralda profundo, sin neón.
                     Rectangle {
                         width: 100%;
                         height: 100%;
-                        background: @linear-gradient(125deg, #1F9D55 0%, #2ECC71 28%, #5FD98F 62%, #B4EDC8 100%);
+                        background: @linear-gradient(135deg, Theme.lit-top 0%, Theme.lit-mid 46%, Theme.lit-bottom 100%);
                         opacity: root.lit ? 1.0 : 0.0;
                         animate opacity { duration: root.lit ? 520ms : 380ms; easing: ease-out; }
                     }
 
-                    // Resplandor diagonal de la tarjeta iluminada.
+                    // Resplandor diagonal suave de la tarjeta iluminada.
                     Rectangle {
                         x: parent.width - 300px;
                         y: -170px;
                         width: 430px;
                         height: 430px;
                         border-radius: 215px;
-                        background: @radial-gradient(circle, #ffffff73 0%, #ffffff1f 42%, #ffffff00 70%);
+                        background: @radial-gradient(circle, Theme.lit-glow 0%, Theme.lit-glow-fade 70%);
                         opacity: root.lit ? 1.0 : 0.0;
                         animate opacity { duration: 900ms; easing: ease-in-out; }
                     }
@@ -1058,7 +1121,7 @@ export component AppWindow inherits Window {
                         height: 210px;
                         border-radius: 105px;
                         border-width: 1.5px;
-                        border-color: root.lit ? #04160C24 : Theme.ring;
+                        border-color: root.lit ? Theme.lit-ring : Theme.ring;
                         background: transparent;
                         animate border-color { duration: 500ms; easing: ease-out; }
                     }
@@ -1084,8 +1147,19 @@ export component AppWindow inherits Window {
                         width: root.wave-diameter;
                         height: self.width;
                         border-radius: self.width / 2;
-                        background: @radial-gradient(circle, #ffffff1c 0%, #ffffff0d 40%, #ffffff00 66%, #ffffff7a 74%, #ffffff00 83%);
+                        background: @radial-gradient(circle, Theme.wave-ring-soft 0%, Theme.wave-ring-mid 40%, Theme.wave-ring-fade 66%, Theme.wave-ring-strong 74%, Theme.wave-ring-fade 83%, Theme.wave-ring-fade 100%);
                         opacity: root.wave-active ? root.wave-fade : 0.0;
+                    }
+
+                    // Onda de desconexión: el mismo aro se contrae hacia el botón.
+                    Rectangle {
+                        x: (parent.width - self.width) / 2;
+                        y: parent.height - 36px - self.height / 2;
+                        width: root.disc-diameter;
+                        height: self.width;
+                        border-radius: self.width / 2;
+                        background: @radial-gradient(circle, Theme.wave-ring-soft 0%, Theme.wave-ring-mid 40%, Theme.wave-ring-fade 66%, Theme.wave-ring-strong 74%, Theme.wave-ring-fade 83%, Theme.wave-ring-fade 100%);
+                        opacity: root.disc-active ? root.disc-fade : 0.0;
                     }
 
                     // Contenido de la tarjeta hero.
@@ -1108,12 +1182,12 @@ export component AppWindow inherits Window {
                                     width: 22px;
                                     height: 22px;
                                     image-fit: contain;
-                                    colorize: root.lit ? P.rich-black : P.caribbean;
+                                    colorize: root.lit ? Theme.lit-text : P.caribbean;
                                 }
                             }
                             Text {
                                 text: "UPR PROXY DESKTOP";
-                                color: root.lit ? #04160CBF : Theme.text-soft-dim;
+                                color: root.lit ? Theme.lit-text-soft : Theme.text-soft-dim;
                                 font-size: 10px;
                                 font-weight: 600;
                                 letter-spacing: 1.4px;
@@ -1130,9 +1204,9 @@ export component AppWindow inherits Window {
                                     height: 24px;
                                     width: sysproxy-text.preferred-width + 36px;
                                     border-radius: 12px;
-                                    background: root.lit ? #04160C17 : Theme.ghost-bg;
+                                    background: root.lit ? Theme.lit-pill-bg : Theme.ghost-bg;
                                     border-width: 1px;
-                                    border-color: root.lit ? #04160C26 : Theme.border;
+                                    border-color: root.lit ? Theme.lit-pill-border : Theme.border;
                                     animate background { duration: 280ms; easing: ease-in-out; }
 
                                     HorizontalLayout {
@@ -1149,7 +1223,7 @@ export component AppWindow inherits Window {
                                                 height: 6px;
                                                 border-radius: 3px;
                                                 background: root.lit
-                                                    ? (UiState.system-proxy-on ? P.rich-black : #04160C66)
+                                                    ? (UiState.system-proxy-on ? Theme.lit-dot : Theme.lit-text-muted)
                                                     : (UiState.system-proxy-on ? P.caribbean : P.stone);
                                                 animate background { duration: 300ms; easing: ease-out; }
                                             }
@@ -1158,7 +1232,7 @@ export component AppWindow inherits Window {
                                             text: UiState.system-proxy-on ? "Proxy del sistema activo"
                                                 : UiState.running ? "Proxy del sistema inactivo"
                                                 : "Proxy del sistema —";
-                                            color: root.lit ? #04160CD9 : Theme.text-soft;
+                                            color: root.lit ? Theme.lit-text-soft : Theme.text-soft;
                                             font-size: 10px;
                                             font-weight: 500;
                                             vertical-alignment: TextVerticalAlignment.center;
@@ -1197,7 +1271,7 @@ export component AppWindow inherits Window {
                                 width: 220px;
                                 height: 220px;
                                 border-radius: 110px;
-                                background: @radial-gradient(circle, #ffffff66 0%, #ffffff00 68%);
+                                background: @radial-gradient(circle, Theme.lit-orb-glow 0%, Theme.lit-orb-glow-fade 68%);
                                 opacity: root.lit ? 1.0 : 0.0;
                                 animate opacity { duration: 550ms; easing: ease-in-out; }
                             }
@@ -1221,7 +1295,7 @@ export component AppWindow inherits Window {
                                 border-radius: 66px;
                                 border-width: 1px;
                                 border-color: root.failed ? #ff6b5e66
-                                    : root.lit ? #04160C30
+                                    : root.lit ? Theme.lit-orb-ring
                                     : #2ECC7142;
                                 background: transparent;
                                 animate border-color { duration: 400ms; easing: ease-out; }
@@ -1235,7 +1309,7 @@ export component AppWindow inherits Window {
                                 height: root.pulse-phase ? 196px : 132px;
                                 border-radius: self.width / 2;
                                 border-width: 1px;
-                                border-color: root.lit ? #04160C3D : #2ECC7166;
+                                border-color: root.lit ? Theme.lit-orb-pulse : #2ECC7166;
                                 background: transparent;
                                 opacity: root.pulse-phase ? 0.0
                                     : (UiState.running && UiState.animations-active ? 0.6 : 0.0);
@@ -1256,7 +1330,7 @@ export component AppWindow inherits Window {
                                 height: root.orb-size;
                                 border-radius: root.orb-size / 2;
                                 border-width: 1px;
-                                border-color: root.lit ? #ffffff59 : #ffffff26;
+                                border-color: root.lit ? Theme.lit-orb-border : #ffffff26;
                                 clip: true;
                                 animate width { duration: 550ms; easing: ease-out; }
                                 animate height { duration: 550ms; easing: ease-out; }
@@ -1271,11 +1345,11 @@ export component AppWindow inherits Window {
                                     opacity: root.lit ? 0.0 : (root.failed ? 0.0 : 1.0);
                                     animate opacity { duration: 400ms; easing: ease-out; }
                                 }
-                                // Estado conectado: verde luminoso de marca.
+                                // Estado conectado: verde esmeralda de marca, más sereno.
                                 Rectangle {
                                     width: 100%;
                                     height: 100%;
-                                    background: @linear-gradient(145deg, #5FD98F 0%, #2ECC71 45%, #178447 100%);
+                                    background: @linear-gradient(145deg, Theme.lit-orb-core-top 0%, Theme.lit-orb-core-mid 45%, Theme.lit-orb-core-bottom 100%);
                                     opacity: root.lit ? 1.0 : 0.0;
                                     animate opacity { duration: 500ms; easing: ease-out; }
                                 }
@@ -1296,7 +1370,7 @@ export component AppWindow inherits Window {
                                     height: 15px;
                                     border-radius: 12px;
                                     background: #ffffff;
-                                    opacity: root.failed ? 0.2 : root.lit ? 0.28 : 0.12;
+                                    opacity: root.failed ? 0.2 : root.lit ? 0.24 : 0.12;
                                     animate opacity { duration: 400ms; easing: ease-out; }
                                 }
 
@@ -1314,7 +1388,7 @@ export component AppWindow inherits Window {
 
                         Text {
                             text: UiState.title;
-                            color: root.lit ? P.rich-black
+                            color: root.lit ? Theme.lit-text
                                 : root.failed ? Theme.red-text
                                 : Theme.text;
                             font-size: 25px;
@@ -1326,7 +1400,7 @@ export component AppWindow inherits Window {
                         Text {
                             text: UiState.status;
                             width: 100%;
-                            color: root.lit ? #04160CD9
+                            color: root.lit ? Theme.lit-text-soft
                                 : root.failed ? Theme.red-text
                                 : Theme.text-soft;
                             font-size: 11.8px;
@@ -1341,7 +1415,7 @@ export component AppWindow inherits Window {
                         Rectangle {
                             height: 3px;
                             border-radius: 2px;
-                            background: root.lit ? #04160C1F : Theme.track-soft;
+                            background: root.lit ? Theme.lit-track : Theme.track-soft;
                             clip: true;
                             animate background { duration: 280ms; easing: ease-in-out; }
                             opacity: UiState.tone == "busy" ? 1.0 : 0.0;
@@ -1352,7 +1426,7 @@ export component AppWindow inherits Window {
                                 height: 100%;
                                 border-radius: 2px;
                                 x: root.busy-phase ? parent.width - self.width : 0px;
-                                background: root.lit ? P.rich-black : P.caribbean;
+                                background: root.lit ? Theme.lit-progress : P.caribbean;
                                 animate x { duration: 900ms; easing: ease-in-out; }
                             }
                         }
@@ -1361,7 +1435,7 @@ export component AppWindow inherits Window {
                             label: UiState.busy ? "Procesando…"
                                 : UiState.running ? "Desconectar"
                                 : "Conectar";
-                            kind: UiState.running ? "ink" : "primary";
+                            kind: UiState.running ? "danger" : "primary";
                             enabled: !UiState.busy;
                             height: 48px;
                             radius: 14px;
@@ -2110,6 +2184,29 @@ export component AppWindow inherits Window {
                 root.wave-active = false;
             } else {
                 root.wave-progress = root.wave-progress + 0.0294118;
+            }
+        }
+    }
+
+    // Arranque y avance de la onda de desconexión.
+    Timer {
+        interval: 30ms;
+        running: root.disconnect-step == 1 && !root.disc-active;
+        triggered => {
+            root.disconnect-step = 2;
+            root.disc-progress = 0.0;
+            root.disc-active = true;
+        }
+    }
+    Timer {
+        interval: 33ms;
+        running: root.disc-active;
+        triggered => {
+            if (root.disc-progress >= 1.0) {
+                root.disc-active = false;
+                root.disconnect-step = 0;
+            } else {
+                root.disc-progress = root.disc-progress + 0.0294118;
             }
         }
     }
