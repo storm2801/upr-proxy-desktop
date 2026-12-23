@@ -53,8 +53,9 @@ credenciales del portal. Funciona en **macOS, Windows y Linux**.
 > Vive en **[storm2801/upr-proxy](https://github.com/storm2801/upr-proxy)**.
 > Este repositorio es solo la versión de escritorio.
 
-**Estado actual:** versión estable **1.0.7**. El actualizador firmado queda
-para una versión posterior.
+**Estado actual:** versión estable **1.0.7**. El actualizador firmado llega en
+**1.1.0**; desde esa versión la app avisa de nuevas versiones al abrir y las
+instala tras verificar firma y SHA-256.
 
 ### Funciones principales
 
@@ -80,6 +81,9 @@ para una versión posterior.
   opcional, métricas en vivo, registro en memoria y diálogo «Acerca de».
 - Instaladores: **PKG/DMG/ZIP** en macOS, **Setup `.exe` y ZIP portables** en
   Windows, **`.deb` y `.tar.gz`** en Linux (x86_64 y arm64).
+- **Actualizador firmado** con manifiesto Ed25519 y SHA-256: aviso al abrir,
+  comprobación manual en «Acerca de» y actualización automática por plataforma.
+  Detalles en [docs/ACTUALIZACIONES.md](docs/ACTUALIZACIONES.md).
 
 ## Interfaz
 

@@ -202,6 +202,25 @@ export global UiState {
     in-out property <bool> about-open: false;
     in-out property <string> logs-copied: "Copiar";
 
+    // Actualizador firmado.
+    in-out property <bool> update-open: false;
+    in-out property <string> update-title: "Actualización disponible";
+    in-out property <string> update-version: "";
+    in-out property <string> update-date: "";
+    in-out property <string> update-notes: "";
+    in-out property <string> update-size: "";
+    in-out property <bool> update-mandatory: false;
+    in-out property <string> update-phase: "prompt";
+    in-out property <float> update-progress: 0.0;
+    in-out property <string> update-status: "";
+    in-out property <bool> update-status-error: false;
+    in-out property <string> update-primary-label: "Actualizar ahora";
+    in-out property <string> update-later-label: "Más tarde";
+
+    in-out property <string> about-update-status: "";
+    in-out property <bool> about-update-error: false;
+    in-out property <bool> about-update-checking: false;
+
     in-out property <[string]> log-lines: [];
     in-out property <string> version: "";
     in-out property <string> platform: "";
@@ -744,6 +763,11 @@ export component AppWindow inherits Window {
     callback open-repository();
     callback open-hector();
     callback open-marcel();
+    callback check-updates();
+    callback update-primary();
+    callback update-dismiss();
+    callback update-cancel();
+    callback update-open-release();
 
     // La onda de conexión se dispara al pasar de desconectado a conectado y
     // la de desconexión al volver a desconectado.
@@ -2131,6 +2155,45 @@ export component AppWindow inherits Window {
                     wrap: word-wrap;
                 }
 
+                HorizontalLayout {
+                    width: 100%;
+                    spacing: 10px;
+
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 2px;
+                        alignment: center;
+
+                        Text {
+                            text: "Actualizaciones";
+                            color: Theme.text;
+                            font-size: 11.6px;
+                            font-weight: 600;
+                        }
+                        Text {
+                            text: UiState.about-update-status == ""
+                                ? "Se comprueba al abrir la app."
+                                : UiState.about-update-status;
+                            color: UiState.about-update-error ? Theme.red-text : Theme.text-hint;
+                            font-size: 10.4px;
+                            font-weight: 400;
+                            wrap: word-wrap;
+                            width: 100%;
+                        }
+                    }
+
+                    ActionButton {
+                        label: UiState.about-update-checking ? "Comprobando…" : "Buscar actualizaciones";
+                        kind: "ghost";
+                        enabled: !UiState.about-update-checking;
+                        width: 160px;
+                        height: 32px;
+                        radius: 9px;
+                        font-size: 11px;
+                        clicked => { root.check-updates(); }
+                    }
+                }
+
                 Rectangle {
                     height: 1px;
                     width: 100%;
@@ -2206,6 +2269,231 @@ export component AppWindow inherits Window {
                         radius: 9px;
                         font-size: 12px;
                         clicked => { UiState.about-open = false; }
+                    }
+                }
+            }
+        }
+    }
+
+    // --- Overlay de actualización -------------------------------------------
+
+    if UiState.update-open : Rectangle {
+        width: 100%;
+        height: 100%;
+        background: Theme.overlay;
+
+        // Bloquea cualquier interacción con la ventana mientras el aviso está abierto.
+        TouchArea { }
+
+        Rectangle {
+            width: min(parent.width - 80px, 520px);
+            height: update-content.preferred-height + 48px;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            border-radius: 18px;
+            background: @linear-gradient(160deg, Theme.modal-top 0%, Theme.modal-mid 45%, Theme.modal-bottom 100%);
+            border-width: 1px;
+            border-color: UiState.update-mandatory ? #FFB45466 : Theme.border-strong;
+            drop-shadow-blur: 44px;
+            drop-shadow-offset-y: 18px;
+            drop-shadow-color: #00000080;
+            clip: true;
+
+            Rectangle {
+                x: 0px;
+                y: 0px;
+                width: 100%;
+                height: 3px;
+                background: UiState.update-mandatory
+                    ? @linear-gradient(90deg, #FFB454 0%, #E07A1F 55%, #FFB45400 100%)
+                    : @linear-gradient(90deg, #2ECC71 0%, #1F9D55 45%, #2ECC7100 100%);
+            }
+
+            update-content := VerticalLayout {
+                x: 24px;
+                y: 24px;
+                width: parent.width - 48px;
+                spacing: 12px;
+                alignment: start;
+
+                HorizontalLayout {
+                    spacing: 12px;
+
+                    Rectangle {
+                        width: 46px;
+                        height: 46px;
+                        border-radius: 12px;
+                        background: UiState.update-mandatory
+                            ? @linear-gradient(145deg, #FFB454 0%, #D97A1E 100%)
+                            : @linear-gradient(145deg, #2ECC71 0%, #1F9D55 100%);
+
+                        Image {
+                            source: @image-url("../assets/logo.png");
+                            width: 28px;
+                            height: 28px;
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                            image-fit: contain;
+                            colorize: P.rich-black;
+                        }
+                    }
+
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        alignment: center;
+                        spacing: 2px;
+
+                        Text {
+                            text: UiState.update-title;
+                            color: Theme.text;
+                            font-size: 18px;
+                            font-weight: 600;
+                            wrap: word-wrap;
+                        }
+                        Text {
+                            text: UiState.update-version == ""
+                                ? "UPR Proxy Desktop"
+                                : "Versión " + UiState.update-version
+                                    + (UiState.update-date == "" ? "" : " · " + UiState.update-date)
+                                    + (UiState.update-size == "" ? "" : " · " + UiState.update-size);
+                            color: Theme.text-hint;
+                            font-size: 11px;
+                            font-weight: 400;
+                            wrap: word-wrap;
+                        }
+                    }
+
+                    if UiState.update-mandatory : Rectangle {
+                        width: 104px;
+                        height: 24px;
+                        border-radius: 12px;
+                        background: #FFB45424;
+                        border-width: 1px;
+                        border-color: #FFB45466;
+
+                        Text {
+                            text: "IMPORTANTE";
+                            color: Theme.light ? #8A4B00 : #FFD28A;
+                            font-size: 9px;
+                            font-weight: 600;
+                            letter-spacing: 0.8px;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+
+                if UiState.update-notes != "" : Text {
+                    text: "NOVEDADES";
+                    color: Theme.text-hint;
+                    font-size: 9.2px;
+                    font-weight: 600;
+                    letter-spacing: 1.2px;
+                }
+
+                if UiState.update-notes != "" : Rectangle {
+                    width: 100%;
+                    height: update-notes-text.preferred-height + 24px;
+                    border-radius: 12px;
+                    background: Theme.panel-soft;
+                    border-width: 1px;
+                    border-color: Theme.border-soft;
+
+                    update-notes-text := Text {
+                        x: 12px;
+                        y: 12px;
+                        width: parent.width - 24px;
+                        text: UiState.update-notes;
+                        color: Theme.text-soft;
+                        font-size: 11.5px;
+                        font-weight: 400;
+                        wrap: word-wrap;
+                        overflow: elide;
+                        max-lines: 9;
+                    }
+                }
+
+                if UiState.update-phase == "downloading" || UiState.update-phase == "installing" : Rectangle {
+                    width: 100%;
+                    height: 8px;
+                    border-radius: 4px;
+                    background: Theme.track-soft;
+
+                    Rectangle {
+                        x: 0px;
+                        y: 0px;
+                        height: parent.height;
+                        width: 6px + (parent.width - 6px) * (UiState.update-phase == "installing" ? 1.0 : UiState.update-progress);
+                        border-radius: 4px;
+                        background: @linear-gradient(90deg, #1F9D55 0%, #2ECC71 100%);
+                        animate width { duration: 180ms; easing: ease-out; }
+                    }
+                }
+
+                if UiState.update-status != "" : Text {
+                    width: 100%;
+                    text: UiState.update-status;
+                    color: UiState.update-status-error ? Theme.red-text : Theme.text-soft;
+                    font-size: 11.8px;
+                    font-weight: 400;
+                    wrap: word-wrap;
+                }
+
+                Rectangle {
+                    height: 1px;
+                    width: 100%;
+                    background: Theme.border-soft;
+                }
+
+                HorizontalLayout {
+                    width: 100%;
+                    spacing: 10px;
+
+                    if UiState.update-version != "" : Text {
+                        text: "Ver página de la versión";
+                        color: release-touch.has-hover ? Theme.text : Theme.text-hint;
+                        font-size: 10.8px;
+                        font-weight: 500;
+                        vertical-alignment: TextVerticalAlignment.center;
+
+                        release-touch := TouchArea {
+                            clicked => { root.update-open-release(); }
+                            mouse-cursor: pointer;
+                        }
+                    }
+
+                    Rectangle {
+                        horizontal-stretch: 1;
+                    }
+
+                    if UiState.update-phase == "downloading" : ActionButton {
+                        label: "Cancelar descarga";
+                        kind: "ghost";
+                        width: 150px;
+                        height: 36px;
+                        radius: 10px;
+                        font-size: 12px;
+                        clicked => { root.update-cancel(); }
+                    }
+
+                    if UiState.update-phase != "downloading" && UiState.update-phase != "installing" : ActionButton {
+                        label: UiState.update-later-label;
+                        kind: "ghost";
+                        width: 112px;
+                        height: 36px;
+                        radius: 10px;
+                        font-size: 12px;
+                        clicked => { root.update-dismiss(); }
+                    }
+
+                    if UiState.update-phase != "downloading" && UiState.update-phase != "installing" && UiState.update-primary-label != "" : ActionButton {
+                        label: UiState.update-primary-label;
+                        kind: "primary";
+                        width: 146px;
+                        height: 36px;
+                        radius: 10px;
+                        font-size: 12px;
+                        clicked => { root.update-primary(); }
                     }
                 }
             }

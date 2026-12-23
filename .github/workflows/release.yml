@@ -168,6 +168,9 @@ jobs:
     needs: [version]
     runs-on: windows-latest
     timeout-minutes: 45
+    env:
+      WINDOWS_CERT_PFX: ${{ secrets.WINDOWS_CERT_PFX }}
+      WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
     steps:
       - name: Descargar el código
         uses: actions/checkout@v5
@@ -221,6 +224,31 @@ jobs:
           }
           if ($failed) { throw "el ejecutable supera el presupuesto de tamaño" }
 
+      - name: Firmar ejecutables (Authenticode, opcional)
+        if: env.WINDOWS_CERT_PFX != ''
+        shell: pwsh
+        run: |
+          $pfx = Join-Path $env:RUNNER_TEMP "upr-proxy-cert.pfx"
+          try {
+            [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERT_PFX))
+            $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Filter signtool.exe -Recurse |
+              Where-Object { $_.FullName -match '\\x64\\signtool\.exe$' } |
+              Sort-Object FullName -Descending | Select-Object -First 1
+            if (-not $signtool) { throw "no se encontró signtool.exe" }
+            $files = @(
+              "target\x86_64-pc-windows-msvc\release\upr-proxy-desktop.exe",
+              "target\x86_64-pc-windows-msvc\release\upr-proxy-cli.exe",
+              "target\i686-pc-windows-msvc\release\upr-proxy-desktop.exe",
+              "target\i686-pc-windows-msvc\release\upr-proxy-cli.exe"
+            )
+            foreach ($file in $files) {
+              & $signtool.FullName sign /fd SHA256 /f $pfx /p $env:WINDOWS_CERT_PASSWORD /tr "http://timestamp.digicert.com" /td SHA256 $file
+              if ($LASTEXITCODE -ne 0) { throw "signtool falló para $file" }
+            }
+          } finally {
+            Remove-Item $pfx -Force -ErrorAction SilentlyContinue
+          }
+
       - name: Descargar Wintun (wintun.dll)
         shell: pwsh
         run: |
@@ -241,6 +269,25 @@ jobs:
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           & $iscc "/DAppVersion=$version" "installer\windows\upr-proxy.iss"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Firmar instalador (Authenticode, opcional)
+        if: env.WINDOWS_CERT_PFX != ''
+        shell: pwsh
+        run: |
+          $pfx = Join-Path $env:RUNNER_TEMP "upr-proxy-cert.pfx"
+          try {
+            [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERT_PFX))
+            $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Filter signtool.exe -Recurse |
+              Where-Object { $_.FullName -match '\\x64\\signtool\.exe$' } |
+              Sort-Object FullName -Descending | Select-Object -First 1
+            if (-not $signtool) { throw "no se encontró signtool.exe" }
+            $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+            $installer = "dist\UPR-Proxy-$version-windows-setup.exe"
+            & $signtool.FullName sign /fd SHA256 /f $pfx /p $env:WINDOWS_CERT_PASSWORD /tr "http://timestamp.digicert.com" /td SHA256 $installer
+            if ($LASTEXITCODE -ne 0) { throw "signtool falló para $installer" }
+          } finally {
+            Remove-Item $pfx -Force -ErrorAction SilentlyContinue
+          }
 
       - name: Empaquetar versiones portables
         shell: pwsh
@@ -275,6 +322,15 @@ jobs:
       - name: Descargar el código
         uses: actions/checkout@v5
 
+      - name: Instalar Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Caché de compilación
+        uses: Swatinem/rust-cache@v2
+
+      - name: Compilar la herramienta de manifiesto
+        run: cargo build --release --locked -p upr-proxy-update --bin upr-proxy-manifest
+
       - name: Descargar artefactos
         uses: actions/download-artifact@v5
         with:
@@ -302,6 +358,32 @@ jobs:
             upr-proxy-desktop-windows-i686.zip > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
+      - name: Generar, firmar y verificar el manifiesto
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
+          awk -v header="## [$version]" '
+            index($0, header) == 1 { found = 1; next }
+            found && index($0, "## [") == 1 { exit }
+            found { lines[++n] = $0; if ($0 != "") last = n }
+            END { for (i = 1; i <= last; i++) print lines[i] }
+          ' CHANGELOG.md | sed -e 's/^### //' > dist/release-notes.txt
+          if [ ! -s dist/release-notes.txt ]; then
+            printf 'Mejoras y correcciones de la versión %s.\n' "$version" > dist/release-notes.txt
+          fi
+          ./target/release/upr-proxy-manifest generate \
+            --release-dir dist \
+            --version "$version" \
+            --notes-file dist/release-notes.txt
+          ./target/release/upr-proxy-manifest sign \
+            --manifest dist/manifest.json \
+            --key-id desktop-2026-01
+          ./target/release/upr-proxy-manifest verify \
+            --manifest dist/manifest.json \
+            --sig dist/manifest.json.sig
+
       - name: Crear o actualizar la release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -319,6 +401,8 @@ jobs:
             dist/upr-proxy-desktop-windows-x86_64.zip
             dist/upr-proxy-desktop-windows-i686.zip
             dist/SHA256SUMS.txt
+            dist/manifest.json
+            dist/manifest.json.sig
           )
 
           if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
@@ -330,3 +414,25 @@ jobs:
               --title "UPR Proxy Desktop $VERSION" \
               --generate-notes
           fi
+
+      - name: Verificar el manifiesto publicado
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist/published
+          for attempt in 1 2 3 4 5; do
+            if gh release download "$GITHUB_REF_NAME" \
+              --repo "$GITHUB_REPOSITORY" \
+              --pattern manifest.json \
+              --pattern manifest.json.sig \
+              --dir dist/published --clobber; then
+              break
+            fi
+            sleep 3
+          done
+          cmp dist/manifest.json dist/published/manifest.json
+          cmp dist/manifest.json.sig dist/published/manifest.json.sig
+          ./target/release/upr-proxy-manifest verify \
+            --manifest dist/published/manifest.json \
+            --sig dist/published/manifest.json.sig
