@@ -3,6 +3,18 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Versionado semántico independiente del repositorio Android.
 
+## [1.1.1] - 2026-12-24
+
+### Corregido
+
+- **Alertas de conexión instructivas**: los fallos de red, proxy, credenciales,
+  portal cautivo, captura transparente, arranque y actualización se muestran
+  como una explicación sencilla con pasos numerados.
+- Los detalles técnicos (`os error`, códigos HTTP, hosts de prueba y errores
+  de archivo) quedan solo en el registro de la sesión y no en la interfaz.
+- La tarjeta principal alinea a la izquierda los mensajes de error para leer
+  mejor las listas de pasos.
+
 ## [1.1.0] - 2026-12-23
 
 ### Añadido
