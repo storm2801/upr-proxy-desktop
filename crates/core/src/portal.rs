@@ -13,6 +13,7 @@ use reqwest::Client;
 use tracing::{debug, info, warn};
 
 use crate::config::{Config, Credentials};
+use crate::guidance;
 use crate::probe::{self, ProbeStatus};
 
 /// Portal cautivo de la UPR.
@@ -65,11 +66,11 @@ impl PortalOutcome {
 /// envía el login y espera a que el proxy confirme la sesión.
 pub async fn ensure_access(config: &Config, verify_timeout: Duration) -> PortalOutcome {
     let Some(credentials) = config.credentials.as_ref() else {
-        return PortalOutcome::failure("Faltan el usuario o la contraseña.");
+        return PortalOutcome::failure(guidance::missing_credentials());
     };
 
     if credentials.username.trim().is_empty() || credentials.password.is_empty() {
-        return PortalOutcome::failure("Faltan el usuario o la contraseña.");
+        return PortalOutcome::failure(guidance::missing_credentials());
     }
 
     let pre = probe_proxy(config).await;
@@ -79,7 +80,7 @@ pub async fn ensure_access(config: &Config, verify_timeout: Duration) -> PortalO
             return PortalOutcome::success("El acceso a internet ya está activo.");
         }
         ProbeStatus::AuthFailed => {
-            return PortalOutcome::rejected("El proxy rechazó el usuario o la contraseña.");
+            return PortalOutcome::rejected(guidance::credentials_rejected("El proxy"));
         }
         _ => {}
     }
@@ -93,7 +94,7 @@ pub async fn ensure_access(config: &Config, verify_timeout: Duration) -> PortalO
 /// prueba previa y no duplicar el tiempo de espera.
 pub async fn authenticate(config: &Config, verify_timeout: Duration) -> PortalOutcome {
     let Some(credentials) = config.credentials.as_ref() else {
-        return PortalOutcome::failure("Faltan el usuario o la contraseña.");
+        return PortalOutcome::failure(guidance::missing_credentials());
     };
 
     info!("enviando inicio de sesión al portal de la UPR");
@@ -112,7 +113,7 @@ pub async fn authenticate(config: &Config, verify_timeout: Duration) -> PortalOu
                 return PortalOutcome::success("Sesión de intranet iniciada.");
             }
             ProbeStatus::AuthFailed => {
-                return PortalOutcome::rejected("El portal rechazó el usuario o la contraseña.");
+                return PortalOutcome::rejected(guidance::credentials_rejected("El portal"));
             }
             _ => {}
         }
@@ -123,9 +124,7 @@ pub async fn authenticate(config: &Config, verify_timeout: Duration) -> PortalOu
         tokio::time::sleep(VERIFY_INTERVAL).await;
     }
 
-    PortalOutcome::failure(
-        "El portal no confirmó la sesión. Abre la intranet e inicia sesión manualmente.",
-    )
+    PortalOutcome::failure(guidance::portal_not_confirmed())
 }
 
 async fn probe_proxy(config: &Config) -> probe::ProbeResult {
@@ -143,9 +142,8 @@ pub async fn post_login(credentials: &Credentials) -> PortalOutcome {
     let client = match build_client() {
         Ok(client) => client,
         Err(error) => {
-            return PortalOutcome::failure(format!(
-                "No se pudo preparar el cliente del portal: {error}"
-            ));
+            warn!(%error, "no se pudo preparar el cliente del portal");
+            return PortalOutcome::failure(guidance::portal_client_failed());
         }
     };
 
@@ -189,11 +187,11 @@ pub async fn post_login(credentials: &Credentials) -> PortalOutcome {
         }
         Err(error) if error.is_timeout() => {
             warn!(%error, "el portal no respondió a tiempo");
-            PortalOutcome::failure("El portal de la UPR no respondió a tiempo.")
+            PortalOutcome::failure(guidance::portal_timeout())
         }
         Err(error) => {
             warn!(%error, "no se pudo contactar el portal");
-            PortalOutcome::failure(format!("No se pudo contactar el portal de la UPR: {error}"))
+            PortalOutcome::failure(guidance::portal_unreachable())
         }
     }
 }
@@ -217,7 +215,7 @@ fn build_client() -> Result<Client, reqwest::Error> {
 /// verificación posterior con el proxy decide.
 fn classify_response(status: u16, body: &str) -> PortalOutcome {
     if status >= 400 {
-        return PortalOutcome::failure(format!("El portal respondió con un error HTTP {status}."));
+        return PortalOutcome::failure(guidance::portal_http_error());
     }
 
     let lower = body.to_lowercase();
@@ -243,15 +241,13 @@ fn classify_response(status: u16, body: &str) -> PortalOutcome {
     .any(|needle| lower.contains(needle));
 
     if form_again && error_text {
-        return PortalOutcome::rejected("El portal rechazó el usuario o la contraseña.");
+        return PortalOutcome::rejected(guidance::credentials_rejected("El portal"));
     }
 
     if form_again {
         // El portal volvió a mostrar el formulario sin un error reconocible.
         // No es éxito: la verificación posterior del proxy confirmará o no.
-        return PortalOutcome::failure(
-            "El portal devolvió el formulario de inicio de sesión sin confirmar la sesión.",
-        );
+        return PortalOutcome::failure(guidance::portal_form_returned());
     }
 
     PortalOutcome::success("Petición de login enviada.")
@@ -319,9 +315,10 @@ mod tests {
         assert!(!outcome.ok);
         assert!(!outcome.auth_rejected);
         assert!(
-            outcome.message.contains("formulario"),
+            outcome.message.contains("inicio de sesión"),
             "{}",
             outcome.message
         );
+        assert!(outcome.message.contains("1. "), "{}", outcome.message);
     }
 }

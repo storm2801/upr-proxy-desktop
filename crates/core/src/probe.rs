@@ -4,11 +4,14 @@
 //! resultado a un estado tipado. Nunca confunde "rechazó las credenciales" con
 //! "no hay red".
 
+use std::io;
 use std::time::Duration;
 
-use tracing::debug;
+use tracing::{debug, warn};
 
 use crate::config::{Config, Credentials, is_upr_proxy_host};
+use crate::guidance;
+use crate::network;
 use crate::upstream::{UpstreamError, UpstreamProxy};
 
 /// Destinos de prueba. Un `CONNECT` aceptado demuestra que el proxy funciona.
@@ -72,49 +75,114 @@ pub async fn check_with(
     match first {
         Ok(()) => ProbeResult {
             status: ProbeStatus::Ok,
-            message: "El proxy responde y acepta las credenciales.".to_string(),
+            message: "El proxy responde y acepta tus credenciales.".to_string(),
         },
         Err(ProbeFailure {
             error: UpstreamError::AuthRequired,
-            ..
-        }) => ProbeResult {
-            status: ProbeStatus::AuthFailed,
-            message:
-                "El proxy rechazó el usuario o la contraseña (407 Proxy Authentication Required)."
-                    .to_string(),
-        },
+            details,
+        }) => {
+            warn!(host, port, %details, "el proxy rechazó las credenciales");
+            ProbeResult {
+                status: ProbeStatus::AuthFailed,
+                message: guidance::credentials_rejected("El proxy"),
+            }
+        }
         Err(failure) if is_upr_proxy_host(host) => {
             // Un fallo de red no descarta el 407: si el respaldo responde 407,
             // las credenciales son el problema real.
             match probe_once(FALLBACK_HOST, port, credentials, timeout).await {
-                Ok(()) => ProbeResult {
-                    status: ProbeStatus::Ok,
-                    message: format!(
-                        "El dominio del proxy falló ({}), pero la IP de respaldo {FALLBACK_HOST} responde.",
-                        failure.details
-                    ),
-                },
+                Ok(()) => {
+                    debug!(
+                        host,
+                        primary_error = %failure.details,
+                        "el proxy responde por la IP de respaldo"
+                    );
+                    ProbeResult {
+                        status: ProbeStatus::Ok,
+                        message: "El proxy responde usando la dirección de respaldo de la UPR."
+                            .to_string(),
+                    }
+                }
                 Err(ProbeFailure {
                     error: UpstreamError::AuthRequired,
-                    ..
-                }) => ProbeResult {
-                    status: ProbeStatus::AuthFailed,
-                    message: "El proxy rechazó el usuario o la contraseña (407 Proxy Authentication Required)."
-                        .to_string(),
-                },
-                Err(backup) => ProbeResult {
-                    status: classify(&backup.error),
-                    message: format!(
-                        "El dominio del proxy falló ({}) y la IP de respaldo también ({}).",
-                        failure.details, backup.details
-                    ),
-                },
+                    details,
+                }) => {
+                    warn!(
+                        host,
+                        port,
+                        primary = %failure.details,
+                        backup = %details,
+                        "el proxy rechazó las credenciales"
+                    );
+                    ProbeResult {
+                        status: ProbeStatus::AuthFailed,
+                        message: guidance::credentials_rejected("El proxy"),
+                    }
+                }
+                Err(backup) => {
+                    warn!(
+                        host,
+                        port,
+                        primary = %failure.details,
+                        backup = %backup.details,
+                        "no se pudo conectar al proxy de la UPR"
+                    );
+                    let on_upr = network::is_on_upr_network().unwrap_or(false);
+                    ProbeResult {
+                        status: classify(&backup.error),
+                        message: failure_message(&backup.error, on_upr, true),
+                    }
+                }
             }
         }
-        Err(failure) => ProbeResult {
-            status: classify(&failure.error),
-            message: failure.details,
-        },
+        Err(failure) => {
+            warn!(
+                host,
+                port,
+                detail = %failure.details,
+                "no se pudo conectar al proxy configurado"
+            );
+            ProbeResult {
+                status: classify(&failure.error),
+                message: failure_message(&failure.error, false, false),
+            }
+        }
+    }
+}
+
+/// Traduce un fallo técnico a una alerta con pasos para el usuario.
+fn failure_message(error: &UpstreamError, on_upr: bool, is_upr_host: bool) -> String {
+    if is_upr_host {
+        match error {
+            UpstreamError::AuthRequired => guidance::credentials_rejected("El proxy"),
+            UpstreamError::Connect { source, .. } => match source.kind() {
+                io::ErrorKind::ConnectionRefused => guidance::upr_proxy_refused(),
+                io::ErrorKind::PermissionDenied => guidance::connection_blocked(),
+                io::ErrorKind::TimedOut => guidance::upr_proxy_timeout(),
+                _ if on_upr => guidance::upr_proxy_unreachable(),
+                _ => guidance::not_on_upr_network(),
+            },
+            UpstreamError::Timeout(_) => guidance::upr_proxy_timeout(),
+            UpstreamError::Status { .. } => guidance::upr_proxy_http_error(),
+            UpstreamError::Protocol(_) | UpstreamError::Io(_) => {
+                guidance::upr_proxy_unexpected_response()
+            }
+        }
+    } else {
+        match error {
+            UpstreamError::AuthRequired => guidance::credentials_rejected("El proxy"),
+            UpstreamError::Connect { source, .. } => match source.kind() {
+                io::ErrorKind::ConnectionRefused => guidance::custom_proxy_refused(),
+                io::ErrorKind::PermissionDenied => guidance::connection_blocked(),
+                io::ErrorKind::TimedOut => guidance::custom_proxy_timeout(),
+                _ => guidance::custom_proxy_unreachable(),
+            },
+            UpstreamError::Timeout(_) => guidance::custom_proxy_timeout(),
+            UpstreamError::Status { .. } => guidance::custom_proxy_http_error(),
+            UpstreamError::Protocol(_) | UpstreamError::Io(_) => {
+                guidance::custom_proxy_unexpected_response()
+            }
+        }
     }
 }
 
@@ -213,5 +281,70 @@ mod tests {
             classify(&UpstreamError::Protocol("basura".into())),
             ProbeStatus::Error
         );
+    }
+
+    fn connect_error(kind: io::ErrorKind) -> UpstreamError {
+        UpstreamError::Connect {
+            host: "proxy.upr.edu.cu".into(),
+            port: 8080,
+            source: io::Error::new(kind, "detalle técnico que no debe verse"),
+        }
+    }
+
+    #[test]
+    fn failure_messages_are_instructive_and_hide_raw_details() {
+        let errors = [
+            connect_error(io::ErrorKind::NetworkUnreachable),
+            connect_error(io::ErrorKind::ConnectionRefused),
+            connect_error(io::ErrorKind::PermissionDenied),
+            connect_error(io::ErrorKind::TimedOut),
+            UpstreamError::Timeout("enviando el CONNECT"),
+            UpstreamError::Status {
+                status: 503,
+                reason: "Service Unavailable".into(),
+            },
+            UpstreamError::Protocol("respuesta inválida".into()),
+            UpstreamError::AuthRequired,
+        ];
+
+        for error in &errors {
+            for (on_upr, is_upr) in [(false, true), (true, true), (false, false)] {
+                let message = failure_message(error, on_upr, is_upr);
+                assert!(
+                    message.contains("\n\n1. "),
+                    "faltan pasos para {error:?}: {message}"
+                );
+                assert!(
+                    !message.contains("detalle técnico"),
+                    "se filtró el error técnico: {message}"
+                );
+                assert!(
+                    !message.contains("Service Unavailable"),
+                    "se filtró el motivo HTTP: {message}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn off_upr_network_mentions_wifi_and_upr_network() {
+        let message = failure_message(
+            &connect_error(io::ErrorKind::NetworkUnreachable),
+            false,
+            true,
+        );
+        assert!(message.contains("WiFi"), "{message}");
+        assert!(message.contains("red de la UPR"), "{message}");
+    }
+
+    #[test]
+    fn on_upr_network_points_to_intranet_and_vpn() {
+        let message = failure_message(
+            &connect_error(io::ErrorKind::NetworkUnreachable),
+            true,
+            true,
+        );
+        assert!(message.contains("Intranet"), "{message}");
+        assert!(message.contains("VPN"), "{message}");
     }
 }
