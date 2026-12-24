@@ -4,14 +4,15 @@
 //! plano sin depender de ninguna interfaz. La UI solo lee el estado y llama a
 //! los comandos públicos; los resultados asíncronos llegan con [`AppCore::poll`].
 
+use std::io;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::Duration;
 
 use upr_proxy_core::{
     Config, Credentials, DEFAULT_LISTEN_PORT, PortalOutcome, Prefs, ProbeResult, ProbeStatus,
-    ProxyServer, ProxyStats, RunningServer, autostart, creds, network, portal, probe, sysproxy,
-    transparent,
+    ProxyServer, ProxyStats, RunningServer, ServerError, autostart, creds, guidance, network,
+    portal, probe, sysproxy, transparent,
 };
 use upr_proxy_update::{
     AvailableUpdate, InstallResult, InstallTarget, UpdateCheck, UpdateError, UpdateLock,
@@ -220,11 +221,13 @@ impl AppCore {
             .upstream_port
             .trim()
             .parse::<u16>()
-            .map_err(|_| "El puerto del proxy UPR no es válido.".to_string())?;
+            .ok()
+            .filter(|port| *port > 0)
+            .ok_or_else(guidance::invalid_port)?;
 
         let upstream_host = self.upstream_host.trim();
         if upstream_host.is_empty() {
-            return Err("Falta el host del proxy UPR.".to_string());
+            return Err(guidance::missing_upstream_host());
         }
 
         let credentials = if self.user.trim().is_empty() || self.password.is_empty() {
@@ -252,7 +255,7 @@ impl AppCore {
         // credenciales reales. Un 407 nunca debe dejar el proxy local activo
         // ni mostrar el estado como conectado.
         if config.credentials.is_none() {
-            return self.fail("Faltan el usuario o la contraseña.".to_string());
+            return self.fail(guidance::missing_credentials());
         }
 
         let tx = self.tx.clone();
@@ -306,21 +309,10 @@ impl AppCore {
                     if outcome.ok {
                         Ok(config)
                     } else {
-                        Err(format!(
-                            "{} Prueba del proxy: {}",
-                            outcome.message, first.message
-                        ))
+                        Err(outcome.message)
                     }
                 }
-                _ => {
-                    let mut message = first.message;
-                    if !on_upr && first.status == ProbeStatus::Unreachable {
-                        message.push_str(
-                            " Comprueba que estás conectado a la red de la UPR (10.2.x.x).",
-                        );
-                    }
-                    Err(message)
-                }
+                _ => Err(first.message),
             };
             let _ = tx.send(Message::Preflight(result));
         });
@@ -336,24 +328,21 @@ impl AppCore {
                 self.server = Some(server);
                 tracing::info!(%local_addr, "proxy local iniciado");
 
-                let mut capture_note = String::new();
                 let mut capture_failed = false;
                 if self.transparent_proxy {
                     match transparent::TransparentProxy::enable(&capture_config) {
                         Ok(capture) => {
                             self.transparent = Some(capture);
                             TRANSPARENT_ACTIVE.store(true, Ordering::SeqCst);
-                            capture_note = " Captura transparente activada.".to_string();
                             tracing::info!("captura transparente activada");
                         }
                         Err(error) => {
-                            capture_note =
-                                format!(" No se pudo activar la captura transparente: {error}.");
                             capture_failed = true;
                             tracing::warn!(%error, "no se pudo activar la captura transparente");
                         }
                     }
                 }
+                let capture_warning = capture_failed.then(guidance::capture_failed);
 
                 if self.use_system_proxy {
                     match sysproxy::enable(local_addr) {
@@ -361,16 +350,24 @@ impl AppCore {
                             set_system_proxy_active(true);
                             self.system_proxy_on = true;
                             tracing::info!(%local_addr, "proxy del sistema activado");
-                            self.status = format!(
-                                "Escuchando en http://{local_addr}. Proxy del sistema activado.{capture_note}"
+                            let mut message = format!(
+                                "Escuchando en http://{local_addr}. Proxy del sistema activado."
                             );
+                            if let Some(warning) = &capture_warning {
+                                message.push_str("\n\n");
+                                message.push_str(warning);
+                            }
+                            self.status = message;
                             self.status_is_error = capture_failed;
                         }
                         Err(error) => {
                             tracing::warn!(%error, %local_addr, "no se pudo activar el proxy del sistema");
-                            self.status = format!(
-                                "Escuchando en http://{local_addr}, pero no se pudo cambiar el proxy del sistema: {error}.{capture_note}"
-                            );
+                            let mut message = guidance::system_proxy_failed(local_addr);
+                            if let Some(warning) = &capture_warning {
+                                message.push_str("\n\n");
+                                message.push_str(warning);
+                            }
+                            self.status = message;
                             self.status_is_error = true;
                             self.save_prefs();
                             return;
@@ -378,13 +375,21 @@ impl AppCore {
                     }
                 } else {
                     tracing::info!("proxy del sistema desactivado en las preferencias");
-                    self.status = format!("Escuchando en http://{local_addr}.{capture_note}");
+                    let mut message = format!("Escuchando en http://{local_addr}.");
+                    if let Some(warning) = &capture_warning {
+                        message.push_str("\n\n");
+                        message.push_str(warning);
+                    }
+                    self.status = message;
                     self.status_is_error = capture_failed;
                 }
 
                 self.save_prefs();
             }
-            Err(error) => self.fail(format!("No se pudo arrancar el proxy: {error}")),
+            Err(error) => {
+                tracing::warn!(%error, "no se pudo arrancar el proxy local");
+                self.fail(server_start_message(&error));
+            }
         }
     }
 
@@ -410,9 +415,7 @@ impl AppCore {
                 }
                 Err(error) => {
                     tracing::warn!(%error, "no se pudo restaurar el proxy del sistema");
-                    self.status =
-                        format!("Proxy detenido, pero no se pudo restaurar el sistema: {error}");
-                    self.status_is_error = true;
+                    self.fail(guidance::system_proxy_restore_failed());
                     return;
                 }
             }
@@ -485,7 +488,7 @@ impl AppCore {
             }
         };
         if !on_upr {
-            return self.fail("No pareces estar en la red de la UPR (10.2.x.x).".to_string());
+            return self.fail(guidance::not_on_upr_network());
         }
 
         let config = match self.config() {
@@ -505,8 +508,7 @@ impl AppCore {
     /// Guarda las credenciales del portal en el llavero del sistema.
     pub fn save_credentials(&mut self) {
         if self.user.trim().is_empty() || self.password.is_empty() {
-            return self
-                .fail("Escribe el usuario y la contraseña antes de guardarlos.".to_string());
+            return self.fail(guidance::credentials_not_entered());
         }
 
         let credentials = Credentials::new(self.user.trim(), self.password.clone());
@@ -540,9 +542,8 @@ impl AppCore {
                 self.status_is_error = false;
             }
             Err(error) => {
-                self.fail(format!(
-                    "No se pudo cambiar el arranque automático: {error}"
-                ));
+                tracing::warn!(%error, "no se pudo cambiar el arranque automático");
+                self.fail(guidance::autostart_failed());
             }
         }
     }
@@ -642,11 +643,8 @@ impl AppCore {
             return true;
         }
         let Some(path) = update::lock_path() else {
-            self.update.fail_action(
-                "No se pudo preparar la actualización: falta el directorio de configuración."
-                    .to_string(),
-                false,
-            );
+            self.update
+                .fail_action(guidance::update_prepare_failed(), false);
             return false;
         };
         match UpdateLock::acquire(&path) {
@@ -655,10 +653,9 @@ impl AppCore {
                 true
             }
             Err(error) => {
-                self.update.fail_action(
-                    format!("No se pudo iniciar la actualización: {error}"),
-                    true,
-                );
+                tracing::warn!(%error, "no se pudo bloquear la actualización");
+                self.update
+                    .fail_action(guidance::update_prepare_failed(), true);
                 false
             }
         }
@@ -669,11 +666,8 @@ impl AppCore {
             return;
         }
         let Some(base) = update::updates_dir() else {
-            self.update.fail_action(
-                "No se pudo preparar la actualización: falta el directorio de configuración."
-                    .to_string(),
-                false,
-            );
+            self.update
+                .fail_action(guidance::update_prepare_failed(), false);
             return;
         };
         let cancel = std::sync::Arc::new(AtomicBool::new(false));
@@ -702,11 +696,8 @@ impl AppCore {
             return;
         }
         let Some(base) = update::updates_dir() else {
-            self.update.fail_action(
-                "No se pudo preparar la instalación: falta el directorio de configuración."
-                    .to_string(),
-                false,
-            );
+            self.update
+                .fail_action(guidance::update_prepare_failed(), false);
             return;
         };
         self.update.available = Some(update.clone());
@@ -770,9 +761,7 @@ impl AppCore {
                 Err(error) => {
                     self.update.lock = None;
                     self.update.phase = UpdatePhase::Error;
-                    self.update.status = format!(
-                        "La actualización se instaló, pero no se pudo reiniciar automáticamente: {error}. Abre UPR Proxy de nuevo."
-                    );
+                    self.update.status = guidance::update_restart_failed();
                     self.update.status_error = true;
                     self.update.can_retry = false;
                     tracing::warn!(%error, "no se pudo relanzar la app actualizada");
@@ -782,7 +771,7 @@ impl AppCore {
                 upr_proxy_update::clear_pending(&marker_path);
                 self.update.lock = None;
                 self.update.phase = UpdatePhase::Error;
-                self.update.status = format!("No se pudo instalar la actualización: {error}");
+                self.update.status = guidance::update_install_failed();
                 self.update.status_error = true;
                 self.update.can_retry = true;
                 tracing::warn!(%error, "falló la instalación de la actualización");
@@ -816,15 +805,10 @@ impl AppCore {
             .as_ref()
             .is_some_and(|capture| !capture.is_alive())
         {
+            let proxy_addr = self.server.as_ref().map(RunningServer::local_addr);
             self.transparent = None;
             TRANSPARENT_ACTIVE.store(false, Ordering::SeqCst);
-            self.status = match &self.server {
-                Some(server) => format!(
-                    "Escuchando en http://{}. La captura transparente se detuvo inesperadamente.",
-                    server.local_addr()
-                ),
-                None => "La captura transparente se detuvo inesperadamente.".to_string(),
-            };
+            self.status = guidance::capture_stopped(proxy_addr);
             self.status_is_error = true;
             tracing::warn!("la captura transparente se detuvo inesperadamente");
         }
@@ -873,7 +857,7 @@ impl AppCore {
                 Message::Saved(Err(error)) => {
                     self.busy = None;
                     tracing::warn!(%error, "no se pudieron guardar las credenciales");
-                    self.status = format!("No se pudieron guardar las credenciales: {error}");
+                    self.status = guidance::credentials_save_failed();
                     self.status_is_error = true;
                 }
                 Message::Signal => {
@@ -920,6 +904,21 @@ impl AppCore {
         } else {
             Tone::Idle
         }
+    }
+}
+
+fn server_start_message(error: &ServerError) -> String {
+    match error {
+        ServerError::Bind { addr, source } => match source.kind() {
+            io::ErrorKind::AddrInUse => guidance::local_port_in_use(addr.port()),
+            io::ErrorKind::PermissionDenied => guidance::local_proxy_blocked(),
+            _ => guidance::local_proxy_start_failed(),
+        },
+        ServerError::TransparentBind { port, source } => match source.kind() {
+            io::ErrorKind::AddrInUse => guidance::transparent_port_in_use(*port),
+            io::ErrorKind::PermissionDenied => guidance::local_proxy_blocked(),
+            _ => guidance::capture_failed(),
+        },
     }
 }
 

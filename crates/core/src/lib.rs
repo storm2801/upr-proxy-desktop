@@ -7,6 +7,7 @@
 pub mod autostart;
 pub mod config;
 pub mod creds;
+pub mod guidance;
 pub mod network;
 pub mod portal;
 pub mod prefs;

@@ -6,7 +6,7 @@ use clap::Parser;
 use tracing_subscriber::EnvFilter;
 use upr_proxy_core::{
     Config, Credentials, DEFAULT_UPSTREAM_HOST, DEFAULT_UPSTREAM_PORT, FALLBACK_HOST, ProbeStatus,
-    ProxyServer, autostart, creds, network, portal, probe,
+    ProxyServer, autostart, creds, guidance, network, portal, probe,
 };
 
 /// Códigos de salida.
@@ -208,7 +208,7 @@ async fn main() -> ExitCode {
         match network::is_on_upr_network() {
             Ok(true) => {}
             Ok(false) => {
-                eprintln!("No pareces estar en la red de la UPR (10.2.x.x).");
+                eprintln!("{}", guidance::not_on_upr_network());
                 return ExitCode::from(EXIT_UNREACHABLE);
             }
             Err(error) => eprintln!("No se pudo comprobar la red local: {error}"),

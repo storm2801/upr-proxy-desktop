@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 
 use slint::{CloseRequestResponse, ComponentHandle, ModelRc, SharedString, VecModel};
 use upr_proxy_app::{AppCore, CoreOptions};
+use upr_proxy_core::guidance;
 
 mod logging;
 
@@ -425,7 +426,8 @@ fn main() -> Result<(), slint::PlatformError> {
         let sync_all = sync_all.clone();
         window.on_open_intranet(move || {
             if let Err(error) = open_url(INTRANET_URL) {
-                core.borrow_mut().fail(error);
+                tracing::warn!(%error, "no se pudo abrir la intranet");
+                core.borrow_mut().fail(guidance::browser_failed());
             }
             sync_all();
         });

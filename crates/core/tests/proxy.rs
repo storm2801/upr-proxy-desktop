@@ -511,13 +511,15 @@ async fn probe_reports_rejected_when_all_targets_return_503() {
         result.message
     );
     assert!(
-        result.message.contains("example.com:443"),
+        !result.message.contains("example.com:443"),
         "{}",
         result.message
     );
+    assert!(!result.message.contains("503"), "{}", result.message);
     assert!(
-        result.message.contains("503 Service Unavailable"),
+        result.message.contains("proxy configurado"),
         "{}",
         result.message
     );
+    assert!(result.message.contains("1. "), "{}", result.message);
 }

@@ -11,6 +11,7 @@ use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use upr_proxy_core::guidance;
 use upr_proxy_update::{
     AvailableUpdate, InstallTarget, UpdateCheck, UpdateClient, UpdateError, UpdateLock, Version,
     clear_pending, read_pending,
@@ -115,10 +116,8 @@ impl UpdateState {
                 // El aviso de diagnóstico se muestra una sola vez: el marcador
                 // ya cumplió su función y un reintento posterior lo reescribe.
                 clear_pending(&marker);
-                let message = format!(
-                    "La actualización a la versión {} no se completó. Sigues en la versión {}.",
-                    pending.to, current
-                );
+                let message =
+                    guidance::update_not_completed(&pending.to.to_string(), &current.to_string());
                 tracing::warn!(
                     desde = %pending.from,
                     hacia = %pending.to,
@@ -218,8 +217,7 @@ impl UpdateState {
             Err(error) => {
                 tracing::warn!(%error, "no se pudo comprobar si hay actualizaciones");
                 if treat_as_manual {
-                    self.about_status =
-                        format!("No se pudo comprobar si hay actualizaciones: {error}");
+                    self.about_status = guidance::update_check_failed();
                     self.about_error = true;
                 }
             }
@@ -295,7 +293,7 @@ impl UpdateState {
                 tracing::warn!(%other, "falló la descarga de la actualización");
                 self.downloaded_archive = None;
                 self.phase = UpdatePhase::Error;
-                self.status = format!("No se pudo descargar la actualización: {other}");
+                self.status = guidance::update_download_failed();
                 self.status_error = true;
                 self.can_retry = true;
             }
@@ -729,7 +727,8 @@ mod tests {
         assert_eq!(state.phase, UpdatePhase::Error);
         assert!(state.can_retry);
         assert!(state.status_error);
-        assert!(state.status.contains("SHA-256"));
+        assert!(!state.status.contains("SHA-256"));
+        assert!(state.status.contains("1. "));
         assert_eq!(state.primary_label(), "Reintentar");
 
         state.fail_action("sin permisos".to_string(), false);
@@ -756,7 +755,8 @@ mod tests {
         state.on_check_done(true, Err(UpdateError::Http(503)));
         assert!(!state.checking);
         assert!(state.about_error);
-        assert!(state.about_status.contains("HTTP 503"));
+        assert!(!state.about_status.contains("HTTP 503"));
+        assert!(state.about_status.contains("1. "));
 
         let mut automatic = UpdateState::empty();
         automatic.checking = true;

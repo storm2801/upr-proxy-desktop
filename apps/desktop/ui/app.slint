@@ -1512,7 +1512,9 @@ export component AppWindow inherits Window {
                                 : Theme.text-soft;
                             font-size: 11.8px;
                             font-weight: 400;
-                            horizontal-alignment: TextHorizontalAlignment.center;
+                            horizontal-alignment: UiState.status-error
+                                ? TextHorizontalAlignment.left
+                                : TextHorizontalAlignment.center;
                             wrap: word-wrap;
                             animate color { duration: 460ms; easing: ease-in-out; }
                         }
