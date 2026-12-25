@@ -499,6 +499,118 @@ pub fn update_not_completed(pending: &str, current: &str) -> String {
     )
 }
 
+/// Ya hay otra instancia de la app con el control de la red.
+pub fn another_instance_running() -> String {
+    with_steps(
+        "UPR Proxy ya está abierto en otra ventana.",
+        &[
+            "Usa la ventana que ya está abierta (mira también la bandeja del sistema).",
+            "Si no la encuentras, ciérrala desde el administrador de tareas o el monitor de actividad.",
+            "Vuelve a intentarlo.",
+        ],
+    )
+}
+
+/// Se restauró la red tras un cierre inesperado de la app.
+pub fn recovered_after_crash() -> String {
+    with_steps(
+        "Se recuperó la configuración de red tras un cierre inesperado de UPR Proxy.",
+        &[
+            "El proxy del sistema y la captura de tráfico, si estaban activos, volvieron a su estado anterior.",
+            "Pulsa «Conectar» para volver a usar la app.",
+        ],
+    )
+}
+
+/// Quedó algo pendiente de restaurar tras un cierre inesperado.
+pub fn recovery_incomplete() -> String {
+    with_steps(
+        "UPR Proxy no pudo terminar de restaurar la red tras un cierre inesperado.",
+        &[
+            "Revisa que el proxy del sistema no apunte a 127.0.0.1:8081 en los ajustes de red.",
+            "Si usas Linux, acepta el aviso de permisos la próxima vez que abras la app.",
+            "Reinicia el equipo si la red sigue sin funcionar y vuelve a abrir UPR Proxy.",
+        ],
+    )
+}
+
+/// El diario de recuperación estaba corrupto y se apartó.
+pub fn recovery_journal_corrupt() -> String {
+    with_steps(
+        "El registro de recuperación de UPR Proxy estaba dañado y se apartó.",
+        &[
+            "Si la red funciona con normalidad, pulsa «Conectar».",
+            "Si el proxy del sistema sigue apuntando a 127.0.0.1:8081, desactívalo en los ajustes de red.",
+            "Vuelve a abrir UPR Proxy si necesitas repetir la recuperación.",
+        ],
+    )
+}
+
+/// No se pudo guardar el diario de recuperación en la carpeta de configuración.
+pub fn recovery_storage_failed() -> String {
+    with_steps(
+        "No se pudo guardar la copia de seguridad de la red de UPR Proxy.",
+        &[
+            "Revisa que la carpeta de configuración tenga espacio libre y permisos de escritura.",
+            "Cierra UPR Proxy y vuelve a abrirlo.",
+            "Si sigue fallando, no uses el proxy del sistema ni la captura de tráfico.",
+        ],
+    )
+}
+
+/// El supervisor perdió el proxy de la UPR y volverá a probar más tarde.
+pub fn supervisor_proxy_failed(detail: &str, retry_secs: u64) -> String {
+    format!(
+        "{detail}\n\nUPR Proxy seguirá comprobando la conexión y reintentará automáticamente en {retry_secs} segundos. Si cambiaste de red, pulsa «Desconectar» y luego «Conectar»."
+    )
+}
+
+/// La captura transparente se cayó y se reintentará con espera creciente.
+pub fn supervisor_capture_failed(retry_secs: u64) -> String {
+    with_steps(
+        "La captura de tráfico de todas las apps no está activa.",
+        &[
+            "Acepta el aviso de permisos del sistema si aparece.",
+            "La aplicación volverá a intentarlo automáticamente en unos segundos.",
+            "Si no quieres capturar todas las apps, desactiva esa opción en Ajustes.",
+        ],
+    )
+    .replace("unos segundos", &format!("{retry_secs} segundos"))
+}
+
+/// El proxy del sistema dejó de apuntar al proxy local y se reintentará.
+pub fn supervisor_system_proxy_failed(retry_secs: u64) -> String {
+    with_steps(
+        "El proxy del sistema no apunta al proxy local de UPR Proxy.",
+        &[
+            "Revisa que la VPN o el antivirus no bloqueen los cambios de red.",
+            "Comprueba que la opción «Usar proxy del sistema» siga activa en Ajustes.",
+            &format!(
+                "La aplicación volverá a intentarlo automáticamente en {retry_secs} segundos."
+            ),
+        ],
+    )
+}
+
+/// El proxy local se detuvo de golpe y se está reiniciando.
+pub fn supervisor_local_restarting(retry_secs: u64) -> String {
+    with_steps(
+        "El proxy local se detuvo inesperadamente.",
+        &[
+            "Se restauró el proxy del sistema para no dejar el equipo sin red.",
+            &format!(
+                "La aplicación volverá a iniciar el proxy automáticamente en {retry_secs} segundos."
+            ),
+            "Si no se recupera, pulsa «Desconectar» y luego «Conectar».",
+        ],
+    )
+}
+
+/// El supervisor comprobó que la conexión volvió a estar bien.
+pub fn supervisor_restored(local_addr: std::net::SocketAddr) -> String {
+    format!("Conexión verificada de nuevo. Escuchando en http://{local_addr}.")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -563,6 +675,18 @@ mod tests {
             update_install_failed(),
             update_restart_failed(),
             update_not_completed("2.0.0", "1.1.0"),
+            another_instance_running(),
+            recovered_after_crash(),
+            recovery_incomplete(),
+            recovery_journal_corrupt(),
+            recovery_storage_failed(),
+            supervisor_proxy_failed(
+                "Sin respuesta.\n\n1. Revisa la red.\n2. Vuelve a intentarlo.",
+                10,
+            ),
+            supervisor_capture_failed(15),
+            supervisor_system_proxy_failed(10),
+            supervisor_local_restarting(5),
         ];
 
         for alert in &alerts {

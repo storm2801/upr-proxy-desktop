@@ -228,6 +228,30 @@ upr-proxy-cli --autostart on
 upr-proxy-cli --autostart off
 ```
 
+### Recuperación y conexión estable
+
+Antes de cambiar el proxy del sistema o activar la captura transparente, la
+app guarda en `recovery.json` (dentro de su carpeta de configuración) una
+instantánea de los ajustes de red anteriores. Ese diario no contiene usuario,
+contraseña ni tokens.
+
+- Si la app se cierra de golpe (`kill -9`, corte de luz, reinicio) o se
+  suspende el equipo, al volver a abrirla se limpian las reglas de captura
+  huérfanas y se restaura el proxy del sistema que había antes. Si la
+  restauración falla, el diario se conserva y se reintenta en el siguiente
+  arranque, con un aviso claro.
+- Solo puede haber una instancia activa. Una segunda ventana no restaura el
+  diario ni toca la red y muestra un aviso.
+- Mientras está conectada, la app comprueba cada 20 segundos el proxy de la
+  UPR, la captura transparente y el proxy del sistema. Al cambiar de WiFi o
+  cable, al reanudar tras una suspensión o si el proxy local se cae, revalida
+  y reintenta con esperas crecientes. El detalle técnico queda en el registro
+  y en el diagnóstico exportado; la tarjeta muestra un aviso comprensible y
+  el siguiente paso.
+- Si el proxy local se reinicia solo, se restaura primero la red y se vuelve a
+  activar el proxy del sistema y la captura cuando el nuevo proxy local está
+  listo.
+
 ## Captura transparente
 
 Intercepta el tráfico de todas las apps sin configurar cada una. **No es una
@@ -374,7 +398,9 @@ Opciones principales:
 - **Red segura:** el cliente upstream no usa el proxy del sistema y el servidor
   local rechaza destinos hacia sí mismo.
 - **Restauración garantizada** del proxy del sistema al desconectar, salir o
-  ante un pánico.
+  ante un pánico. `recovery.json` solo guarda ajustes de red no secretos
+  (servidores, puertos, exclusiones y estados), se escribe de forma atómica con
+  permisos `0600` en Unix y se conserva hasta que la restauración tiene éxito.
 - `prefs.json` solo guarda opciones de red y UI en el directorio de
   configuración del usuario.
 

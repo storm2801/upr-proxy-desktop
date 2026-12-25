@@ -443,6 +443,11 @@ impl RunningServer {
         }
     }
 
+    /// ¿Siguen vivos todos los bucles que aceptan conexiones?
+    pub fn is_alive(&self) -> bool {
+        !self.joins.is_empty() && self.joins.iter().all(|join| !join.is_finished())
+    }
+
     /// Detiene el proxy y espera a que los bucles y las conexiones terminen.
     pub async fn shutdown(mut self) {
         for tx in self.shutdowns.drain(..) {
