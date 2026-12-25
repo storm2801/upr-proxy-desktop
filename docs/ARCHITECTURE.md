@@ -40,10 +40,11 @@ directas al proxy (con `Proxy-Authorization`), porque Squid suele rechazar
 | `crates/core::creds` | listo | Llavero del sistema (`keyring`) |
 | `crates/core::portal` | listo | Auto-login del portal cautivo |
 | `crates/core::probe` | listo | Diagnóstico de conectividad |
-| `crates/core::network` | listo | Detección de la red UPR |
-| `crates/core::sysproxy` | listo | Activar/restaurar proxy del SO |
+| `crates/core::network` | listo | Detección de la red UPR y cambios de interfaz |
+| `crates/core::sysproxy` | listo | Instantánea, activación, restauración y comprobación del proxy del SO |
+| `crates/core::recovery` | listo | Diario `recovery.json`, bloqueo de instancia y recuperación tras cierre inesperado |
 | `crates/core::autostart` | listo | Arranque automático del sistema |
-| `crates/app` | listo | Estado, preferencias y tareas en segundo plano sin UI |
+| `crates/app` | listo | Estado, preferencias, supervisor y tareas en segundo plano sin UI |
 | `apps/cli` | listo | Modo sin interfaz |
 | `apps/desktop` | listo | Interfaz Slint, bandeja, estado y métricas |
 
@@ -63,6 +64,24 @@ conexión HTTP que respete esa configuración vuelve al propio proxy. El cliente
 del upstream usa sockets TCP directos (`tokio::net::TcpStream`) y no consulta
 `HTTP_PROXY`. El servidor además rechaza destinos que apunten a su propia
 dirección.
+
+### Diario de recuperación y supervisor
+
+Antes de tocar el proxy del sistema o la captura transparente se escribe el
+diario `recovery.json` (instantánea no secreta, escritura atómica y permisos
+`0600`). Al arrancar, con el bloqueo de instancia ya tomado, se limpian primero
+las reglas de captura huérfanas y se restaura la instantánea del proxy; el
+diario solo se borra si todo tuvo éxito. El enganche de pánico y el `Drop` del
+núcleo repiten la restauración como último seguro.
+
+El supervisor de `crates/app/src/supervisor.rs` es estado puro: tick de 20 s,
+detección de suspensión por hueco monotónico o salto del reloj de pared,
+huella de interfaces IPv4 para detectar cambios de WiFi/cable y esperas
+crecientes (5–120 s para el upstream y el proxy local, 15–300 s para la
+captura, 10–120 s para el proxy del sistema). Los sondeos al upstream son
+asíncronos, con una sola comprobación en vuelo y una generación de conexión
+para descartar resultados viejos. La UI solo refleja mensajes de
+`crates/core/src/guidance.rs`; el detalle técnico queda en `tracing`.
 
 ### Verificación previa y errores tipados, nunca un falso conectado
 

@@ -52,5 +52,20 @@ Entran en alcance, entre otros:
 - La auditoría de llamadas de registro está cubierta por pruebas del redactor
   en `crates/core/src/redact.rs` y no debe registrar credenciales en claro.
 
+## Diario de recuperación
+
+- `recovery.json`, en la carpeta de configuración del usuario, guarda solo
+  ajustes de red no secretos: instantánea del proxy del sistema anterior y una
+  marca de captura transparente activa. Nunca guarda usuario, contraseña,
+  tokens ni credenciales del portal.
+- Se escribe de forma atómica y con permisos `0600` en Unix. Si está corrupto,
+  se aparta como `recovery.json.bad` y se avisa en lugar de bloquear el
+  arranque.
+- `app.lock` impide que una segunda instancia recupere el diario o cambie la
+  red de la primera.
+- El diario se borra solo cuando la restauración del proxy del sistema y la
+  limpieza de captura tuvieron éxito; si algo falla, se conserva para
+  reintentar en el siguiente arranque.
+
 La app Android y su APK se reportan en el repositorio
 [`storm2801/upr-proxy`](https://github.com/storm2801/upr-proxy).

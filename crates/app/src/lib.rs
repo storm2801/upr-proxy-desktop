@@ -4,49 +4,86 @@
 //! plano sin depender de ninguna interfaz. La UI solo lee el estado y llama a
 //! los comandos públicos; los resultados asíncronos llegan con [`AppCore::poll`].
 
+use std::fs::File;
 use std::io;
+use std::net::SocketAddr;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
-use std::time::Duration;
+use std::time::{Duration, Instant, SystemTime};
 
+use upr_proxy_core::recovery::{self, RecoveryJournal, RecoveryReport};
 use upr_proxy_core::{
     Config, Credentials, DEFAULT_LISTEN_PORT, PortalOutcome, Prefs, ProbeResult, ProbeStatus,
-    ProxyServer, ProxyStats, RunningServer, ServerError, autostart, creds, guidance, network,
-    portal, probe, sysproxy, transparent,
+    ProxyServer, ProxyStats, RunningServer, ServerError, SystemProxySnapshot, autostart, creds,
+    guidance, network, portal, probe, sysproxy, transparent,
 };
 use upr_proxy_update::{
     AvailableUpdate, InstallResult, InstallTarget, UpdateCheck, UpdateError, UpdateLock,
 };
 
 pub mod diagnostics;
+mod supervisor;
 mod update;
 pub use update::{UpdatePhase, UpdateState};
 
-/// Recuerda si el proxy del sistema quedó puesto por nosotros.
-static SYSTEM_PROXY_ACTIVE: AtomicBool = AtomicBool::new(false);
-/// Recuerda si la captura transparente de Linux quedó activa.
-static TRANSPARENT_ACTIVE: AtomicBool = AtomicBool::new(false);
+use supervisor::TICK_INTERVAL;
 
-fn set_system_proxy_active(active: bool) {
-    SYSTEM_PROXY_ACTIVE.store(active, Ordering::SeqCst);
-}
-
-/// Restaura el proxy del sistema si todavía estaba activo.
+/// Restaura el proxy del sistema desde el diario de recuperación.
 ///
-/// Se usa al salir y en el enganche de pánico: si la app muere de golpe, el
-/// equipo no puede quedarse apuntando a un proxy que ya no existe.
+/// Se usa en el enganche de pánico: si la app muere de golpe, el equipo no
+/// puede quedarse apuntando a un proxy que ya no existe.
 pub fn restore_system_proxy() {
-    if SYSTEM_PROXY_ACTIVE.swap(false, Ordering::SeqCst) {
-        let _ = sysproxy::disable();
+    let Some(path) = recovery::journal_path() else {
+        return;
+    };
+    let Ok(Some(mut journal)) = recovery::load_from(&path) else {
+        return;
+    };
+    let Some(snapshot) = journal.system_proxy.take() else {
+        return;
+    };
+    match sysproxy::restore(&snapshot) {
+        Ok(()) => {
+            if let Err(error) = recovery::persist(&path, &mut journal) {
+                tracing::warn!(
+                    %error,
+                    "no se pudo actualizar el diario tras restaurar el proxy del sistema"
+                );
+            }
+        }
+        Err(error) => {
+            tracing::warn!(%error, "no se pudo restaurar el proxy del sistema");
+        }
     }
 }
 
-/// Restaura las reglas de captura transparente si quedaron activas.
+/// Limpia las reglas de captura transparente pendientes del diario.
 ///
-/// Se usa al salir y en el enganche de pánico de la interfaz.
+/// Se usa en el enganche de pánico de la interfaz.
 pub fn cleanup_transparent_tls() {
-    if TRANSPARENT_ACTIVE.swap(false, Ordering::SeqCst) {
-        transparent::cleanup_sync();
+    let Some(path) = recovery::journal_path() else {
+        return;
+    };
+    let Ok(Some(mut journal)) = recovery::load_from(&path) else {
+        return;
+    };
+    if !journal.transparent_capture {
+        return;
+    }
+    match transparent::cleanup_orphans() {
+        Ok(()) => {
+            journal.transparent_capture = false;
+            if let Err(error) = recovery::persist(&path, &mut journal) {
+                tracing::warn!(
+                    %error,
+                    "no se pudo actualizar el diario tras limpiar la captura transparente"
+                );
+            }
+        }
+        Err(error) => {
+            tracing::warn!(%error, "no se pudieron limpiar las reglas de captura transparente");
+        }
     }
 }
 
@@ -91,9 +128,94 @@ pub struct CoreOptions {
     pub skip_prefs_save: bool,
 }
 
+/// Fallo al activar una integración con el sistema.
+enum IntegrationError {
+    /// No se pudo guardar el diario de recuperación; no se tocó la red.
+    Journal(String),
+    /// La herramienta del sistema falló.
+    Action(String),
+}
+
+impl IntegrationError {
+    fn detail(&self) -> &str {
+        match self {
+            Self::Journal(detail) | Self::Action(detail) => detail,
+        }
+    }
+}
+
+/// Resultado de activar la captura transparente y el proxy del sistema.
+#[derive(Debug, Default)]
+struct IntegrationOutcome {
+    capture_error: Option<String>,
+    system_error: Option<String>,
+}
+
+impl IntegrationOutcome {
+    fn has_failures(&self) -> bool {
+        self.capture_error.is_some() || self.system_error.is_some()
+    }
+
+    fn failure_message(&self) -> Option<String> {
+        if !self.has_failures() {
+            return None;
+        }
+        let mut parts = Vec::new();
+        if let Some(message) = &self.system_error {
+            parts.push(message.as_str());
+        }
+        if let Some(message) = &self.capture_error {
+            parts.push(message.as_str());
+        }
+        Some(parts.join("\n\n"))
+    }
+}
+
+fn load_journal_file() -> RecoveryJournal {
+    recovery::journal_path()
+        .and_then(|path| match recovery::load_from(&path) {
+            Ok(journal) => journal,
+            Err(error) => {
+                tracing::warn!(%error, "no se pudo leer el diario de recuperación");
+                None
+            }
+        })
+        .unwrap_or_default()
+}
+
+fn recovery_failure_message(report: &RecoveryReport) -> Option<String> {
+    if report.corrupt {
+        Some(guidance::recovery_journal_corrupt())
+    } else if report.has_failures() {
+        Some(guidance::recovery_incomplete())
+    } else {
+        None
+    }
+}
+
+fn recovery_startup_status(report: &RecoveryReport) -> Option<(String, bool)> {
+    if report.corrupt {
+        Some((guidance::recovery_journal_corrupt(), true))
+    } else if report.has_failures() {
+        Some((guidance::recovery_incomplete(), true))
+    } else if report.fully_recovered() {
+        Some((guidance::recovered_after_crash(), false))
+    } else {
+        None
+    }
+}
+
 enum Message {
     /// Resultado del preflight antes de activar el proxy local.
-    Preflight(Result<Config, String>),
+    Preflight {
+        attempt: u64,
+        result: Result<Config, String>,
+    },
+    /// Resultado del sondeo periódico del proxy de la UPR.
+    SupervisorProbe {
+        generation: u64,
+        result: ProbeResult,
+    },
     Probe(ProbeResult),
     Portal(PortalOutcome),
     Saved(Result<(), String>),
@@ -131,6 +253,18 @@ pub struct AppCore {
     pub upstream_port: String,
     server: Option<RunningServer>,
     transparent: Option<transparent::TransparentProxy>,
+    /// Copia persistente del estado de la red antes de cambiarla.
+    journal_path: Option<PathBuf>,
+    journal: RecoveryJournal,
+    /// Bloqueo exclusivo de instancia; se mantiene mientras viva la app.
+    instance_lock: Option<File>,
+    connection_generation: u64,
+    connect_attempt: u64,
+    active_config: Option<Config>,
+    capture_requested: bool,
+    system_proxy_requested: bool,
+    local_restart_pending: bool,
+    supervisor: supervisor::Supervisor,
     pub stats: ProxyStats,
     pub use_system_proxy: bool,
     pub transparent_proxy: bool,
@@ -170,12 +304,52 @@ impl AppCore {
         );
         tracing::info!(version = env!("CARGO_PKG_VERSION"), "aplicación iniciada");
 
+        let (instance_lock, journal, initial_status, initial_error) =
+            match recovery::acquire_instance_lock() {
+                Ok(Some(lock)) => {
+                    let report = recovery::recover_pending();
+                    let journal = load_journal_file();
+                    match recovery_startup_status(&report) {
+                        Some((status, is_error)) => {
+                            if is_error {
+                                tracing::warn!(estado = %status, "recuperación de red incompleta al iniciar");
+                            } else {
+                                tracing::info!("recuperación de red completada al iniciar");
+                            }
+                            (Some(lock), journal, status, is_error)
+                        }
+                        None => (
+                            Some(lock),
+                            journal,
+                            "Pulsa Conectar para empezar.".to_string(),
+                            false,
+                        ),
+                    }
+                }
+                Ok(None) => (
+                    None,
+                    RecoveryJournal::default(),
+                    guidance::another_instance_running(),
+                    true,
+                ),
+                Err(error) => {
+                    tracing::warn!(%error, "no se pudo bloquear la instancia");
+                    (
+                        None,
+                        RecoveryJournal::default(),
+                        guidance::recovery_storage_failed(),
+                        true,
+                    )
+                }
+            };
+
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .enable_all()
             .build()
             .expect("no se pudo crear el runtime de tokio");
 
         watch_signals(&runtime, tx.clone());
+        let now = Instant::now();
 
         Self {
             runtime,
@@ -188,14 +362,24 @@ impl AppCore {
             upstream_port: prefs.upstream_port.to_string(),
             server: None,
             transparent: None,
+            journal_path: recovery::journal_path(),
+            journal,
+            instance_lock,
+            connection_generation: 0,
+            connect_attempt: 0,
+            active_config: None,
+            capture_requested: false,
+            system_proxy_requested: false,
+            local_restart_pending: false,
+            supervisor: supervisor::Supervisor::new(now, SystemTime::now()),
             stats: ProxyStats::default(),
             use_system_proxy: prefs.use_system_proxy,
             transparent_proxy: prefs.transparent_proxy,
             portal_on_start: prefs.portal_on_start,
             system_proxy_on: false,
             busy: None,
-            status: "Pulsa Conectar para empezar.".to_string(),
-            status_is_error: false,
+            status: initial_status,
+            status_is_error: initial_error,
             autostart: autostart::is_enabled().unwrap_or(false),
             close_to_tray: prefs.close_to_tray,
             light_mode: prefs.light_mode,
@@ -245,8 +429,75 @@ impl AppCore {
         })
     }
 
+    /// Toma el bloqueo de instancia si aún no se tiene; una segunda ventana no
+    /// puede restaurar el diario ni tocar la red de la primera.
+    fn ensure_instance_lock(&mut self) -> bool {
+        if self.instance_lock.is_some() {
+            return true;
+        }
+        match recovery::acquire_instance_lock() {
+            Ok(Some(lock)) => {
+                self.instance_lock = Some(lock);
+                let report = recovery::recover_pending();
+                self.journal = load_journal_file();
+                if let Some(message) = recovery_failure_message(&report) {
+                    self.fail(message);
+                    return false;
+                }
+                if self.journal.is_empty() {
+                    self.system_proxy_on = false;
+                }
+                tracing::info!("bloqueo de instancia adquirido");
+                true
+            }
+            Ok(None) => {
+                self.fail(guidance::another_instance_running());
+                false
+            }
+            Err(error) => {
+                tracing::warn!(%error, "no se pudo bloquear la instancia");
+                self.fail(guidance::recovery_storage_failed());
+                false
+            }
+        }
+    }
+
+    /// Reintenta la recuperación pendiente antes de conectar.
+    fn try_recover_pending(&mut self) -> Result<(), String> {
+        if self.journal.is_empty() {
+            return Ok(());
+        }
+        let report = recovery::recover_pending();
+        self.journal = load_journal_file();
+        if let Some(message) = recovery_failure_message(&report) {
+            return Err(message);
+        }
+        if !self.journal.is_empty() {
+            return Err(guidance::recovery_incomplete());
+        }
+        self.system_proxy_on = false;
+        Ok(())
+    }
+
     /// Inicia el flujo de conexión: preflight, portal si toca y proxy local.
     pub fn start(&mut self) {
+        if self.server.is_some() {
+            return;
+        }
+        if !self.ensure_instance_lock() {
+            return;
+        }
+        if let Err(message) = self.try_recover_pending() {
+            return self.fail(message);
+        }
+        // Si el proxy local se cayó pero la conexión lógica sigue viva, se
+        // intenta levantar de nuevo en el acto.
+        if self.active_config.is_some() {
+            self.supervisor.local_restart.allow_now();
+            self.attempt_local_restart(Instant::now());
+            return;
+        }
+
         let config = match self.config() {
             Ok(config) => config,
             Err(message) => return self.fail(message),
@@ -268,6 +519,8 @@ impl AppCore {
                 false
             }
         };
+        self.connect_attempt = self.connect_attempt.wrapping_add(1);
+        let attempt = self.connect_attempt;
         self.busy = Some("Verificando el proxy…");
         self.status = "Comprobando el proxy de la UPR…".to_string();
         self.status_is_error = false;
@@ -315,76 +568,230 @@ impl AppCore {
                 }
                 _ => Err(first.message),
             };
-            let _ = tx.send(Message::Preflight(result));
+            let _ = tx.send(Message::Preflight { attempt, result });
         });
     }
 
+    fn persist_journal(&mut self) -> io::Result<()> {
+        let Some(path) = self.journal_path.clone() else {
+            return Err(io::Error::new(
+                io::ErrorKind::NotFound,
+                "no hay carpeta de configuración para el diario de recuperación",
+            ));
+        };
+        recovery::persist(&path, &mut self.journal)
+    }
+
+    fn set_capture_journal(&mut self, active: bool) -> Result<(), String> {
+        if self.journal.transparent_capture == active {
+            return Ok(());
+        }
+        let previous = self.journal.transparent_capture;
+        self.journal.transparent_capture = active;
+        match self.persist_journal() {
+            Ok(()) => Ok(()),
+            Err(error) => {
+                self.journal.transparent_capture = previous;
+                Err(error.to_string())
+            }
+        }
+    }
+
+    fn set_system_proxy_journal(
+        &mut self,
+        snapshot: Option<SystemProxySnapshot>,
+    ) -> Result<(), String> {
+        if self.journal.system_proxy == snapshot {
+            return Ok(());
+        }
+        let previous = self.journal.system_proxy.take();
+        self.journal.system_proxy = snapshot;
+        match self.persist_journal() {
+            Ok(()) => Ok(()),
+            Err(error) => {
+                self.journal.system_proxy = previous;
+                Err(error.to_string())
+            }
+        }
+    }
+
+    /// Persiste la marca de captura y activa la captura transparente.
+    fn attempt_capture(&mut self, config: &Config) -> Result<(), IntegrationError> {
+        self.set_capture_journal(true)
+            .map_err(IntegrationError::Journal)?;
+        match transparent::TransparentProxy::enable(config) {
+            Ok(capture) => {
+                self.transparent = Some(capture);
+                Ok(())
+            }
+            Err(error) => {
+                let message = error.to_string();
+                if matches!(error, transparent::TransparentError::CleanupPending(_)) {
+                    // Las reglas pudieron quedar activas: se conserva la marca
+                    // para que el próximo intento o arranque las limpie.
+                    return Err(IntegrationError::Action(message));
+                }
+                if let Err(clear_error) = self.set_capture_journal(false) {
+                    return Err(IntegrationError::Journal(format!(
+                        "{message}; {clear_error}"
+                    )));
+                }
+                Err(IntegrationError::Action(message))
+            }
+        }
+    }
+
+    /// Toma la instantánea (si aún no hay), la guarda y activa el proxy del
+    /// sistema. Si la activación falla, intenta volver al estado original.
+    fn attempt_system_proxy(&mut self, local_addr: SocketAddr) -> Result<(), IntegrationError> {
+        let snapshot = match self.journal.system_proxy.clone() {
+            Some(snapshot) => snapshot,
+            None => {
+                let snapshot = sysproxy::snapshot().map_err(|error| {
+                    IntegrationError::Action(format!("instantánea del proxy: {error}"))
+                })?;
+                self.set_system_proxy_journal(Some(snapshot.clone()))
+                    .map_err(IntegrationError::Journal)?;
+                snapshot
+            }
+        };
+
+        match sysproxy::enable(local_addr) {
+            Ok(()) => {
+                self.system_proxy_on = true;
+                Ok(())
+            }
+            Err(enable_error) => {
+                let enable_message = enable_error.to_string();
+                match sysproxy::restore(&snapshot) {
+                    Ok(()) => {
+                        self.system_proxy_on = false;
+                        if let Err(clear_error) = self.set_system_proxy_journal(None) {
+                            return Err(IntegrationError::Journal(format!(
+                                "{enable_message}; {clear_error}"
+                            )));
+                        }
+                        Err(IntegrationError::Action(enable_message))
+                    }
+                    Err(restore_error) => {
+                        // El diario conserva la instantánea para reintentar la
+                        // restauración en el próximo arranque o reintento.
+                        Err(IntegrationError::Action(format!(
+                            "{enable_message}; no se pudo restaurar: {restore_error}"
+                        )))
+                    }
+                }
+            }
+        }
+    }
+
+    /// Activa las integraciones solicitadas tras arrancar el proxy local.
+    fn activate_integrations(
+        &mut self,
+        config: &Config,
+        local_addr: SocketAddr,
+        now: Instant,
+        initial: bool,
+    ) -> IntegrationOutcome {
+        let mut outcome = IntegrationOutcome::default();
+
+        if self.capture_requested && self.transparent.is_none() {
+            match self.attempt_capture(config) {
+                Ok(()) => {
+                    tracing::info!("captura transparente activada");
+                    self.supervisor.capture.reset();
+                }
+                Err(error) => {
+                    let delay = self.supervisor.capture.schedule(now);
+                    let message = match &error {
+                        IntegrationError::Journal(_) => guidance::recovery_storage_failed(),
+                        IntegrationError::Action(_) => {
+                            guidance::supervisor_capture_failed(delay.as_secs())
+                        }
+                    };
+                    tracing::warn!(
+                        error = %error.detail(),
+                        retry_secs = delay.as_secs(),
+                        "no se pudo activar la captura transparente"
+                    );
+                    outcome.capture_error = Some(message);
+                }
+            }
+        }
+
+        if self.system_proxy_requested {
+            match self.attempt_system_proxy(local_addr) {
+                Ok(()) => {
+                    tracing::info!(%local_addr, "proxy del sistema activado");
+                    self.supervisor.system_proxy.reset_after(now, TICK_INTERVAL);
+                }
+                Err(error) => {
+                    let delay = self.supervisor.system_proxy.schedule(now);
+                    let message = match &error {
+                        IntegrationError::Journal(_) => guidance::recovery_storage_failed(),
+                        IntegrationError::Action(_) if initial => {
+                            guidance::system_proxy_failed(local_addr)
+                        }
+                        IntegrationError::Action(_) => {
+                            guidance::supervisor_system_proxy_failed(delay.as_secs())
+                        }
+                    };
+                    tracing::warn!(
+                        error = %error.detail(),
+                        %local_addr,
+                        retry_secs = delay.as_secs(),
+                        "no se pudo activar el proxy del sistema"
+                    );
+                    outcome.system_error = Some(message);
+                }
+            }
+        }
+
+        outcome
+    }
+
     fn start_server(&mut self, config: Config) {
-        let capture_config = config.clone();
-        let proxy = ProxyServer::new(config).with_transparent_tls(self.transparent_proxy);
+        let capture_wanted = self.transparent_proxy;
+        let system_wanted = self.use_system_proxy;
+        let proxy = ProxyServer::new(config.clone()).with_transparent_tls(capture_wanted);
         match self.runtime.block_on(proxy.start()) {
             Ok(server) => {
                 let local_addr = server.local_addr();
                 self.stats = server.stats();
                 self.server = Some(server);
+                let now = Instant::now();
+                self.connection_generation = self.connection_generation.wrapping_add(1);
+                self.active_config = Some(config.clone());
+                self.capture_requested = capture_wanted;
+                self.system_proxy_requested = system_wanted;
+                self.system_proxy_on = false;
+                self.local_restart_pending = false;
+                self.supervisor.reset(now, SystemTime::now());
                 tracing::info!(%local_addr, "proxy local iniciado");
 
-                let mut capture_failed = false;
-                if self.transparent_proxy {
-                    match transparent::TransparentProxy::enable(&capture_config) {
-                        Ok(capture) => {
-                            self.transparent = Some(capture);
-                            TRANSPARENT_ACTIVE.store(true, Ordering::SeqCst);
-                            tracing::info!("captura transparente activada");
-                        }
-                        Err(error) => {
-                            capture_failed = true;
-                            tracing::warn!(%error, "no se pudo activar la captura transparente");
-                        }
-                    }
-                }
-                let capture_warning = capture_failed.then(guidance::capture_failed);
-
-                if self.use_system_proxy {
-                    match sysproxy::enable(local_addr) {
-                        Ok(()) => {
-                            set_system_proxy_active(true);
-                            self.system_proxy_on = true;
-                            tracing::info!(%local_addr, "proxy del sistema activado");
-                            let mut message = format!(
-                                "Escuchando en http://{local_addr}. Proxy del sistema activado."
-                            );
-                            if let Some(warning) = &capture_warning {
-                                message.push_str("\n\n");
-                                message.push_str(warning);
-                            }
-                            self.status = message;
-                            self.status_is_error = capture_failed;
-                        }
-                        Err(error) => {
-                            tracing::warn!(%error, %local_addr, "no se pudo activar el proxy del sistema");
-                            let mut message = guidance::system_proxy_failed(local_addr);
-                            if let Some(warning) = &capture_warning {
-                                message.push_str("\n\n");
-                                message.push_str(warning);
-                            }
-                            self.status = message;
-                            self.status_is_error = true;
-                            self.save_prefs();
-                            return;
-                        }
+                let outcome = self.activate_integrations(&config, local_addr, now, true);
+                let base = if system_wanted {
+                    if outcome.system_error.is_some() {
+                        String::new()
+                    } else {
+                        format!("Escuchando en http://{local_addr}. Proxy del sistema activado.")
                     }
                 } else {
                     tracing::info!("proxy del sistema desactivado en las preferencias");
-                    let mut message = format!("Escuchando en http://{local_addr}.");
-                    if let Some(warning) = &capture_warning {
-                        message.push_str("\n\n");
-                        message.push_str(warning);
-                    }
-                    self.status = message;
-                    self.status_is_error = capture_failed;
+                    format!("Escuchando en http://{local_addr}.")
+                };
+                let mut parts = Vec::new();
+                if !base.is_empty() {
+                    parts.push(base);
                 }
-
+                if let Some(failure) = outcome.failure_message() {
+                    parts.push(failure);
+                }
+                self.status = parts.join("\n\n");
+                self.status_is_error = outcome.has_failures();
+                if outcome.has_failures() {
+                    self.supervisor.degraded = true;
+                }
                 self.save_prefs();
             }
             Err(error) => {
@@ -394,36 +801,460 @@ impl AppCore {
         }
     }
 
+    /// Restaura la instantánea del proxy del sistema y olvida el diario si se
+    /// logra. Si falla, el diario conserva la instantánea para reintentar.
+    fn restore_system_proxy_snapshot(&mut self) -> Result<(), String> {
+        if let Some(snapshot) = self.journal.system_proxy.clone() {
+            sysproxy::restore(&snapshot).map_err(|error| error.to_string())?;
+            self.system_proxy_on = false;
+            self.set_system_proxy_journal(None)?;
+            Ok(())
+        } else if self.system_proxy_on {
+            sysproxy::disable().map_err(|error| error.to_string())?;
+            self.system_proxy_on = false;
+            Ok(())
+        } else {
+            Ok(())
+        }
+    }
+
     /// Detiene el proxy local y restaura el proxy del sistema.
     pub fn stop(&mut self) {
         tracing::info!("solicitud de desconexión");
+        self.connect_attempt = self.connect_attempt.wrapping_add(1);
+        self.connection_generation = self.connection_generation.wrapping_add(1);
+        self.supervisor.reset(Instant::now(), SystemTime::now());
+        self.local_restart_pending = false;
+        self.busy = None;
+
+        let mut capture_failed = false;
+        let mut journal_failed = false;
+
         if let Some(mut capture) = self.transparent.take() {
-            capture.disable();
-            TRANSPARENT_ACTIVE.store(false, Ordering::SeqCst);
-            tracing::info!("captura transparente desactivada");
+            match capture.disable_checked() {
+                Ok(()) => {
+                    tracing::info!("captura transparente desactivada");
+                    if let Err(error) = self.set_capture_journal(false) {
+                        tracing::warn!(%error, "no se pudo actualizar el diario tras desactivar la captura");
+                        journal_failed = true;
+                    }
+                }
+                Err(error) => {
+                    capture_failed = true;
+                    tracing::warn!(%error, "no se pudo limpiar la captura transparente");
+                    // Aunque el diario no se pueda escribir, al menos se
+                    // conserva la marca en memoria para reintentar al salir.
+                    self.journal.transparent_capture = true;
+                    if let Err(journal_error) = self.persist_journal() {
+                        tracing::warn!(%journal_error, "no se pudo marcar la captura pendiente en el diario");
+                        journal_failed = true;
+                    }
+                }
+            }
+        } else if self.journal.transparent_capture {
+            match transparent::cleanup_orphans() {
+                Ok(()) => {
+                    tracing::info!("reglas de captura transparente limpiadas");
+                    if let Err(error) = self.set_capture_journal(false) {
+                        tracing::warn!(%error, "no se pudo actualizar el diario tras limpiar la captura");
+                        journal_failed = true;
+                    }
+                }
+                Err(error) => {
+                    capture_failed = true;
+                    tracing::warn!(%error, "no se pudieron limpiar las reglas de captura transparente");
+                }
+            }
         }
+
         if let Some(server) = self.server.take() {
             self.runtime.block_on(server.shutdown());
             self.stats = ProxyStats::default();
         }
 
-        if self.system_proxy_on {
-            match sysproxy::disable() {
-                Ok(()) => {
-                    set_system_proxy_active(false);
-                    self.system_proxy_on = false;
-                    tracing::info!("proxy del sistema restaurado");
-                }
-                Err(error) => {
-                    tracing::warn!(%error, "no se pudo restaurar el proxy del sistema");
-                    self.fail(guidance::system_proxy_restore_failed());
-                    return;
-                }
-            }
+        let mut proxy_failed = false;
+        if let Err(error) = self.restore_system_proxy_snapshot() {
+            proxy_failed = true;
+            tracing::warn!(%error, "no se pudo restaurar el proxy del sistema");
+        }
+
+        self.active_config = None;
+        self.capture_requested = false;
+        self.system_proxy_requested = false;
+
+        if proxy_failed {
+            self.status = guidance::system_proxy_restore_failed();
+            self.status_is_error = true;
+            return;
+        }
+        if capture_failed || journal_failed {
+            self.status = guidance::recovery_incomplete();
+            self.status_is_error = true;
+            return;
         }
 
         self.status = "Detenido.".to_string();
         self.status_is_error = false;
+    }
+
+    fn allow_immediate_checks(&mut self) {
+        self.supervisor.probe.allow_now();
+        if self.capture_requested {
+            self.supervisor.capture.allow_now();
+        }
+        if self.system_proxy_requested {
+            self.supervisor.system_proxy.allow_now();
+        }
+    }
+
+    /// Lanza un sondeo asíncrono del upstream si toca y no hay otro en vuelo.
+    fn poll_upstream(&mut self, now: Instant) {
+        if self.supervisor.probe_in_flight() || !self.supervisor.probe.is_due(now) {
+            return;
+        }
+        let Some(config) = self.active_config.clone() else {
+            return;
+        };
+        let generation = self.connection_generation;
+        self.supervisor.note_probe_started(generation);
+        let tx = self.tx.clone();
+        self.runtime.spawn(async move {
+            let result = probe::check_with(
+                &config.upstream_host,
+                config.upstream_port,
+                config.credentials.as_ref(),
+                probe::PROBE_TIMEOUT,
+            )
+            .await;
+            let _ = tx.send(Message::SupervisorProbe { generation, result });
+        });
+        tracing::debug!(generation, "supervisor: comprobando el proxy de la UPR");
+    }
+
+    fn handle_supervisor_probe(&mut self, generation: u64, result: ProbeResult) {
+        if generation != self.connection_generation
+            || !self.supervisor.probe_matches(generation)
+            || self.active_config.is_none()
+        {
+            tracing::debug!(
+                generation,
+                "supervisor: se ignora resultado de una conexión anterior"
+            );
+            return;
+        }
+        let now = Instant::now();
+        self.supervisor.note_probe_finished(generation);
+        if result.is_ok() {
+            let was_degraded = self.supervisor.degraded || !self.supervisor.upstream_ok;
+            self.supervisor.upstream_ok = true;
+            self.supervisor.probe.reset_after(now, TICK_INTERVAL);
+            tracing::debug!(mensaje = %result.message, "supervisor: el proxy de la UPR responde");
+            if was_degraded {
+                tracing::info!("supervisor: conexión con el proxy de la UPR restablecida");
+                self.maybe_mark_healthy(now);
+            }
+        } else {
+            self.supervisor.upstream_ok = false;
+            self.supervisor.degraded = true;
+            let delay = self.supervisor.probe.schedule(now);
+            tracing::warn!(
+                estado = ?result.status,
+                mensaje = %result.message,
+                retry_secs = delay.as_secs(),
+                "supervisor: el proxy de la UPR no responde"
+            );
+            self.status = guidance::supervisor_proxy_failed(&result.message, delay.as_secs());
+            self.status_is_error = true;
+        }
+    }
+
+    fn supervisor_healthy(&self) -> bool {
+        self.supervisor.all_healthy(
+            self.capture_requested,
+            self.transparent
+                .as_ref()
+                .is_some_and(transparent::TransparentProxy::is_alive),
+            self.system_proxy_requested,
+            self.system_proxy_on,
+        )
+    }
+
+    fn maybe_mark_healthy(&mut self, _now: Instant) {
+        if !self.supervisor.degraded || self.active_config.is_none() {
+            return;
+        }
+        if self.supervisor_healthy() {
+            self.supervisor.degraded = false;
+            if let Some(addr) = self.local_addr() {
+                self.status = guidance::supervisor_restored(addr);
+                self.status_is_error = false;
+                tracing::info!(%addr, "supervisor: conexión restablecida");
+            }
+        }
+    }
+
+    fn poll_capture(&mut self, now: Instant) {
+        if !self.capture_requested || self.transparent.is_some() {
+            return;
+        }
+        if !self.supervisor.capture.is_due(now) {
+            return;
+        }
+        let Some(config) = self.active_config.clone() else {
+            return;
+        };
+        match self.attempt_capture(&config) {
+            Ok(()) => {
+                self.supervisor.capture.reset();
+                tracing::info!("supervisor: captura transparente reactivada");
+                self.maybe_mark_healthy(now);
+            }
+            Err(error) => {
+                let delay = self.supervisor.capture.schedule(now);
+                self.supervisor.degraded = true;
+                tracing::warn!(
+                    error = %error.detail(),
+                    retry_secs = delay.as_secs(),
+                    "supervisor: no se pudo reactivar la captura transparente"
+                );
+                self.status = match &error {
+                    IntegrationError::Journal(_) => guidance::recovery_storage_failed(),
+                    IntegrationError::Action(_) => {
+                        guidance::supervisor_capture_failed(delay.as_secs())
+                    }
+                };
+                self.status_is_error = true;
+            }
+        }
+    }
+
+    fn poll_system_proxy(&mut self, now: Instant) {
+        if !self.system_proxy_requested || !self.supervisor.system_proxy.is_due(now) {
+            return;
+        }
+        let Some(local_addr) = self.local_addr() else {
+            return;
+        };
+
+        if self.system_proxy_on {
+            match sysproxy::points_to(local_addr) {
+                Ok(true) => {
+                    self.supervisor.system_proxy.reset_after(now, TICK_INTERVAL);
+                    self.maybe_mark_healthy(now);
+                    return;
+                }
+                Ok(false) => {
+                    tracing::warn!(
+                        %local_addr,
+                        "supervisor: el proxy del sistema dejó de apuntar al proxy local"
+                    );
+                }
+                Err(error) => {
+                    tracing::warn!(
+                        %error,
+                        %local_addr,
+                        "supervisor: no se pudo comprobar el proxy del sistema"
+                    );
+                }
+            }
+        }
+
+        match self.attempt_system_proxy(local_addr) {
+            Ok(()) => {
+                self.supervisor.system_proxy.reset_after(now, TICK_INTERVAL);
+                tracing::info!(%local_addr, "supervisor: proxy del sistema activado de nuevo");
+                self.maybe_mark_healthy(now);
+            }
+            Err(error) => {
+                let delay = self.supervisor.system_proxy.schedule(now);
+                self.supervisor.degraded = true;
+                tracing::warn!(
+                    error = %error.detail(),
+                    retry_secs = delay.as_secs(),
+                    %local_addr,
+                    "supervisor: no se pudo restablecer el proxy del sistema"
+                );
+                self.status = match &error {
+                    IntegrationError::Journal(_) => guidance::recovery_storage_failed(),
+                    IntegrationError::Action(_) => {
+                        guidance::supervisor_system_proxy_failed(delay.as_secs())
+                    }
+                };
+                self.status_is_error = true;
+            }
+        }
+    }
+
+    fn handle_capture_lost(&mut self, now: Instant) {
+        self.transparent = None;
+        tracing::warn!("la captura transparente se detuvo inesperadamente");
+        if self.capture_requested && self.active_config.is_some() && self.server.is_some() {
+            let delay = self.supervisor.capture.schedule(now);
+            self.supervisor.degraded = true;
+            self.status = guidance::supervisor_capture_failed(delay.as_secs());
+            self.status_is_error = true;
+        } else {
+            let proxy_addr = self.local_addr();
+            self.status = guidance::capture_stopped(proxy_addr);
+            self.status_is_error = true;
+        }
+    }
+
+    /// El proxy local murió: se restaura la red y se programa el reinicio.
+    fn handle_local_failure(&mut self, now: Instant, wall: SystemTime) {
+        tracing::warn!(
+            "el proxy local se detuvo inesperadamente; se restaurará la red y se reintentará"
+        );
+        self.connection_generation = self.connection_generation.wrapping_add(1);
+        self.supervisor.reset(now, wall);
+        self.supervisor.degraded = true;
+        if let Some(server) = self.server.take() {
+            drop(server);
+        }
+        self.stats = ProxyStats::default();
+
+        if let Some(mut capture) = self.transparent.take() {
+            match capture.disable_checked() {
+                Ok(()) => {
+                    tracing::info!("captura transparente desactivada tras fallo del proxy local");
+                    if let Err(error) = self.set_capture_journal(false) {
+                        tracing::warn!(
+                            %error,
+                            "no se pudo actualizar el diario tras limpiar la captura"
+                        );
+                    }
+                }
+                Err(error) => {
+                    tracing::warn!(
+                        %error,
+                        "no se pudo limpiar la captura transparente tras fallo del proxy local"
+                    );
+                    if !self.journal.transparent_capture {
+                        self.journal.transparent_capture = true;
+                        if let Err(journal_error) = self.persist_journal() {
+                            tracing::warn!(
+                                %journal_error,
+                                "no se pudo marcar la captura pendiente en el diario"
+                            );
+                        }
+                    }
+                }
+            }
+        }
+
+        if let Err(error) = self.restore_system_proxy_snapshot() {
+            tracing::warn!(
+                %error,
+                "no se pudo restaurar el proxy del sistema tras fallo del proxy local"
+            );
+        }
+
+        self.local_restart_pending = true;
+        let delay = self.supervisor.local_restart.schedule(now);
+        self.status = guidance::supervisor_local_restarting(delay.as_secs());
+        self.status_is_error = true;
+        self.busy = None;
+    }
+
+    /// Intenta levantar de nuevo el proxy local y reactivar sus integraciones.
+    fn attempt_local_restart(&mut self, now: Instant) {
+        let Some(config) = self.active_config.clone() else {
+            self.local_restart_pending = false;
+            return;
+        };
+        let proxy = ProxyServer::new(config.clone()).with_transparent_tls(self.capture_requested);
+        match self.runtime.block_on(proxy.start()) {
+            Ok(server) => {
+                let local_addr = server.local_addr();
+                self.stats = server.stats();
+                self.server = Some(server);
+                self.local_restart_pending = false;
+                self.connection_generation = self.connection_generation.wrapping_add(1);
+                self.supervisor.local_restart.reset();
+                self.supervisor.probe.allow_now();
+                self.supervisor.force_tick(now);
+                tracing::info!(%local_addr, "proxy local reiniciado por el supervisor");
+
+                let outcome = self.activate_integrations(&config, local_addr, now, false);
+                if let Some(messages) = outcome.failure_message() {
+                    self.supervisor.degraded = true;
+                    self.status_is_error = true;
+                    self.status = messages;
+                } else {
+                    self.supervisor.degraded = false;
+                    self.status_is_error = false;
+                    self.status = guidance::supervisor_restored(local_addr);
+                }
+                self.busy = None;
+            }
+            Err(error) => {
+                let delay = self.supervisor.local_restart.schedule(now);
+                self.supervisor.degraded = true;
+                tracing::warn!(
+                    %error,
+                    retry_secs = delay.as_secs(),
+                    "supervisor: no se pudo reiniciar el proxy local"
+                );
+                self.status = guidance::supervisor_local_restarting(delay.as_secs());
+                self.status_is_error = true;
+                self.busy = None;
+            }
+        }
+    }
+
+    fn poll_supervisor(&mut self, now: Instant, wall: SystemTime) {
+        if self.active_config.is_none() && self.server.is_none() {
+            return;
+        }
+        let resumed = self.supervisor.observe_time(now, wall);
+
+        if self
+            .server
+            .as_ref()
+            .is_some_and(|server| !server.is_alive())
+        {
+            self.handle_local_failure(now, wall);
+            return;
+        }
+
+        if self.local_restart_pending {
+            if resumed {
+                self.supervisor.local_restart.allow_now();
+            }
+            if self.supervisor.local_restart.is_due(now) {
+                self.attempt_local_restart(now);
+            }
+            return;
+        }
+
+        if self.server.is_none() || self.active_config.is_none() {
+            return;
+        }
+
+        if resumed {
+            tracing::info!("equipo reanudado; se revalidará la conexión");
+            self.supervisor.force_tick(now);
+            self.allow_immediate_checks();
+        }
+
+        if self.supervisor.tick_due(now) {
+            match network::snapshot() {
+                Ok(snapshot) => {
+                    if self.supervisor.update_network(snapshot) {
+                        tracing::info!("cambió la red local; se revalidará la conexión");
+                        self.allow_immediate_checks();
+                    }
+                }
+                Err(error) => {
+                    tracing::warn!(%error, "no se pudieron leer las interfaces de red")
+                }
+            }
+        }
+
+        self.poll_upstream(now);
+        self.poll_capture(now);
+        self.poll_system_proxy(now);
+        self.maybe_mark_healthy(now);
     }
 
     /// Alterna entre conectar y desconectar.
@@ -562,7 +1393,11 @@ impl AppCore {
         if let Some(cancel) = &self.update.cancel {
             cancel.store(true, Ordering::SeqCst);
         }
-        if self.is_running() || self.transparent.is_some() {
+        if self.is_running()
+            || self.transparent.is_some()
+            || self.active_config.is_some()
+            || !self.journal.is_empty()
+        {
             self.stop();
         }
         self.save_prefs();
@@ -806,21 +1641,31 @@ impl AppCore {
             .as_ref()
             .is_some_and(|capture| !capture.is_alive())
         {
-            let proxy_addr = self.server.as_ref().map(RunningServer::local_addr);
-            self.transparent = None;
-            TRANSPARENT_ACTIVE.store(false, Ordering::SeqCst);
-            self.status = guidance::capture_stopped(proxy_addr);
-            self.status_is_error = true;
-            tracing::warn!("la captura transparente se detuvo inesperadamente");
+            self.handle_capture_lost(Instant::now());
         }
 
         while let Ok(message) = self.rx.try_recv() {
             match message {
-                Message::Preflight(Ok(config)) => {
-                    self.busy = None;
-                    self.start_server(config);
+                Message::Preflight { attempt, result } => {
+                    if attempt != self.connect_attempt {
+                        tracing::debug!(
+                            attempt,
+                            actual = self.connect_attempt,
+                            "se ignora un preflight de una conexión anterior"
+                        );
+                        continue;
+                    }
+                    match result {
+                        Ok(config) => {
+                            self.busy = None;
+                            self.start_server(config);
+                        }
+                        Err(message) => self.fail(message),
+                    }
                 }
-                Message::Preflight(Err(message)) => self.fail(message),
+                Message::SupervisorProbe { generation, result } => {
+                    self.handle_supervisor_probe(generation, result);
+                }
                 Message::Probe(result) => {
                     self.busy = None;
                     if result.is_ok() {
@@ -885,6 +1730,7 @@ impl AppCore {
                 }
             }
         }
+        self.poll_supervisor(Instant::now(), SystemTime::now());
         self.pending_quit || self.update.exit_requested
     }
 
@@ -931,10 +1777,29 @@ impl Drop for AppCore {
             cancel.store(true, Ordering::SeqCst);
         }
         if let Some(mut capture) = self.transparent.take() {
-            capture.disable();
-            TRANSPARENT_ACTIVE.store(false, Ordering::SeqCst);
+            match capture.disable_checked() {
+                Ok(()) => {
+                    if let Err(error) = self.set_capture_journal(false) {
+                        tracing::warn!(
+                            %error,
+                            "no se pudo actualizar el diario al destruir el núcleo"
+                        );
+                    }
+                }
+                Err(error) => {
+                    tracing::warn!(
+                        %error,
+                        "no se pudo limpiar la captura transparente al destruir el núcleo"
+                    );
+                }
+            }
         }
-        restore_system_proxy();
+        if let Err(error) = self.restore_system_proxy_snapshot() {
+            tracing::warn!(
+                %error,
+                "no se pudo restaurar el proxy del sistema al destruir el núcleo"
+            );
+        }
     }
 }
 
@@ -979,5 +1844,72 @@ async fn wait_for_shutdown_signal() {
     #[cfg(not(unix))]
     {
         let _ = tokio::signal::ctrl_c().await;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn maps_recovery_reports_to_startup_messages() {
+        assert!(recovery_startup_status(&RecoveryReport::default()).is_none());
+        assert!(recovery_failure_message(&RecoveryReport::default()).is_none());
+
+        let corrupt = RecoveryReport {
+            corrupt: true,
+            ..RecoveryReport::default()
+        };
+        assert_eq!(
+            recovery_startup_status(&corrupt),
+            Some((guidance::recovery_journal_corrupt(), true))
+        );
+        assert_eq!(
+            recovery_failure_message(&corrupt).as_deref(),
+            Some(guidance::recovery_journal_corrupt().as_str())
+        );
+
+        let incomplete = RecoveryReport {
+            pending: true,
+            proxy_failed: true,
+            ..RecoveryReport::default()
+        };
+        assert_eq!(
+            recovery_startup_status(&incomplete),
+            Some((guidance::recovery_incomplete(), true))
+        );
+        assert_eq!(
+            recovery_failure_message(&incomplete).as_deref(),
+            Some(guidance::recovery_incomplete().as_str())
+        );
+
+        let recovered = RecoveryReport {
+            pending: true,
+            proxy_restored: true,
+            capture_cleaned: true,
+            ..RecoveryReport::default()
+        };
+        assert_eq!(
+            recovery_startup_status(&recovered),
+            Some((guidance::recovered_after_crash(), false))
+        );
+        assert!(recovery_failure_message(&recovered).is_none());
+    }
+
+    #[test]
+    fn joins_both_integration_failures() {
+        let outcome = IntegrationOutcome {
+            capture_error: Some("captura".to_string()),
+            system_error: Some("proxy".to_string()),
+        };
+        assert!(outcome.has_failures());
+        assert_eq!(
+            outcome.failure_message().as_deref(),
+            Some("proxy\n\ncaptura")
+        );
+
+        let ok = IntegrationOutcome::default();
+        assert!(!ok.has_failures());
+        assert!(ok.failure_message().is_none());
     }
 }

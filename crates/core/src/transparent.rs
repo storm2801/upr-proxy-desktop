@@ -41,6 +41,8 @@ pub enum TransparentError {
     Spawn(#[from] io::Error),
     #[error("no se pudieron aplicar las reglas de captura (revisa pkexec, polkit e iptables): {0}")]
     Rejected(String),
+    #[error("las reglas de captura pudieron quedar activas y no se pudieron limpiar: {0}")]
+    CleanupPending(String),
     #[error("{0}")]
     Capture(String),
 }
@@ -68,8 +70,26 @@ impl TransparentProxy {
             let output = run(&setup_script()).map_err(TransparentError::Spawn)?;
             if !output.status.success() {
                 let detail = String::from_utf8_lossy(&output.stderr).trim().to_string();
-                let _ = run(cleanup_script());
-                return Err(TransparentError::Rejected(detail));
+                return match run(cleanup_script()) {
+                    Ok(cleanup) if cleanup.status.success() => {
+                        Err(TransparentError::Rejected(detail))
+                    }
+                    Ok(cleanup) => {
+                        let cleanup_detail =
+                            String::from_utf8_lossy(&cleanup.stderr).trim().to_string();
+                        Err(TransparentError::CleanupPending(format!(
+                            "{detail}; limpieza: {}",
+                            if cleanup_detail.is_empty() {
+                                format!("código de salida {:?}", cleanup.status.code())
+                            } else {
+                                cleanup_detail
+                            }
+                        )))
+                    }
+                    Err(error) => Err(TransparentError::CleanupPending(format!(
+                        "{detail}; limpieza: {error}"
+                    ))),
+                };
             }
 
             let watchdog = Command::new("pkexec")
@@ -95,24 +115,37 @@ impl TransparentProxy {
         }
     }
 
-    /// Quita las reglas. Idempotente: no falla si ya se fueron.
-    pub fn disable(&mut self) {
+    /// Quita las reglas y avisa si no se pudieron limpiar.
+    pub fn disable_checked(&mut self) -> Result<(), String> {
         #[cfg(target_os = "linux")]
         {
-            // Quitar las cadenas hace que el vigilante termine solo; no se
-            // espera a un proceso root desde el hilo de la interfaz.
-            cleanup_sync();
+            let result = cleanup_orphans();
             if let Some(mut child) = self.watchdog.take() {
-                let _ = child.kill();
+                if result.is_ok() {
+                    // Quitar las cadenas hace que el vigilante termine solo;
+                    // no se espera a un proceso root desde la interfaz.
+                    let _ = child.kill();
+                }
+                // Si la limpieza falló, el vigilante sigue vivo y limpiará
+                // cuando la app termine. En ambos casos se recoge al salir.
                 std::thread::spawn(move || {
                     let _ = child.wait();
                 });
             }
+            result
         }
         #[cfg(any(target_os = "macos", target_os = "windows"))]
-        if let Some(session) = self.session.take() {
-            session.disable();
+        {
+            if let Some(session) = self.session.take() {
+                session.disable();
+            }
+            Ok(())
         }
+    }
+
+    /// Quita las reglas. Idempotente: no falla si ya se fueron.
+    pub fn disable(&mut self) {
+        let _ = self.disable_checked();
     }
 
     /// Sigue activa la captura.
@@ -157,7 +190,34 @@ impl Drop for TransparentProxy {
 pub fn cleanup_sync() {
     #[cfg(target_os = "linux")]
     {
-        let _ = run(cleanup_script());
+        let _ = cleanup_orphans();
+    }
+}
+
+/// Limpia reglas de captura que hayan quedado huérfanas de una ejecución
+/// anterior. En Linux pide permisos con `pkexec`; en macOS y Windows el
+/// vigilante del ayudante ya quitó las rutas, así que no hay nada que hacer.
+pub fn cleanup_orphans() -> Result<(), String> {
+    #[cfg(target_os = "linux")]
+    {
+        let output = run(cleanup_script()).map_err(|error| error.to_string())?;
+        if output.status.success() {
+            Ok(())
+        } else {
+            let detail = String::from_utf8_lossy(&output.stderr).trim().to_string();
+            if detail.is_empty() {
+                Err(format!(
+                    "pkexec terminó con el código {:?}",
+                    output.status.code()
+                ))
+            } else {
+                Err(detail)
+            }
+        }
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        Ok(())
     }
 }
 
