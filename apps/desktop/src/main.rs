@@ -292,7 +292,7 @@ fn main() -> Result<(), slint::PlatformError> {
             let core = core.borrow();
             sync(&window, &tray, &core);
 
-            let lines = logging::snapshot();
+            let lines = core.sanitize_logs(&logging::snapshot());
             if lines.len() != *last_log_len.borrow() {
                 *last_log_len.borrow_mut() = lines.len();
                 log_model.set_vec(
@@ -485,16 +485,46 @@ fn main() -> Result<(), slint::PlatformError> {
     {
         let log_copied_at = log_copied_at.clone();
         let sync_all = sync_all.clone();
-        window.on_copy_logs(move || {
-            let lines = logging::snapshot();
-            let text = lines.join("\n");
-            match copy_text(&text) {
-                Ok(()) => {
-                    tracing::info!(lineas = lines.len(), "registro copiado al portapapeles");
-                    *log_copied_at.borrow_mut() = Some(Instant::now());
-                    sync_all();
+        window.on_copy_logs({
+            let core = core.clone();
+            move || {
+                let lines = logging::snapshot();
+                let text = core.borrow().sanitize_text(&lines.join("\n"));
+                match copy_text(&text) {
+                    Ok(()) => {
+                        tracing::info!(lineas = lines.len(), "registro copiado al portapapeles");
+                        *log_copied_at.borrow_mut() = Some(Instant::now());
+                        sync_all();
+                    }
+                    Err(error) => tracing::warn!(%error, "no se pudo copiar el registro"),
                 }
-                Err(error) => tracing::warn!(%error, "no se pudo copiar el registro"),
+            }
+        });
+    }
+    {
+        let window_weak = window.as_weak();
+        let core = core.clone();
+        let sync_all = sync_all.clone();
+        window.on_export_diagnostic(move || {
+            if let Some(window) = window_weak.upgrade() {
+                let report = {
+                    let core = core.borrow();
+                    core.diagnostic_report(&logging::snapshot())
+                };
+                let status = match upr_proxy_app::diagnostics::export_to_default(&report) {
+                    Ok(path) => {
+                        tracing::info!(ruta = %path.display(), "diagnóstico exportado");
+                        format!("Diagnóstico guardado en {}", path.display())
+                    }
+                    Err(error) => {
+                        tracing::warn!(%error, "no se pudo exportar el diagnóstico");
+                        format!("No se pudo guardar el diagnóstico: {error}")
+                    }
+                };
+                window
+                    .global::<UiState>()
+                    .set_logs_export_status(status.into());
+                sync_all();
             }
         });
     }

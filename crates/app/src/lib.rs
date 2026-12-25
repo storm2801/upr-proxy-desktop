@@ -18,6 +18,7 @@ use upr_proxy_update::{
     AvailableUpdate, InstallResult, InstallTarget, UpdateCheck, UpdateError, UpdateLock,
 };
 
+pub mod diagnostics;
 mod update;
 pub use update::{UpdatePhase, UpdateState};
 

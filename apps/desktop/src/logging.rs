@@ -11,6 +11,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 use tracing_subscriber::EnvFilter;
 use tracing_subscriber::fmt::MakeWriter;
+use upr_proxy_core::redact::redact_sensitive;
 
 /// Líneas recientes que se conservan en memoria para el visor de la app.
 const MAX_BUFFER_LINES: usize = 600;
@@ -103,15 +104,19 @@ struct MemoryWriterGuard<'a> {
 
 impl Write for MemoryWriterGuard<'_> {
     fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-        // La consola es opcional: si no existe, el registro sigue en memoria.
-        let _ = self.stderr.write_all(bytes);
-
+        // Se redactan patrones sensibles antes de escribir a consola o al
+        // búfer: el visor, la copia y el diagnóstico leen el mismo texto.
         if let Ok(text) = std::str::from_utf8(bytes) {
+            let safe = redact_sensitive(text);
+            let _ = self.stderr.write_all(safe.as_bytes());
             let mut guard = self
                 .buffer
                 .lock()
                 .unwrap_or_else(|poison| poison.into_inner());
-            guard.push_chunk(text);
+            guard.push_chunk(&safe);
+        } else {
+            // La consola es opcional: si no existe, el registro sigue en memoria.
+            let _ = self.stderr.write_all(bytes);
         }
 
         Ok(bytes.len())
