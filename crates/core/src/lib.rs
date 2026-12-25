@@ -12,6 +12,7 @@ pub mod network;
 pub mod portal;
 pub mod prefs;
 pub mod probe;
+pub mod redact;
 pub mod server;
 pub mod sysproxy;
 pub mod transparent;

@@ -201,6 +201,7 @@ export global UiState {
     in-out property <bool> logs-open: false;
     in-out property <bool> about-open: false;
     in-out property <string> logs-copied: "Copiar";
+    in-out property <string> logs-export-status: "";
 
     // Actualizador firmado.
     in-out property <bool> update-open: false;
@@ -756,6 +757,7 @@ export component AppWindow inherits Window {
     callback save-prefs();
     callback set-autostart(bool);
     callback copy-logs();
+    callback export-diagnostic();
     callback tray-open();
     callback tray-toggle();
     callback tray-portal();
@@ -2006,13 +2008,20 @@ export component AppWindow inherits Window {
                             font-weight: 600;
                         }
                         Text {
-                            text: "Solo se muestra el registro de esta sesión; no se guarda en disco.";
+                            text: "Registro de esta sesión; los datos sensibles se ocultan.";
                             color: Theme.text-hint;
                             font-size: 10.8px;
                             font-weight: 400;
                         }
                     }
                     Rectangle { horizontal-stretch: 1; }
+                    ActionButton {
+                        label: "Exportar diagnóstico";
+                        kind: "ghost";
+                        width: 166px;
+                        height: 34px;
+                        clicked => { root.export-diagnostic(); }
+                    }
                     ActionButton {
                         label: UiState.logs-copied;
                         kind: UiState.logs-copied == "Copiar" ? "ghost" : "accent";
@@ -2027,6 +2036,14 @@ export component AppWindow inherits Window {
                         height: 34px;
                         clicked => { UiState.logs-open = false; }
                     }
+                }
+
+                if UiState.logs-export-status != "" : Text {
+                    text: UiState.logs-export-status;
+                    color: Theme.text-hint;
+                    font-size: 10.5px;
+                    font-weight: 400;
+                    wrap: word-wrap;
                 }
 
                 Rectangle { height: 1px; background: Theme.border-soft; }
