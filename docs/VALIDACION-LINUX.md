@@ -1,12 +1,12 @@
 # Lista de comprobación · Linux
 
-Prueba manual para la versión `1.0.7` (interfaz Slint). Se prueba en Linux
+Prueba manual para la versión `1.2.0` (interfaz Slint). Se prueba en Linux
 x86_64 y arm64 con escritorio gráfico (X11 y Wayland si es posible), en una
 distro Debian/Ubuntu y en otra con el paquete portable.
 
 ## Paquetes
 
-- `upr-proxy-desktop_1.0.7_amd64.deb` / `upr-proxy-desktop_1.0.7_arm64.deb`:
+- `upr-proxy-desktop_1.2.0_amd64.deb` / `upr-proxy-desktop_1.2.0_arm64.deb`:
   instalador para Debian/Ubuntu, compilado en Ubuntu 22.04 (glibc 2.35).
   Depende de `libdbus-1-3`, `libfontconfig1` y `libgcc-s1`.
 - `upr-proxy-desktop-linux-x86_64.tar.gz` /
@@ -15,21 +15,21 @@ distro Debian/Ubuntu y en otra con el paquete portable.
 
 ## Instalación
 
-- [ ] `sudo apt install ./upr-proxy-desktop_1.0.7_<arquitectura>.deb` termina
+- [ ] `sudo apt install ./upr-proxy-desktop_1.2.0_<arquitectura>.deb` termina
       sin errores de dependencias.
 - [ ] Aparece el lanzador **UPR Proxy** en el menú de aplicaciones con su icono.
 - [ ] En el `tar.gz`, `./install.sh` deja los binarios en `~/.local/bin` y el
       lanzador en `~/.local/share/applications`.
-- [ ] `upr-proxy-desktop --version` muestra `UPR Proxy Desktop 1.0.7`.
+- [ ] `upr-proxy-desktop --version` muestra `UPR Proxy Desktop 1.2.0`.
 - [ ] `upr-proxy-cli --help` muestra la ayuda.
 
 ## Arranque y ventana
 
-- [ ] La ventana abre con marco nativo y título «UPR Proxy 1.0.7».
-- [ ] El pie muestra «UPR Proxy Desktop · Linux · versión 1.0.7», sin nombres
+- [ ] La ventana abre con marco nativo y título «UPR Proxy 1.2.0».
+- [ ] El pie muestra «UPR Proxy Desktop · Linux · versión 1.2.0», sin nombres
       personales.
-- [ ] La interfaz entra en 1040×820 y se puede desplazar si la ventana es más
-      pequeña.
+- [ ] La interfaz entra en 1060×780 sin recortes; en tamaños menores el
+      contenido puede recortarse.
 - [ ] Los textos se leen completos, sin recortes ni solapamientos.
 - [ ] En Wayland la ventana y la bandeja funcionan sin errores; si la ventana no
       se dibuja, probar `SLINT_BACKEND=winit-software`.
@@ -124,10 +124,36 @@ gsettings reset org.gnome.system.proxy mode
 - [ ] «Copiar» copia el registro al portapapeles en X11 (`xclip`/`xsel`) y en
       Wayland (`wl-copy`).
 - [ ] El registro no se guarda en disco.
+- [ ] «Exportar diagnóstico» guarda un `.txt` sin usuario, contraseña ni tokens;
+      el reporte incluye versión, sistema y registro sanitizado.
 - [ ] «Acerca de» abre el diálogo con versión, creadores enlazados a GitHub,
-      enlace al repositorio, atribución de Slint y botón «Cerrar» funcional.
+      enlace al repositorio, atribución de Slint, botón «Preguntas frecuentes»
+      y botón «Cerrar» funcional.
 - [ ] El diálogo «Acerca de» se ve completo en tema oscuro y claro.
 - [ ] No se muestra ni guarda la contraseña en el registro.
+
+## Accesibilidad, red y novedades 1.2.0
+
+- [ ] Con lector de pantalla (Orca) y AT-SPI, los botones e interruptores
+      anuncian su etiqueta y estado.
+- [ ] Tab recorre los controles con un anillo de foco visible; Espacio/Intro
+      activan el control enfocado y Escape cierra «Registro», «Acerca de» y el
+      aviso de actualización devolviendo el foco.
+- [ ] «Ajustes → Reducir movimiento» pausa las animaciones y los cursores
+      parpadeantes; la preferencia se conserva al reiniciar.
+- [ ] Ajustes muestra las seis filas completas a 1060×780 incluso con el aviso
+      de instalación manual visible.
+- [ ] Tras `kill -9` y reabrir, se restauran el proxy del sistema anterior y la
+      limpieza de `UPR_PROXY*`; si falla, `recovery.json` se conserva y se
+      reintenta al siguiente arranque.
+- [ ] Una segunda instancia muestra un aviso y no toca la red ni el diario.
+- [ ] Al cambiar de WiFi o cable, o reanudar tras suspensión, la app revalida y
+      reintenta; el detalle queda en el registro.
+- [ ] Al abrir una versión instalada manualmente aparece el aviso de
+      instalación manual; «Entendido» lo descarta sin reabrir el actualizador.
+- [ ] «Acerca de → Preguntas frecuentes» abre `docs/FAQ.md` en el navegador.
+- [ ] Al pulsar «Buscar actualizaciones» con una versión igual o superior no se
+      ofrece actualizar; el resultado se muestra sin errores.
 
 ## Presupuesto
 
