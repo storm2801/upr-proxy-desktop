@@ -174,6 +174,7 @@ fn main() -> Result<(), slint::PlatformError> {
         ui.set_portal_on_start(core.portal_on_start);
         ui.set_close_to_tray(core.close_to_tray);
         ui.set_autostart(core.autostart);
+        ui.set_reduce_motion(core.reduce_motion);
     }
     #[cfg(debug_assertions)]
     if std::env::var_os("UPR_PROXY_SHOW_LOGS").is_some() {
@@ -209,6 +210,7 @@ fn main() -> Result<(), slint::PlatformError> {
         core.transparent_proxy = ui.get_transparent_proxy();
         core.portal_on_start = ui.get_portal_on_start();
         core.close_to_tray = ui.get_close_to_tray();
+        core.reduce_motion = ui.get_reduce_motion();
     }
 
     fn sync(window: &AppWindow, tray: &AppTray, core: &AppCore) {
@@ -233,10 +235,15 @@ fn main() -> Result<(), slint::PlatformError> {
         ui.set_requests(core.stats.connections as i32);
         ui.set_bytes(format_bytes(core.stats.bytes_up + core.stats.bytes_down).into());
         ui.set_uptime(format_uptime(core.stats.uptime).into());
-        // Las animaciones ambientales se pausan con la ventana oculta o minimizada.
-        let animations_active = window.window().is_visible() && !window.window().is_minimized();
+        // Las animaciones ambientales se pausan con la ventana oculta, minimizada
+        // o cuando el usuario pide movimiento reducido.
+        let animations_active =
+            window.window().is_visible() && !window.window().is_minimized() && !core.reduce_motion;
         if ui.get_animations_active() != animations_active {
             ui.set_animations_active(animations_active);
+        }
+        if ui.get_reduce_motion() != core.reduce_motion {
+            ui.set_reduce_motion(core.reduce_motion);
         }
         tray.set_running(core.is_running());
 
@@ -253,6 +260,7 @@ fn main() -> Result<(), slint::PlatformError> {
         ui.set_about_update_status(update.about_status.clone().into());
         ui.set_about_update_error(update.about_error);
         ui.set_about_update_checking(update.checking);
+        ui.set_install_notice(update.install_notice.clone().into());
 
         let (version, date, notes, size) = match &update.available {
             Some(available) => {
@@ -391,6 +399,14 @@ fn main() -> Result<(), slint::PlatformError> {
             {
                 tracing::warn!(%error, "no se pudo abrir la página de la versión");
             }
+        });
+    }
+    {
+        let core = core.clone();
+        let sync_all = sync_all.clone();
+        window.on_dismiss_install_notice(move || {
+            core.borrow_mut().update.dismiss_install_notice();
+            sync_all();
         });
     }
     {

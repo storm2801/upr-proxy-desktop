@@ -27,6 +27,10 @@ pub struct Prefs {
     pub close_to_tray: bool,
     /// Tema claro de la interfaz. El modo oscuro es el predeterminado.
     pub light_mode: bool,
+    /// Reduce las animaciones de la interfaz (movimiento reducido).
+    pub reduce_motion: bool,
+    /// Última versión que abrió la app; detecta instalaciones manuales.
+    pub last_run_version: String,
 }
 
 impl Default for Prefs {
@@ -40,6 +44,8 @@ impl Default for Prefs {
             portal_on_start: true,
             close_to_tray: true,
             light_mode: false,
+            reduce_motion: false,
+            last_run_version: String::new(),
         }
     }
 }
@@ -166,17 +172,23 @@ mod tests {
         }"#;
         let prefs: Prefs = serde_json::from_str(json).expect("json válido");
         assert!(!prefs.light_mode);
+        assert!(!prefs.reduce_motion);
+        assert!(prefs.last_run_version.is_empty());
     }
 
     #[test]
     fn light_theme_roundtrips() {
         let prefs = Prefs {
             light_mode: true,
+            reduce_motion: true,
+            last_run_version: "1.1.1".to_string(),
             ..Prefs::default()
         };
         let raw = serde_json::to_string(&prefs).expect("serializa");
         let back: Prefs = serde_json::from_str(&raw).expect("deserializa");
         assert!(back.light_mode);
+        assert!(back.reduce_motion);
+        assert_eq!(back.last_run_version, "1.1.1");
         assert_eq!(prefs, back);
     }
 }

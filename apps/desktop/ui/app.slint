@@ -71,16 +71,17 @@ export global Theme {
     out property <color> border: light ? #063E221F : #B5D6C124;
     out property <color> border-soft: light ? #063E2210 : #B5D6C114;
     out property <color> border-strong: light ? #063E2226 : #B5D6C133;
+    out property <color> input-border: light ? #698373 : #7B9184;
 
     // Textos.
     out property <color> text: light ? #062B18 : #F3FAF5;
     out property <color> text-soft: light ? #3E5E4D : #B5D6C1;
-    out property <color> text-soft-dim: light ? #3E5E4DCC : #B5D6C1CC;
-    out property <color> text-hint: light ? #5A7868 : #8FAA9B;
-    out property <color> text-stone: light ? #728A7B : #7B9184;
+    out property <color> text-soft-dim: light ? #3E5E4DE6 : #B5D6C1CC;
+    out property <color> text-hint: light ? #4E6B5B : #8FAA9B;
+    out property <color> text-stone: light ? #50695B : #7B9184;
     out property <color> field-text: light ? #1F3D2D : #DCF3E3;
     out property <color> ok-soft: light ? #006122 : #7FD9A6;
-    out property <color> focus: light ? #00792B : #3BD680;
+    out property <color> focus: light ? #00541D : #8FF0B8;
 
     // Detalles.
     out property <color> grid-line: light ? #063E220F : #2ECC710A;
@@ -91,8 +92,8 @@ export global Theme {
 
     // Botones.
     out property <color> ghost-bg: light ? #063E2208 : #F3FAF50A;
-    out property <color> ghost-border: light ? #063E2226 : #B5D6C12B;
-    out property <color> box-border: light ? #063E2233 : #B5D6C13D;
+    out property <color> ghost-border: light ? #6B8575 : #B5D6C199;
+    out property <color> box-border: light ? #698373 : #B5D6C199;
     out property <color> accent-bg: light ? #00792B14 : #2ECC711F;
     out property <color> accent-border: light ? #00792B40 : #2ECC714A;
     out property <color> accent-text: light ? #006122 : #A8E8C0;
@@ -104,22 +105,22 @@ export global Theme {
     out property <color> badge-border: light ? #00792B33 : #4FC98A3D;
     out property <color> badge-text: light ? #006122 : #6FD99E;
     out property <color> pill-bg: light ? #063E2208 : #F3FAF508;
-    out property <color> track-off: light ? #D6E5DC : #0A3823;
-    out property <color> track-off-border: light ? #063E2226 : #B5D6C129;
-    out property <color> knob-off: light ? #FFFFFF : #8FAA9B;
+    out property <color> track-off: light ? #698373 : #3E7A5B;
+    out property <color> track-off-border: light ? #063E2259 : #B5D6C14D;
+    out property <color> knob-off: light ? #FFFFFF : #F3FAF5;
 
     // Estados.
     out property <color> status-lit-text: light ? #05532B : #DCF5E7;
     out property <color> pill-lit-bg: light ? #00792B1A : #3FBF7F24;
-    out property <color> pill-lit-border: light ? #00792B59 : #6FD9A059;
+    out property <color> pill-lit-border: light ? #00541DCC : #B4F0CCCC;
     out property <color> red-text: light ? #b42318 : #ffb4aa;
     out property <color> lit-dot: light ? #168044 : #63DB98;
 
     // Estado conectado: tarjeta hero en verde salvia (claro) o esmeralda profundo (oscuro).
     // Slint usa el formato #RRGGBBAA.
-    out property <color> lit-top: light ? #D8F3E5 : #228A5B;
-    out property <color> lit-mid: light ? #B3E4CA : #166B44;
-    out property <color> lit-bottom: light ? #8BD1AE : #0C4630;
+    out property <color> lit-top: light ? #D8F3E5 : #186E45;
+    out property <color> lit-mid: light ? #B3E4CA : #115F3C;
+    out property <color> lit-bottom: light ? #8BD1AE : #0B422D;
     out property <color> lit-glow: light ? #FFFFFF8C : #6FD9A847;
     out property <color> lit-glow-fade: light ? #FFFFFF00 : #6FD9A800;
     out property <color> lit-wave: light ? #FFFFFF4D : #C4F2D629;
@@ -127,12 +128,12 @@ export global Theme {
     out property <color> lit-wave-line: light ? #06301B38 : #D7F2E23D;
     out property <color> lit-wave-line-soft: light ? #06301B24 : #D7F2E224;
     out property <color> lit-ring: light ? #06301B38 : #F3FAF547;
-    out property <color> lit-border: light ? #00792B99 : #7ADFA899;
+    out property <color> lit-border: light ? #00541DCC : #B4F0CCC0;
     out property <color> lit-text: light ? #042B18 : #F5FCF8;
-    out property <color> lit-text-soft: light ? #042B18D9 : #DCF3E6D9;
-    out property <color> lit-text-muted: light ? #042B1899 : #DCF3E699;
-    out property <color> lit-pill-bg: light ? #FFFFFFE6 : #F3FAF524;
-    out property <color> lit-pill-border: light ? #00792B66 : #8FD9B259;
+    out property <color> lit-text-soft: light ? #042B18D9 : #DCF3E6E6;
+    out property <color> lit-text-muted: light ? #042B18CC : #DCF3E6CC;
+    out property <color> lit-pill-bg: light ? #FFFFFFE6 : #03150CB3;
+    out property <color> lit-pill-border: light ? #00541DCC : #B4F0CCCC;
     out property <color> lit-orb-glow: light ? #FFFFFF73 : #B4F0CC4D;
     out property <color> lit-orb-glow-fade: light ? #FFFFFF00 : #B4F0CC00;
     out property <color> lit-orb-ring: light ? #06301B38 : #F3FAF547;
@@ -193,6 +194,7 @@ export global UiState {
     in-out property <bool> portal-on-start: true;
     in-out property <bool> close-to-tray: true;
     in-out property <bool> autostart: false;
+    in-out property <bool> reduce-motion: false;
 
     in-out property <int> requests: 0;
     in-out property <string> bytes: "0 B";
@@ -202,6 +204,7 @@ export global UiState {
     in-out property <bool> about-open: false;
     in-out property <string> logs-copied: "Copiar";
     in-out property <string> logs-export-status: "";
+    in-out property <string> install-notice: "";
 
     // Actualizador firmado.
     in-out property <bool> update-open: false;
@@ -242,6 +245,15 @@ component ActionButton inherits Rectangle {
     height: 38px;
     border-radius: root.radius;
     opacity: root.enabled ? 1.0 : 0.5;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-enabled: root.enabled;
+    accessible-action-default => {
+        if (root.enabled) {
+            touch.clicked();
+        }
+    }
+    forward-focus: focus-scope;
     background: root.kind == "primary"
         ? @linear-gradient(100deg, P.caribbean 0%, P.meadow 100%)
         : root.kind == "danger"
@@ -254,9 +266,9 @@ component ActionButton inherits Rectangle {
     border-color: root.kind == "soft" ? #1F9D553D
         : root.kind == "accent" ? Theme.accent-border
         : Theme.ghost-border;
-    animate background { duration: 320ms; easing: ease-in-out; }
-    animate border-color { duration: 320ms; easing: ease-in-out; }
-    animate opacity { duration: 140ms; easing: ease-out; }
+    animate background { enabled: UiState.animations-active; duration: 320ms; easing: ease-in-out; }
+    animate border-color { enabled: UiState.animations-active; duration: 320ms; easing: ease-in-out; }
+    animate opacity { enabled: UiState.animations-active; duration: 140ms; easing: ease-out; }
 
     Rectangle {
         x: 0px;
@@ -268,8 +280,8 @@ component ActionButton inherits Rectangle {
         opacity: (touch.has-hover && root.enabled)
             ? (root.kind == "primary" ? 0.14 : 0.06)
             : 0.0;
-        animate opacity { duration: 140ms; easing: ease-out; }
-        animate background { duration: 240ms; easing: ease-in-out; }
+        animate opacity { enabled: UiState.animations-active; duration: 140ms; easing: ease-out; }
+        animate background { enabled: UiState.animations-active; duration: 240ms; easing: ease-in-out; }
     }
 
     Text {
@@ -283,16 +295,43 @@ component ActionButton inherits Rectangle {
         font-weight: 600;
         horizontal-alignment: TextHorizontalAlignment.center;
         vertical-alignment: TextVerticalAlignment.center;
-        animate color { duration: 320ms; easing: ease-in-out; }
+        accessible-role: none;
+        animate color { enabled: UiState.animations-active; duration: 320ms; easing: ease-in-out; }
     }
 
     touch := TouchArea {
+        enabled <=> root.enabled;
         clicked => {
             if (root.enabled) {
+                focus-scope.focus();
                 root.clicked();
             }
         }
         mouse-cursor: pointer;
+    }
+
+    focus-scope := FocusScope {
+        x: 0px;
+        width: 0px;
+        enabled <=> root.enabled;
+        key-pressed(event) => {
+            if (event.text == Key.Space || event.text == Key.Return) {
+                touch.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+
+    if focus-scope.has-focus && root.enabled : Rectangle {
+        x: -3px;
+        y: -3px;
+        width: parent.width + 6px;
+        height: parent.height + 6px;
+        border-radius: root.radius + 3px;
+        border-width: 2px;
+        border-color: Theme.focus;
+        background: transparent;
     }
 }
 
@@ -303,15 +342,27 @@ component ToggleRow inherits Rectangle {
     in-out property <bool> checked: false;
     callback toggled(bool);
 
-    min-height: 54px;
-    preferred-height: 54px;
+    function toggle() {
+        root.checked = !root.checked;
+        root.toggled(root.checked);
+    }
+
+    min-height: 44px;
+    preferred-height: 44px;
     background: transparent;
+    accessible-role: switch;
+    accessible-label: root.label;
+    accessible-description: root.hint;
+    accessible-checkable: true;
+    accessible-checked <=> root.checked;
+    accessible-action-default => { root.toggle(); }
+    forward-focus: focus-scope;
 
     row-touch := TouchArea {
         mouse-cursor: pointer;
         clicked => {
-            root.checked = !root.checked;
-            root.toggled(root.checked);
+            focus-scope.focus();
+            root.toggle();
         }
     }
 
@@ -323,8 +374,8 @@ component ToggleRow inherits Rectangle {
         border-radius: 10px;
         background: Theme.hover;
         opacity: row-touch.has-hover ? 0.04 : 0.0;
-        animate opacity { duration: 140ms; easing: ease-out; }
-        animate background { duration: 280ms; easing: ease-in-out; }
+        animate opacity { enabled: UiState.animations-active; duration: 140ms; easing: ease-out; }
+        animate background { enabled: UiState.animations-active; duration: 280ms; easing: ease-in-out; }
     }
 
     HorizontalLayout {
@@ -339,7 +390,8 @@ component ToggleRow inherits Rectangle {
                 color: Theme.text;
                 font-size: 12.5px;
                 font-weight: 600;
-                animate color { duration: 280ms; easing: ease-in-out; }
+                accessible-role: none;
+                animate color { enabled: UiState.animations-active; duration: 280ms; easing: ease-in-out; }
             }
             Text {
                 text: root.hint;
@@ -347,7 +399,8 @@ component ToggleRow inherits Rectangle {
                 font-size: 10.8px;
                 font-weight: 400;
                 wrap: word-wrap;
-                animate color { duration: 280ms; easing: ease-in-out; }
+                accessible-role: none;
+                animate color { enabled: UiState.animations-active; duration: 280ms; easing: ease-in-out; }
             }
         }
 
@@ -364,8 +417,8 @@ component ToggleRow inherits Rectangle {
                 background: root.checked ? P.caribbean : Theme.track-off;
                 border-width: 1px;
                 border-color: root.checked ? P.caribbean : Theme.track-off-border;
-                animate background { duration: 260ms; easing: ease-in-out; }
-                animate border-color { duration: 260ms; easing: ease-in-out; }
+                animate background { enabled: UiState.animations-active; duration: 260ms; easing: ease-in-out; }
+                animate border-color { enabled: UiState.animations-active; duration: 260ms; easing: ease-in-out; }
 
                 knob := Rectangle {
                     width: 18px;
@@ -374,11 +427,34 @@ component ToggleRow inherits Rectangle {
                     y: 2px;
                     x: root.checked ? parent.width - self.width - 2px : 2px;
                     background: root.checked ? P.rich-black : Theme.knob-off;
-                    animate x { duration: 180ms; easing: ease-in-out; }
-                    animate background { duration: 260ms; easing: ease-in-out; }
+                    animate x { enabled: UiState.animations-active; duration: 180ms; easing: ease-in-out; }
+                    animate background { enabled: UiState.animations-active; duration: 260ms; easing: ease-in-out; }
                 }
             }
         }
+    }
+
+    focus-scope := FocusScope {
+        x: 0px;
+        width: 0px;
+        key-pressed(event) => {
+            if (event.text == Key.Space || event.text == Key.Return) {
+                root.toggle();
+                return accept;
+            }
+            return reject;
+        }
+    }
+
+    if focus-scope.has-focus : Rectangle {
+        x: -8px;
+        y: 2px;
+        width: parent.width + 16px;
+        height: parent.height - 4px;
+        border-radius: 12px;
+        border-width: 2px;
+        border-color: Theme.focus;
+        background: transparent;
     }
 }
 
@@ -388,8 +464,19 @@ component CheckRow inherits Rectangle {
     in-out property <bool> checked: false;
     callback toggled(bool);
 
+    function toggle() {
+        root.checked = !root.checked;
+        root.toggled(root.checked);
+    }
+
     height: 32px;
     background: transparent;
+    accessible-role: checkbox;
+    accessible-label: root.label;
+    accessible-checkable: true;
+    accessible-checked <=> root.checked;
+    accessible-action-default => { root.toggle(); }
+    forward-focus: focus-scope;
 
     HorizontalLayout {
         spacing: 8px;
@@ -405,8 +492,8 @@ component CheckRow inherits Rectangle {
                 background: root.checked ? P.caribbean : Theme.ghost-bg;
                 border-width: 1px;
                 border-color: root.checked ? P.caribbean : Theme.box-border;
-                animate background { duration: 240ms; easing: ease-in-out; }
-                animate border-color { duration: 240ms; easing: ease-in-out; }
+                animate background { enabled: UiState.animations-active; duration: 240ms; easing: ease-in-out; }
+                animate border-color { enabled: UiState.animations-active; duration: 240ms; easing: ease-in-out; }
 
                 Text {
                     text: "✓";
@@ -416,7 +503,8 @@ component CheckRow inherits Rectangle {
                     horizontal-alignment: TextHorizontalAlignment.center;
                     vertical-alignment: TextVerticalAlignment.center;
                     opacity: root.checked ? 1.0 : 0.0;
-                    animate opacity { duration: 140ms; easing: ease-out; }
+                    accessible-role: none;
+                    animate opacity { enabled: UiState.animations-active; duration: 140ms; easing: ease-out; }
                 }
             }
         }
@@ -427,22 +515,47 @@ component CheckRow inherits Rectangle {
             font-size: 11.5px;
             font-weight: 500;
             vertical-alignment: TextVerticalAlignment.center;
-            animate color { duration: 280ms; easing: ease-in-out; }
+            accessible-role: none;
+            animate color { enabled: UiState.animations-active; duration: 280ms; easing: ease-in-out; }
         }
     }
 
-    TouchArea {
+    row-touch := TouchArea {
         clicked => {
-            root.checked = !root.checked;
-            root.toggled(root.checked);
+            focus-scope.focus();
+            root.toggle();
         }
         mouse-cursor: pointer;
+    }
+
+    focus-scope := FocusScope {
+        x: 0px;
+        width: 0px;
+        key-pressed(event) => {
+            if (event.text == Key.Space || event.text == Key.Return) {
+                root.toggle();
+                return accept;
+            }
+            return reject;
+        }
+    }
+
+    if focus-scope.has-focus : Rectangle {
+        x: -4px;
+        y: 0px;
+        width: parent.width + 8px;
+        height: parent.height;
+        border-radius: 8px;
+        border-width: 2px;
+        border-color: Theme.focus;
+        background: transparent;
     }
 }
 
 // Campo de texto oscuro con foco mint.
 component Field inherits Rectangle {
     in property <string> placeholder;
+    in property <string> label;
     in property <bool> masked: false;
     in property <bool> enabled: true;
     in property <string> mask-text: "";
@@ -452,21 +565,41 @@ component Field inherits Rectangle {
     height: 40px;
     border-radius: 12px;
     background: enabled ? Theme.panel : Theme.panel-disabled;
-    border-width: 1px;
-    border-color: input.has-focus ? Theme.focus : Theme.border;
+    border-width: input.has-focus ? 2px : 1px;
+    border-color: input.has-focus ? Theme.focus : Theme.input-border;
     opacity: enabled ? 1.0 : 0.55;
-    animate background { duration: 280ms; easing: ease-in-out; }
-    animate border-color { duration: 240ms; easing: ease-in-out; }
-    animate opacity { duration: 140ms; easing: ease-out; }
+    animate background { enabled: UiState.animations-active; duration: 280ms; easing: ease-in-out; }
+    animate border-color { enabled: UiState.animations-active; duration: 240ms; easing: ease-in-out; }
+    animate opacity { enabled: UiState.animations-active; duration: 140ms; easing: ease-out; }
 
     // Posición del cursor nativo, usada para dibujar un cursor propio cuando la máscara oculta el texto.
     private property <length> caret-x: 0px;
     private property <bool> caret-on: true;
+    private property <bool> focused: input.has-focus;
+    private property <bool> animations-on: UiState.animations-active;
 
     Timer {
         interval: 530ms;
-        running: input.has-focus && root.masked && root.enabled;
+        running: root.focused && root.masked && root.enabled && root.animations-on;
         triggered => { root.caret-on = !root.caret-on; }
+    }
+
+    changed focused => { root.caret-on = true; }
+    changed animations-on => {
+        if (!root.animations-on) {
+            root.caret-on = true;
+        }
+    }
+
+    // Pulsar el relleno del campo también le da el foco de teclado.
+    TouchArea {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height;
+        enabled: root.enabled;
+        clicked => { input.focus(); }
+        mouse-cursor: text;
     }
 
     if root.masked && !root.value.is-empty : Text {
@@ -480,10 +613,11 @@ component Field inherits Rectangle {
         font-weight: 700;
         letter-spacing: 1px;
         vertical-alignment: TextVerticalAlignment.center;
-        animate color { duration: 280ms; easing: ease-in-out; }
+        accessible-role: none;
+        animate color { enabled: UiState.animations-active; duration: 280ms; easing: ease-in-out; }
     }
 
-    if root.masked && input.has-focus && root.caret-on : Rectangle {
+    if root.masked && input.has-focus && (root.caret-on || !UiState.animations-active) : Rectangle {
         x: 13px + root.caret-x;
         y: (parent.height - 17px) / 2;
         width: 1.5px;
@@ -499,7 +633,9 @@ component Field inherits Rectangle {
         height: parent.height;
         text <=> root.value;
         enabled: root.enabled;
-        input-type: InputType.text;
+        input-type: root.masked ? InputType.password : InputType.text;
+        accessible-label: root.label;
+        accessible-placeholder-text: root.placeholder;
         color: root.masked ? transparent : Theme.text;
         selection-foreground-color: root.masked ? transparent : P.rich-black;
         selection-background-color: root.masked ? transparent : #2ECC7166;
@@ -521,7 +657,8 @@ component Field inherits Rectangle {
         font-size: 13px;
         font-weight: 400;
         vertical-alignment: TextVerticalAlignment.center;
-        animate color { duration: 280ms; easing: ease-in-out; }
+        accessible-role: none;
+        animate color { enabled: UiState.animations-active; duration: 280ms; easing: ease-in-out; }
     }
 
 }
@@ -538,8 +675,10 @@ component StatTile inherits Rectangle {
     border-width: 1px;
     border-color: Theme.border;
     clip: true;
-    animate background { duration: 320ms; easing: ease-in-out; }
-    animate border-color { duration: 320ms; easing: ease-in-out; }
+    accessible-role: groupbox;
+    accessible-label: root.label + ": " + root.value;
+    animate background { enabled: UiState.animations-active; duration: 320ms; easing: ease-in-out; }
+    animate border-color { enabled: UiState.animations-active; duration: 320ms; easing: ease-in-out; }
 
     Rectangle {
         x: parent.width - 96px;
@@ -579,7 +718,8 @@ component StatTile inherits Rectangle {
                 font-weight: 500;
                 letter-spacing: 0.7px;
                 vertical-alignment: TextVerticalAlignment.center;
-                animate color { duration: 280ms; easing: ease-in-out; }
+                accessible-role: none;
+                animate color { enabled: UiState.animations-active; duration: 280ms; easing: ease-in-out; }
             }
         }
         Text {
@@ -587,7 +727,8 @@ component StatTile inherits Rectangle {
             color: Theme.text;
             font-size: 20px;
             font-weight: 600;
-            animate color { duration: 280ms; easing: ease-in-out; }
+            accessible-role: none;
+            animate color { enabled: UiState.animations-active; duration: 280ms; easing: ease-in-out; }
         }
     }
 }
@@ -600,7 +741,7 @@ component GridBackdrop inherits Rectangle {
         width: 1px;
         height: parent.height;
         background: Theme.grid-line;
-        animate background { duration: 320ms; easing: ease-in-out; }
+        animate background { enabled: UiState.animations-active; duration: 320ms; easing: ease-in-out; }
     }
     for j in 16 : Rectangle {
         x: 0px;
@@ -608,7 +749,7 @@ component GridBackdrop inherits Rectangle {
         width: parent.width;
         height: 1px;
         background: Theme.grid-line;
-        animate background { duration: 320ms; easing: ease-in-out; }
+        animate background { enabled: UiState.animations-active; duration: 320ms; easing: ease-in-out; }
     }
 }
 
@@ -622,8 +763,12 @@ component AboutRepoLink inherits Rectangle {
     background: touch.has-hover ? Theme.accent-bg : Theme.ghost-bg;
     border-width: 1px;
     border-color: touch.has-hover ? Theme.accent-border : Theme.ghost-border;
-    animate background { duration: 200ms; easing: ease-out; }
-    animate border-color { duration: 200ms; easing: ease-out; }
+    accessible-role: button;
+    accessible-label: "Abrir el repositorio de UPR Proxy Desktop en GitHub";
+    accessible-action-default => { root.clicked(); }
+    forward-focus: focus-scope;
+    animate background { enabled: UiState.animations-active; duration: 200ms; easing: ease-out; }
+    animate border-color { enabled: UiState.animations-active; duration: 200ms; easing: ease-out; }
 
     Image {
         source: @image-url("../assets/github.svg");
@@ -632,11 +777,38 @@ component AboutRepoLink inherits Rectangle {
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
         colorize: Theme.text-soft;
+        accessible-role: none;
     }
 
     touch := TouchArea {
-        clicked => { root.clicked(); }
+        clicked => {
+            focus-scope.focus();
+            root.clicked();
+        }
         mouse-cursor: pointer;
+    }
+
+    focus-scope := FocusScope {
+        x: 0px;
+        width: 0px;
+        key-pressed(event) => {
+            if (event.text == Key.Space || event.text == Key.Return) {
+                touch.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+
+    if focus-scope.has-focus : Rectangle {
+        x: -3px;
+        y: -3px;
+        width: parent.width + 6px;
+        height: parent.height + 6px;
+        border-radius: 12px;
+        border-width: 2px;
+        border-color: Theme.focus;
+        background: transparent;
     }
 }
 
@@ -650,7 +822,11 @@ component CreatorRow inherits Rectangle {
     height: 48px;
     border-radius: 8px;
     background: touch.has-hover ? Theme.accent-bg : transparent;
-    animate background { duration: 200ms; easing: ease-out; }
+    accessible-role: button;
+    accessible-label: root.name + ", " + root.handle + ", " + root.role + ". Abrir perfil de GitHub";
+    accessible-action-default => { root.clicked(); }
+    forward-focus: focus-scope;
+    animate background { enabled: UiState.animations-active; duration: 200ms; easing: ease-out; }
 
     HorizontalLayout {
         width: parent.width;
@@ -670,6 +846,7 @@ component CreatorRow inherits Rectangle {
                 font-weight: 600;
                 horizontal-alignment: left;
                 width: 100%;
+                accessible-role: none;
             }
             Text {
                 text: root.handle;
@@ -678,6 +855,7 @@ component CreatorRow inherits Rectangle {
                 font-weight: 500;
                 horizontal-alignment: left;
                 width: 100%;
+                accessible-role: none;
             }
         }
 
@@ -687,12 +865,39 @@ component CreatorRow inherits Rectangle {
             font-size: 10.2px;
             font-weight: 400;
             vertical-alignment: TextVerticalAlignment.center;
+            accessible-role: none;
         }
     }
 
     touch := TouchArea {
-        clicked => { root.clicked(); }
+        clicked => {
+            focus-scope.focus();
+            root.clicked();
+        }
         mouse-cursor: pointer;
+    }
+
+    focus-scope := FocusScope {
+        x: 0px;
+        width: 0px;
+        key-pressed(event) => {
+            if (event.text == Key.Space || event.text == Key.Return) {
+                touch.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+
+    if focus-scope.has-focus : Rectangle {
+        x: -2px;
+        y: -2px;
+        width: parent.width + 4px;
+        height: parent.height + 4px;
+        border-radius: 10px;
+        border-width: 2px;
+        border-color: Theme.focus;
+        background: transparent;
     }
 }
 
@@ -770,6 +975,12 @@ export component AppWindow inherits Window {
     callback update-dismiss();
     callback update-cancel();
     callback update-open-release();
+    callback dismiss-install-notice();
+
+    function toggle-theme() {
+        Theme.light = !Theme.light;
+        root.theme-toggled(Theme.light);
+    }
 
     // La onda de conexión se dispara al pasar de desconectado a conectado y
     // la de desconexión al volver a desconectado.
@@ -796,6 +1007,42 @@ export component AppWindow inherits Window {
         root.lit-prev = root.lit;
     }
 
+    private property <bool> animations-on: UiState.animations-active;
+    private property <bool> logs-open-state: UiState.logs-open;
+    private property <bool> about-open-state: UiState.about-open;
+    private property <bool> update-open-state: UiState.update-open;
+
+    // Sin animaciones activas no quedan ondas ni pulsos a medias.
+    changed animations-on => {
+        if (!root.animations-on) {
+            root.wave-active = false;
+            root.disc-active = false;
+            root.connect-step = 0;
+            root.disconnect-step = 0;
+            root.wave-progress = 0.0;
+            root.disc-progress = 0.0;
+            root.pulse-phase = false;
+            root.busy-phase = false;
+        }
+    }
+
+    // Al cerrar cada capa modal, el foco vuelve al control que la abrió.
+    changed logs-open-state => {
+        if (!root.logs-open-state) {
+            logs-button.focus();
+        }
+    }
+    changed about-open-state => {
+        if (!root.about-open-state) {
+            about-button.focus();
+        }
+    }
+    changed update-open-state => {
+        if (!root.update-open-state) {
+            connect-button.focus();
+        }
+    }
+
     // Los widgets estándar (ScrollView, AboutSlint) siguen el tema activo.
     private property <bool> light-active: Theme.light;
     init => {
@@ -812,7 +1059,7 @@ export component AppWindow inherits Window {
         width: 100%;
         height: 100%;
         background: @linear-gradient(160deg, Theme.window-top 0%, Theme.window-mid 46%, Theme.window-bottom 100%);
-        animate background { duration: 320ms; easing: ease-in-out; }
+        animate background { enabled: UiState.animations-active; duration: 320ms; easing: ease-in-out; }
     }
 
     GridBackdrop {
@@ -828,8 +1075,8 @@ export component AppWindow inherits Window {
         height: 680px;
         border-radius: 340px;
         background: @radial-gradient(circle, #2ECC7129 0%, #2ECC7114 38%, #2ECC7100 70%);
-        animate x { duration: 4600ms; easing: ease-in-out; }
-        animate y { duration: 4600ms; easing: ease-in-out; }
+        animate x { enabled: UiState.animations-active; duration: 4600ms; easing: ease-in-out; }
+        animate y { enabled: UiState.animations-active; duration: 4600ms; easing: ease-in-out; }
     }
 
     // Halo inferior izquierdo.
@@ -840,8 +1087,8 @@ export component AppWindow inherits Window {
         height: 620px;
         border-radius: 310px;
         background: @radial-gradient(circle, #1F9D551F 0%, #1F9D550D 42%, #1F9D5500 70%);
-        animate x { duration: 4600ms; easing: ease-in-out; }
-        animate y { duration: 4600ms; easing: ease-in-out; }
+        animate x { enabled: UiState.animations-active; duration: 4600ms; easing: ease-in-out; }
+        animate y { enabled: UiState.animations-active; duration: 4600ms; easing: ease-in-out; }
     }
 
     // Halo central que respira con la conexión.
@@ -853,7 +1100,7 @@ export component AppWindow inherits Window {
         border-radius: 210px;
         background: @radial-gradient(circle, #2ECC7124 0%, #2ECC7100 68%);
         opacity: root.lit ? 1.0 : 0.35;
-        animate opacity { duration: 900ms; easing: ease-in-out; }
+        animate opacity { enabled: UiState.animations-active; duration: 900ms; easing: ease-in-out; }
     }
 
     // --- Contenido -----------------------------------------------------------
@@ -875,6 +1122,7 @@ export component AppWindow inherits Window {
                 width: 30px;
                 height: 36px;
                 image-fit: contain;
+                accessible-role: none;
             }
 
             Text {
@@ -883,7 +1131,7 @@ export component AppWindow inherits Window {
                 font-size: 17px;
                 font-weight: 600;
                 vertical-alignment: TextVerticalAlignment.center;
-                animate color { duration: 280ms; easing: ease-in-out; }
+                animate color { enabled: UiState.animations-active; duration: 280ms; easing: ease-in-out; }
             }
 
             VerticalLayout {
@@ -896,8 +1144,8 @@ export component AppWindow inherits Window {
                     background: Theme.badge-bg;
                     border-width: 1px;
                     border-color: Theme.badge-border;
-                    animate background { duration: 280ms; easing: ease-in-out; }
-                    animate border-color { duration: 280ms; easing: ease-in-out; }
+                    animate background { enabled: UiState.animations-active; duration: 280ms; easing: ease-in-out; }
+                    animate border-color { enabled: UiState.animations-active; duration: 280ms; easing: ease-in-out; }
 
                     desktop-label := Text {
                         text: "DESKTOP";
@@ -909,7 +1157,7 @@ export component AppWindow inherits Window {
                         y: 0px;
                         height: parent.height;
                         vertical-alignment: TextVerticalAlignment.center;
-                        animate color { duration: 280ms; easing: ease-in-out; }
+                        animate color { enabled: UiState.animations-active; duration: 280ms; easing: ease-in-out; }
                     }
                 }
             }
@@ -927,13 +1175,17 @@ export component AppWindow inherits Window {
                     background: theme-touch.has-hover ? Theme.hover-soft : Theme.ghost-bg;
                     border-width: 1px;
                     border-color: Theme.ghost-border;
-                    animate background { duration: 220ms; easing: ease-out; }
-                    animate border-color { duration: 320ms; easing: ease-in-out; }
+                    accessible-role: button;
+                    accessible-label: Theme.light ? "Cambiar a tema oscuro" : "Cambiar a tema claro";
+                    accessible-action-default => { root.toggle-theme(); }
+                    forward-focus: theme-focus;
+                    animate background { enabled: UiState.animations-active; duration: 220ms; easing: ease-out; }
+                    animate border-color { enabled: UiState.animations-active; duration: 320ms; easing: ease-in-out; }
 
                     theme-touch := TouchArea {
                         clicked => {
-                            Theme.light = !Theme.light;
-                            root.theme-toggled(Theme.light);
+                            theme-focus.focus();
+                            root.toggle-theme();
                         }
                         mouse-cursor: pointer;
                     }
@@ -947,8 +1199,9 @@ export component AppWindow inherits Window {
                         colorize: Theme.text-soft;
                         opacity: Theme.light ? 0.0 : 1.0;
                         transform-rotation: Theme.light ? -70deg : 0deg;
-                        animate opacity { duration: 260ms; easing: ease-in-out; }
-                        animate transform-rotation { duration: 460ms; easing: ease-in-out; }
+                        accessible-role: none;
+                        animate opacity { enabled: UiState.animations-active; duration: 260ms; easing: ease-in-out; }
+                        animate transform-rotation { enabled: UiState.animations-active; duration: 460ms; easing: ease-in-out; }
                     }
 
                     Image {
@@ -960,8 +1213,32 @@ export component AppWindow inherits Window {
                         colorize: Theme.accent-text;
                         opacity: Theme.light ? 1.0 : 0.0;
                         transform-rotation: Theme.light ? 0deg : 70deg;
-                        animate opacity { duration: 260ms; easing: ease-in-out; }
-                        animate transform-rotation { duration: 460ms; easing: ease-in-out; }
+                        accessible-role: none;
+                        animate opacity { enabled: UiState.animations-active; duration: 260ms; easing: ease-in-out; }
+                        animate transform-rotation { enabled: UiState.animations-active; duration: 460ms; easing: ease-in-out; }
+                    }
+
+                    theme-focus := FocusScope {
+                        x: 0px;
+                        width: 0px;
+                        key-pressed(event) => {
+                            if (event.text == Key.Space || event.text == Key.Return) {
+                                theme-touch.clicked();
+                                return accept;
+                            }
+                            return reject;
+                        }
+                    }
+
+                    if theme-focus.has-focus : Rectangle {
+                        x: -3px;
+                        y: -3px;
+                        width: parent.width + 6px;
+                        height: parent.height + 6px;
+                        border-radius: 19px;
+                        border-width: 2px;
+                        border-color: Theme.focus;
+                        background: transparent;
                     }
                 }
             }
@@ -977,9 +1254,9 @@ export component AppWindow inherits Window {
                     background: root.lit ? Theme.pill-lit-bg : Theme.pill-bg;
                     border-width: 1px;
                     border-color: root.lit ? Theme.pill-lit-border
-                        : (root.failed ? (Theme.light ? #d92d2066 : #ff6b5e59) : Theme.border);
-                    animate background { duration: 420ms; easing: ease-in-out; }
-                    animate border-color { duration: 460ms; easing: ease-in-out; }
+                        : (root.failed ? (Theme.light ? #B42318CC : #ff6b5eCC) : Theme.border);
+                    animate background { enabled: UiState.animations-active; duration: 420ms; easing: ease-in-out; }
+                    animate border-color { enabled: UiState.animations-active; duration: 460ms; easing: ease-in-out; }
 
                     HorizontalLayout {
                         padding-left: 11px;
@@ -998,7 +1275,7 @@ export component AppWindow inherits Window {
                                     : root.lit ? Theme.lit-dot
                                     : UiState.tone == "busy" ? P.meadow
                                     : P.stone;
-                                animate background { duration: 300ms; easing: ease-out; }
+                                animate background { enabled: UiState.animations-active; duration: 300ms; easing: ease-out; }
                             }
                         }
                         head-state := Text {
@@ -1016,11 +1293,50 @@ export component AppWindow inherits Window {
             VerticalLayout {
                 alignment: center;
 
-                ActionButton {
+                logs-button := ActionButton {
                     label: UiState.logs-open ? "Cerrar registro" : "Registro";
                     width: 108px;
                     height: 32px;
                     clicked => { UiState.logs-open = !UiState.logs-open; }
+                }
+            }
+        }
+
+        // Aviso tras actualizar manualmente: explica que el actualizador ya está activo.
+        if UiState.install-notice != "" : Rectangle {
+            height: max(48px, install-notice-text.preferred-height + 22px);
+            border-radius: 12px;
+            background: Theme.accent-bg;
+            border-width: 1px;
+            border-color: Theme.accent-border;
+            accessible-role: region;
+            accessible-label: UiState.install-notice;
+            accessible-live-region: polite;
+
+            HorizontalLayout {
+                padding-left: 14px;
+                padding-right: 8px;
+                spacing: 10px;
+
+                install-notice-text := Text {
+                    text: UiState.install-notice;
+                    color: Theme.text;
+                    font-size: 11.5px;
+                    font-weight: 500;
+                    wrap: word-wrap;
+                    vertical-alignment: TextVerticalAlignment.center;
+                    horizontal-stretch: 1;
+                    accessible-role: none;
+                }
+
+                ActionButton {
+                    label: "Entendido";
+                    kind: "ghost";
+                    width: 96px;
+                    height: 32px;
+                    font-size: 11px;
+                    radius: 9px;
+                    clicked => { root.dismiss-install-notice(); }
                 }
             }
         }
@@ -1050,8 +1366,8 @@ export component AppWindow inherits Window {
                         border-width: 1px;
                         border-color: root.lit ? Theme.lit-border : (root.failed ? #ff6b5e66 : Theme.border);
                         clip: true;
-                        animate background { duration: 320ms; easing: ease-in-out; }
-                        animate border-color { duration: root.lit ? 620ms : 480ms; easing: ease-in-out; }
+                        animate background { enabled: UiState.animations-active; duration: 320ms; easing: ease-in-out; }
+                        animate border-color { enabled: UiState.animations-active; duration: root.lit ? 620ms : 480ms; easing: ease-in-out; }
 
                     // Onda ambiental: resplandor suave que recorre la tarjeta.
                     Rectangle {
@@ -1062,9 +1378,9 @@ export component AppWindow inherits Window {
                         border-radius: 270px;
                         background: @radial-gradient(circle, (root.lit ? Theme.lit-wave : Theme.wave-a) 0%, (root.lit ? Theme.lit-wave-fade : Theme.wave-a-fade) 68%);
                         opacity: root.failed ? 0.35 : 1.0;
-                        animate x { duration: 7000ms; easing: ease-in-out; }
-                        animate y { duration: 7000ms; easing: ease-in-out; }
-                        animate opacity { duration: 450ms; easing: ease-out; }
+                        animate x { enabled: UiState.animations-active; duration: 7000ms; easing: ease-in-out; }
+                        animate y { enabled: UiState.animations-active; duration: 7000ms; easing: ease-in-out; }
+                        animate opacity { enabled: UiState.animations-active; duration: 450ms; easing: ease-out; }
                     }
 
                     // Onda ambiental: segundo resplandor, más lento y desplazado.
@@ -1076,9 +1392,9 @@ export component AppWindow inherits Window {
                         border-radius: 250px;
                         background: @radial-gradient(circle, (root.lit ? Theme.lit-wave : Theme.wave-b) 0%, (root.lit ? Theme.lit-wave-fade : Theme.wave-b-fade) 68%);
                         opacity: root.failed ? 0.35 : 1.0;
-                        animate x { duration: 9000ms; easing: ease-in-out; }
-                        animate y { duration: 9000ms; easing: ease-in-out; }
-                        animate opacity { duration: 450ms; easing: ease-out; }
+                        animate x { enabled: UiState.animations-active; duration: 9000ms; easing: ease-in-out; }
+                        animate y { enabled: UiState.animations-active; duration: 9000ms; easing: ease-in-out; }
+                        animate opacity { enabled: UiState.animations-active; duration: 450ms; easing: ease-out; }
                     }
 
                     // Contorno curvo inferior que acompaña a la onda.
@@ -1091,9 +1407,9 @@ export component AppWindow inherits Window {
                         border-width: 1px;
                         border-color: root.lit ? Theme.lit-wave-line : Theme.wave-line;
                         background: transparent;
-                        animate x { duration: 7000ms; easing: ease-in-out; }
-                        animate y { duration: 7000ms; easing: ease-in-out; }
-                        animate border-color { duration: 700ms; easing: ease-in-out; }
+                        animate x { enabled: UiState.animations-active; duration: 7000ms; easing: ease-in-out; }
+                        animate y { enabled: UiState.animations-active; duration: 7000ms; easing: ease-in-out; }
+                        animate border-color { enabled: UiState.animations-active; duration: 700ms; easing: ease-in-out; }
                     }
 
                     // Contorno curvo superior, muy tenue.
@@ -1106,9 +1422,9 @@ export component AppWindow inherits Window {
                         border-width: 1px;
                         border-color: root.lit ? Theme.lit-wave-line-soft : Theme.wave-line-soft;
                         background: transparent;
-                        animate x { duration: 9000ms; easing: ease-in-out; }
-                        animate y { duration: 9000ms; easing: ease-in-out; }
-                        animate border-color { duration: 700ms; easing: ease-in-out; }
+                        animate x { enabled: UiState.animations-active; duration: 9000ms; easing: ease-in-out; }
+                        animate y { enabled: UiState.animations-active; duration: 9000ms; easing: ease-in-out; }
+                        animate border-color { enabled: UiState.animations-active; duration: 700ms; easing: ease-in-out; }
                     }
 
                     // Iluminación conectada: verde esmeralda profundo, sin neón.
@@ -1117,7 +1433,7 @@ export component AppWindow inherits Window {
                         height: 100%;
                         background: @linear-gradient(135deg, Theme.lit-top 0%, Theme.lit-mid 46%, Theme.lit-bottom 100%);
                         opacity: root.lit ? 1.0 : 0.0;
-                        animate opacity { duration: root.lit ? 620ms : 480ms; easing: ease-in-out; }
+                        animate opacity { enabled: UiState.animations-active; duration: root.lit ? 620ms : 480ms; easing: ease-in-out; }
                     }
 
                     // Resplandor diagonal suave de la tarjeta iluminada.
@@ -1129,7 +1445,7 @@ export component AppWindow inherits Window {
                         border-radius: 215px;
                         background: @radial-gradient(circle, Theme.lit-glow 0%, Theme.lit-glow-fade 70%);
                         opacity: root.lit ? 1.0 : 0.0;
-                        animate opacity { duration: root.lit ? 760ms : 520ms; easing: ease-in-out; }
+                        animate opacity { enabled: UiState.animations-active; duration: root.lit ? 760ms : 520ms; easing: ease-in-out; }
                     }
 
                     // Resplandor verde en reposo.
@@ -1141,7 +1457,7 @@ export component AppWindow inherits Window {
                         border-radius: 180px;
                         background: @radial-gradient(circle, #2ECC713D 0%, #2ECC7100 70%);
                         opacity: root.lit ? 0.0 : 1.0;
-                        animate opacity { duration: 500ms; easing: ease-in-out; }
+                        animate opacity { enabled: UiState.animations-active; duration: 500ms; easing: ease-in-out; }
                     }
 
                     // Resplandor rojo ante error.
@@ -1153,7 +1469,7 @@ export component AppWindow inherits Window {
                         border-radius: 180px;
                         background: @radial-gradient(circle, #ff6b5e33 0%, #ff6b5e00 70%);
                         opacity: root.failed && !root.lit ? 1.0 : 0.0;
-                        animate opacity { duration: 450ms; easing: ease-out; }
+                        animate opacity { enabled: UiState.animations-active; duration: 450ms; easing: ease-out; }
                     }
 
                     // Anillo decorativo inferior derecho.
@@ -1166,7 +1482,7 @@ export component AppWindow inherits Window {
                         border-width: 1.5px;
                         border-color: root.lit ? Theme.lit-ring : Theme.ring;
                         background: transparent;
-                        animate border-color { duration: root.lit ? 620ms : 480ms; easing: ease-in-out; }
+                        animate border-color { enabled: UiState.animations-active; duration: root.lit ? 620ms : 480ms; easing: ease-in-out; }
                     }
 
                     // Cuadrado luminoso tipo Green Future.
@@ -1180,7 +1496,7 @@ export component AppWindow inherits Window {
                         opacity: root.lit ? 0.0 : 0.6;
                         drop-shadow-blur: 26px;
                         drop-shadow-color: #2ECC7199;
-                        animate opacity { duration: 500ms; easing: ease-out; }
+                        animate opacity { enabled: UiState.animations-active; duration: 500ms; easing: ease-out; }
                     }
 
                     // Brillo diagonal que recorre la tarjeta al conectar.
@@ -1275,7 +1591,7 @@ export component AppWindow inherits Window {
                                 font-weight: 600;
                                 letter-spacing: 1.4px;
                                 vertical-alignment: TextVerticalAlignment.center;
-                                animate color { duration: 460ms; easing: ease-in-out; }
+                                animate color { enabled: UiState.animations-active; duration: 460ms; easing: ease-in-out; }
                             }
                             Rectangle { horizontal-stretch: 1; }
 
@@ -1290,7 +1606,7 @@ export component AppWindow inherits Window {
                                     background: root.lit ? Theme.lit-pill-bg : Theme.ghost-bg;
                                     border-width: 1px;
                                     border-color: root.lit ? Theme.lit-pill-border : Theme.border;
-                                    animate background { duration: 280ms; easing: ease-in-out; }
+                                    animate background { enabled: UiState.animations-active; duration: 280ms; easing: ease-in-out; }
 
                                     HorizontalLayout {
                                         padding-left: 10px;
@@ -1308,7 +1624,7 @@ export component AppWindow inherits Window {
                                                 background: root.lit
                                                     ? (UiState.system-proxy-on ? Theme.lit-dot : Theme.lit-text-muted)
                                                     : (UiState.system-proxy-on ? P.caribbean : P.stone);
-                                                animate background { duration: 300ms; easing: ease-out; }
+                                                animate background { enabled: UiState.animations-active; duration: 300ms; easing: ease-out; }
                                             }
                                         }
                                         sysproxy-text := Text {
@@ -1319,7 +1635,7 @@ export component AppWindow inherits Window {
                                             font-size: 10px;
                                             font-weight: 500;
                                             vertical-alignment: TextVerticalAlignment.center;
-                                            animate color { duration: 400ms; easing: ease-out; }
+                                            animate color { enabled: UiState.animations-active; duration: 400ms; easing: ease-out; }
                                         }
                                     }
                                 }
@@ -1346,7 +1662,7 @@ export component AppWindow inherits Window {
                                 border-radius: 110px;
                                 background: @radial-gradient(circle, #29A65E45 0%, #29A65E00 68%);
                                 opacity: root.lit ? 0.0 : (root.failed ? 0.0 : 1.0);
-                                animate opacity { duration: 450ms; easing: ease-out; }
+                                animate opacity { enabled: UiState.animations-active; duration: 450ms; easing: ease-out; }
                             }
                             Rectangle {
                                 x: (parent.width - self.width) / 2;
@@ -1356,7 +1672,7 @@ export component AppWindow inherits Window {
                                 border-radius: 110px;
                                 background: @radial-gradient(circle, Theme.lit-orb-glow 0%, Theme.lit-orb-glow-fade 68%);
                                 opacity: root.lit ? 1.0 : 0.0;
-                                animate opacity { duration: 550ms; easing: ease-in-out; }
+                                animate opacity { enabled: UiState.animations-active; duration: 550ms; easing: ease-in-out; }
                             }
                             Rectangle {
                                 x: (parent.width - self.width) / 2;
@@ -1366,7 +1682,7 @@ export component AppWindow inherits Window {
                                 border-radius: 104px;
                                 background: @radial-gradient(circle, #ff6b5e59 0%, #ff6b5e00 68%);
                                 opacity: root.failed && !root.lit ? 1.0 : 0.0;
-                                animate opacity { duration: 350ms; easing: ease-out; }
+                                animate opacity { enabled: UiState.animations-active; duration: 350ms; easing: ease-out; }
                             }
 
                             // Anillo exterior fijo.
@@ -1381,7 +1697,7 @@ export component AppWindow inherits Window {
                                     : root.lit ? Theme.lit-orb-ring
                                     : #2ECC7142;
                                 background: transparent;
-                                animate border-color { duration: 400ms; easing: ease-out; }
+                                animate border-color { enabled: UiState.animations-active; duration: 400ms; easing: ease-out; }
                             }
 
                             // Anillo de pulso al estar conectado.
@@ -1396,10 +1712,11 @@ export component AppWindow inherits Window {
                                 background: transparent;
                                 opacity: root.pulse-phase ? 0.0
                                     : (UiState.running && UiState.animations-active && !root.wave-active && !root.disc-active ? 0.6 : 0.0);
-                                animate width { duration: root.pulse-phase ? 2200ms : 0ms; easing: ease-out; }
-                                animate height { duration: root.pulse-phase ? 2200ms : 0ms; easing: ease-out; }
-                                animate border-radius { duration: root.pulse-phase ? 2200ms : 0ms; easing: ease-out; }
+                                animate width { enabled: UiState.animations-active; duration: root.pulse-phase ? 2200ms : 0ms; easing: ease-out; }
+                                animate height { enabled: UiState.animations-active; duration: root.pulse-phase ? 2200ms : 0ms; easing: ease-out; }
+                                animate border-radius { enabled: UiState.animations-active; duration: root.pulse-phase ? 2200ms : 0ms; easing: ease-out; }
                                 animate opacity {
+                                    enabled: UiState.animations-active;
                                     duration: root.pulse-phase ? 2200ms : 160ms;
                                     easing: ease-out;
                                 }
@@ -1441,10 +1758,10 @@ export component AppWindow inherits Window {
                                 border-width: 1px;
                                 border-color: root.lit ? Theme.lit-orb-border : #ffffff26;
                                 clip: true;
-                                animate width { duration: 550ms; easing: ease-out; }
-                                animate height { duration: 550ms; easing: ease-out; }
-                                animate border-radius { duration: 550ms; easing: ease-out; }
-                                animate border-color { duration: 400ms; easing: ease-out; }
+                                animate width { enabled: UiState.animations-active; duration: 550ms; easing: ease-out; }
+                                animate height { enabled: UiState.animations-active; duration: 550ms; easing: ease-out; }
+                                animate border-radius { enabled: UiState.animations-active; duration: 550ms; easing: ease-out; }
+                                animate border-color { enabled: UiState.animations-active; duration: 400ms; easing: ease-out; }
 
                                 // Estado en reposo / procesando: verde apagado y opaco.
                                 Rectangle {
@@ -1452,7 +1769,7 @@ export component AppWindow inherits Window {
                                     height: 100%;
                                     background: @linear-gradient(145deg, #4F7D63 0%, #28543B 45%, #0F3020 100%);
                                     opacity: root.lit ? 0.0 : (root.failed ? 0.0 : 1.0);
-                                    animate opacity { duration: 400ms; easing: ease-out; }
+                                    animate opacity { enabled: UiState.animations-active; duration: 400ms; easing: ease-out; }
                                 }
                                 // Estado conectado: verde esmeralda de marca, más sereno.
                                 Rectangle {
@@ -1460,7 +1777,7 @@ export component AppWindow inherits Window {
                                     height: 100%;
                                     background: @linear-gradient(145deg, Theme.lit-orb-core-top 0%, Theme.lit-orb-core-mid 45%, Theme.lit-orb-core-bottom 100%);
                                     opacity: root.lit ? 1.0 : 0.0;
-                                    animate opacity { duration: 500ms; easing: ease-out; }
+                                    animate opacity { enabled: UiState.animations-active; duration: 500ms; easing: ease-out; }
                                 }
                                 // Estado de error.
                                 Rectangle {
@@ -1468,7 +1785,7 @@ export component AppWindow inherits Window {
                                     height: 100%;
                                     background: @linear-gradient(145deg, #ff8a7d 0%, #d92d20 70%);
                                     opacity: root.failed ? 1.0 : 0.0;
-                                    animate opacity { duration: 300ms; easing: ease-out; }
+                                    animate opacity { enabled: UiState.animations-active; duration: 300ms; easing: ease-out; }
                                 }
 
                                 // Brillo superior del núcleo.
@@ -1480,7 +1797,7 @@ export component AppWindow inherits Window {
                                     border-radius: 12px;
                                     background: #ffffff;
                                     opacity: root.failed ? 0.2 : root.lit ? 0.24 : 0.12;
-                                    animate opacity { duration: 400ms; easing: ease-out; }
+                                    animate opacity { enabled: UiState.animations-active; duration: 400ms; easing: ease-out; }
                                 }
 
                                 Image {
@@ -1491,24 +1808,29 @@ export component AppWindow inherits Window {
                                     y: (parent.height - self.height) / 2;
                                     image-fit: contain;
                                     colorize: P.white;
+                                    accessible-role: none;
                                 }
                             }
                         }
 
                         Text {
                             text: UiState.title;
+                            accessible-role: text;
+                            accessible-live-region: polite;
                             color: root.lit ? Theme.lit-text
                                 : root.failed ? Theme.red-text
                                 : Theme.text;
                             font-size: 25px;
                             font-weight: 600;
                             horizontal-alignment: TextHorizontalAlignment.center;
-                            animate color { duration: 460ms; easing: ease-in-out; }
+                            animate color { enabled: UiState.animations-active; duration: 460ms; easing: ease-in-out; }
                         }
 
                         Text {
                             text: UiState.status;
                             width: 100%;
+                            accessible-role: text;
+                            accessible-live-region: polite;
                             color: root.lit ? Theme.lit-text-soft
                                 : root.failed ? Theme.red-text
                                 : Theme.text-soft;
@@ -1518,7 +1840,7 @@ export component AppWindow inherits Window {
                                 ? TextHorizontalAlignment.left
                                 : TextHorizontalAlignment.center;
                             wrap: word-wrap;
-                            animate color { duration: 460ms; easing: ease-in-out; }
+                            animate color { enabled: UiState.animations-active; duration: 460ms; easing: ease-in-out; }
                         }
                         }
 
@@ -1528,9 +1850,9 @@ export component AppWindow inherits Window {
                             border-radius: 2px;
                             background: root.lit ? Theme.lit-track : Theme.track-soft;
                             clip: true;
-                            animate background { duration: 280ms; easing: ease-in-out; }
+                            animate background { enabled: UiState.animations-active; duration: 280ms; easing: ease-in-out; }
                             opacity: UiState.tone == "busy" ? 1.0 : 0.0;
-                            animate opacity { duration: 180ms; easing: ease-out; }
+                            animate opacity { enabled: UiState.animations-active; duration: 180ms; easing: ease-out; }
 
                             Rectangle {
                                 width: 36%;
@@ -1538,11 +1860,11 @@ export component AppWindow inherits Window {
                                 border-radius: 2px;
                                 x: root.busy-phase ? parent.width - self.width : 0px;
                                 background: root.lit ? Theme.lit-progress : P.caribbean;
-                                animate x { duration: 900ms; easing: ease-in-out; }
+                                animate x { enabled: UiState.animations-active; duration: 900ms; easing: ease-in-out; }
                             }
                         }
 
-                        ActionButton {
+                        connect-button := ActionButton {
                             label: UiState.busy ? "Procesando…"
                                 : UiState.running ? "Desconectar"
                                 : "Conectar";
@@ -1601,8 +1923,8 @@ export component AppWindow inherits Window {
                     border-width: 1px;
                     border-color: Theme.border;
                     clip: true;
-                    animate background { duration: 320ms; easing: ease-in-out; }
-                    animate border-color { duration: 320ms; easing: ease-in-out; }
+                    animate background { enabled: UiState.animations-active; duration: 320ms; easing: ease-in-out; }
+                    animate border-color { enabled: UiState.animations-active; duration: 320ms; easing: ease-in-out; }
 
                     VerticalLayout {
                         x: 18px;
@@ -1626,7 +1948,7 @@ export component AppWindow inherits Window {
                                     color: Theme.text;
                                     font-size: 15px;
                                     font-weight: 600;
-                                    animate color { duration: 280ms; easing: ease-in-out; }
+                                    animate color { enabled: UiState.animations-active; duration: 280ms; easing: ease-in-out; }
                                 }
                                 Text {
                                     text: "Servidor y credenciales de la UPR";
@@ -1692,9 +2014,10 @@ export component AppWindow inherits Window {
                                     font-size: 10.5px;
                                     font-weight: 500;
                                     letter-spacing: 0.3px;
-                                    animate color { duration: 280ms; easing: ease-in-out; }
+                                    animate color { enabled: UiState.animations-active; duration: 280ms; easing: ease-in-out; }
                                 }
                                 Field {
+                                    label: "Servidor de la UPR";
                                     placeholder: "proxy.upr.edu.cu";
                                     value <=> UiState.upstream-host;
                                     enabled: !UiState.running;
@@ -1711,9 +2034,10 @@ export component AppWindow inherits Window {
                                     font-size: 10.5px;
                                     font-weight: 500;
                                     letter-spacing: 0.3px;
-                                    animate color { duration: 280ms; easing: ease-in-out; }
+                                    animate color { enabled: UiState.animations-active; duration: 280ms; easing: ease-in-out; }
                                 }
                                 Field {
+                                    label: "Puerto";
                                     placeholder: "8080";
                                     value <=> UiState.upstream-port;
                                     enabled: !UiState.running;
@@ -1736,9 +2060,10 @@ export component AppWindow inherits Window {
                                     font-size: 10.5px;
                                     font-weight: 500;
                                     letter-spacing: 0.3px;
-                                    animate color { duration: 280ms; easing: ease-in-out; }
+                                    animate color { enabled: UiState.animations-active; duration: 280ms; easing: ease-in-out; }
                                 }
                                 Field {
+                                    label: "Usuario";
                                     placeholder: "usuario";
                                     value <=> UiState.user;
                                 }
@@ -1754,9 +2079,10 @@ export component AppWindow inherits Window {
                                     font-size: 10.5px;
                                     font-weight: 500;
                                     letter-spacing: 0.3px;
-                                    animate color { duration: 280ms; easing: ease-in-out; }
+                                    animate color { enabled: UiState.animations-active; duration: 280ms; easing: ease-in-out; }
                                 }
                                 Field {
+                                    label: "Contraseña";
                                     placeholder: "contraseña";
                                     masked: !UiState.show-password;
                                     mask-text: UiState.password-mask;
@@ -1801,7 +2127,7 @@ export component AppWindow inherits Window {
                                     height: 5px;
                                     border-radius: 3px;
                                     background: UiState.running ? P.meadow : P.caribbean;
-                                    animate background { duration: 300ms; easing: ease-out; }
+                                    animate background { enabled: UiState.animations-active; duration: 300ms; easing: ease-out; }
                                 }
                             }
                             Text {
@@ -1812,7 +2138,7 @@ export component AppWindow inherits Window {
                                 font-size: 10.5px;
                                 font-weight: 500;
                                 vertical-alignment: TextVerticalAlignment.center;
-                                animate color { duration: 300ms; easing: ease-out; }
+                                animate color { enabled: UiState.animations-active; duration: 300ms; easing: ease-out; }
                             }
                         }
                     }
@@ -1826,15 +2152,15 @@ export component AppWindow inherits Window {
                     border-width: 1px;
                     border-color: Theme.border;
                     clip: true;
-                    animate background { duration: 320ms; easing: ease-in-out; }
-                    animate border-color { duration: 320ms; easing: ease-in-out; }
+                    animate background { enabled: UiState.animations-active; duration: 320ms; easing: ease-in-out; }
+                    animate border-color { enabled: UiState.animations-active; duration: 320ms; easing: ease-in-out; }
 
                     VerticalLayout {
                         x: 18px;
-                        y: 16px;
+                        y: 14px;
                         width: parent.width - 36px;
-                        height: parent.height - 32px;
-                        spacing: 8px;
+                        height: parent.height - 28px;
+                        spacing: 6px;
 
                         VerticalLayout {
                             spacing: 0px;
@@ -1844,10 +2170,10 @@ export component AppWindow inherits Window {
                                 color: Theme.text;
                                 font-size: 15px;
                                 font-weight: 600;
-                                animate color { duration: 280ms; easing: ease-in-out; }
+                                animate color { enabled: UiState.animations-active; duration: 280ms; easing: ease-in-out; }
                             }
                             Text {
-                                text: "Sistema, captura de tráfico y arranque";
+                                text: "Sistema, captura de tráfico, accesibilidad y arranque";
                                 color: Theme.text-hint;
                                 font-size: 10.8px;
                                 font-weight: 400;
@@ -1912,6 +2238,18 @@ export component AppWindow inherits Window {
 
                             ToggleRow {
                                 vertical-stretch: 1;
+                                label: "Reducir movimiento";
+                                hint: "Pausa animaciones y cursores parpadeantes.";
+                                checked: UiState.reduce-motion;
+                                toggled(v) => {
+                                    UiState.reduce-motion = v;
+                                    root.save-prefs();
+                                }
+                            }
+                            Rectangle { height: 1px; background: Theme.border-soft; }
+
+                            ToggleRow {
+                                vertical-stretch: 1;
                                 label: "Arranque automático";
                                 hint: "Inicia la app oculta con el proxy conectado al encender.";
                                 checked: UiState.autostart;
@@ -1936,19 +2274,59 @@ export component AppWindow inherits Window {
             }
             Rectangle { horizontal-stretch: 1; }
 
-            about-touch := TouchArea {
-                width: about-link.preferred-width;
+            about-button := Rectangle {
+                width: about-label.preferred-width + 12px;
                 height: parent.height;
-                mouse-cursor: pointer;
-                clicked => { UiState.about-open = true; }
+                border-radius: 6px;
+                background: about-touch.has-hover ? Theme.hover-soft : transparent;
+                accessible-role: button;
+                accessible-label: "Acerca de";
+                accessible-action-default => { UiState.about-open = true; }
+                forward-focus: about-focus;
 
-                about-link := Text {
+                about-touch := TouchArea {
+                    clicked => {
+                        about-focus.focus();
+                        UiState.about-open = true;
+                    }
+                    mouse-cursor: pointer;
+                }
+
+                about-label := Text {
                     text: "Acerca de";
+                    x: 6px;
+                    y: 0px;
+                    width: parent.width - 12px;
+                    height: parent.height;
                     color: about-touch.has-hover ? Theme.text : Theme.text-soft;
                     font-size: 10.2px;
                     font-weight: 500;
                     vertical-alignment: TextVerticalAlignment.center;
-                    animate color { duration: 140ms; easing: ease-out; }
+                    accessible-role: none;
+                    animate color { enabled: UiState.animations-active; duration: 140ms; easing: ease-out; }
+                }
+
+                about-focus := FocusScope {
+                    x: 0px;
+                    width: 0px;
+                    key-pressed(event) => {
+                        if (event.text == Key.Space || event.text == Key.Return) {
+                            about-touch.clicked();
+                            return accept;
+                        }
+                        return reject;
+                    }
+                }
+
+                if about-focus.has-focus : Rectangle {
+                    x: -3px;
+                    y: -3px;
+                    width: parent.width + 6px;
+                    height: parent.height + 6px;
+                    border-radius: 9px;
+                    border-width: 2px;
+                    border-color: Theme.focus;
+                    background: transparent;
                 }
             }
         }
@@ -1964,6 +2342,22 @@ export component AppWindow inherits Window {
         TouchArea {
             clicked => { UiState.logs-open = false; }
         }
+
+        logs-modal-focus := FocusScope {
+            x: 0px;
+            y: 0px;
+            width: 100%;
+            height: 100%;
+            accessible-role: region;
+            accessible-label: "Registro de la sesión";
+            init => { self.focus(); }
+            key-pressed(event) => {
+                if (event.text == Key.Escape) {
+                    UiState.logs-open = false;
+                    return accept;
+                }
+                return reject;
+            }
 
         Rectangle {
             width: min(parent.width - 100px, 780px);
@@ -2044,6 +2438,8 @@ export component AppWindow inherits Window {
                     font-size: 10.5px;
                     font-weight: 400;
                     wrap: word-wrap;
+                    accessible-role: text;
+                    accessible-live-region: polite;
                 }
 
                 Rectangle { height: 1px; background: Theme.border-soft; }
@@ -2055,7 +2451,7 @@ export component AppWindow inherits Window {
                     border-width: 1px;
                     border-color: Theme.border-soft;
                     clip: true;
-                    animate background { duration: 320ms; easing: ease-in-out; }
+                    animate background { enabled: UiState.animations-active; duration: 320ms; easing: ease-in-out; }
 
                     ScrollView {
                         width: 100%;
@@ -2085,6 +2481,7 @@ export component AppWindow inherits Window {
                 }
             }
         }
+        }
     }
 
     // --- Overlay «Acerca de» -------------------------------------------------
@@ -2097,6 +2494,22 @@ export component AppWindow inherits Window {
         TouchArea {
             clicked => { UiState.about-open = false; }
         }
+
+        about-modal-focus := FocusScope {
+            x: 0px;
+            y: 0px;
+            width: 100%;
+            height: 100%;
+            accessible-role: region;
+            accessible-label: "Acerca de UPR Proxy Desktop";
+            init => { self.focus(); }
+            key-pressed(event) => {
+                if (event.text == Key.Escape) {
+                    UiState.about-open = false;
+                    return accept;
+                }
+                return reject;
+            }
 
         Rectangle {
             width: 460px;
@@ -2144,6 +2557,7 @@ export component AppWindow inherits Window {
                             y: (parent.height - self.height) / 2;
                             image-fit: contain;
                             colorize: P.rich-black;
+                            accessible-role: none;
                         }
                     }
 
@@ -2198,6 +2612,8 @@ export component AppWindow inherits Window {
                             font-weight: 400;
                             wrap: word-wrap;
                             width: 100%;
+                            accessible-role: text;
+                            accessible-live-region: polite;
                         }
                     }
 
@@ -2292,6 +2708,7 @@ export component AppWindow inherits Window {
                 }
             }
         }
+        }
     }
 
     // --- Overlay de actualización -------------------------------------------
@@ -2303,6 +2720,22 @@ export component AppWindow inherits Window {
 
         // Bloquea cualquier interacción con la ventana mientras el aviso está abierto.
         TouchArea { }
+
+        update-modal-focus := FocusScope {
+            x: 0px;
+            y: 0px;
+            width: 100%;
+            height: 100%;
+            accessible-role: region;
+            accessible-label: UiState.update-title + (UiState.update-version == "" ? "" : ", versión " + UiState.update-version);
+            init => { self.focus(); }
+            key-pressed(event) => {
+                if (event.text == Key.Escape && UiState.update-phase != "downloading" && UiState.update-phase != "installing") {
+                    root.update-dismiss();
+                    return accept;
+                }
+                return reject;
+            }
 
         Rectangle {
             width: min(parent.width - 80px, 520px);
@@ -2354,6 +2787,7 @@ export component AppWindow inherits Window {
                             y: (parent.height - self.height) / 2;
                             image-fit: contain;
                             colorize: P.rich-black;
+                            accessible-role: none;
                         }
                     }
 
@@ -2437,6 +2871,11 @@ export component AppWindow inherits Window {
                     height: 8px;
                     border-radius: 4px;
                     background: Theme.track-soft;
+                    accessible-role: progress-indicator;
+                    accessible-label: "Progreso de la actualización";
+                    accessible-value: UiState.update-status;
+                    accessible-value-minimum: 0.0;
+                    accessible-value-maximum: 100.0;
 
                     Rectangle {
                         x: 0px;
@@ -2445,7 +2884,7 @@ export component AppWindow inherits Window {
                         width: 6px + (parent.width - 6px) * (UiState.update-phase == "installing" ? 1.0 : UiState.update-progress);
                         border-radius: 4px;
                         background: @linear-gradient(90deg, #1F9D55 0%, #2ECC71 100%);
-                        animate width { duration: 180ms; easing: ease-out; }
+                        animate width { enabled: UiState.animations-active; duration: 180ms; easing: ease-out; }
                     }
                 }
 
@@ -2456,6 +2895,8 @@ export component AppWindow inherits Window {
                     font-size: 11.8px;
                     font-weight: 400;
                     wrap: word-wrap;
+                    accessible-role: text;
+                    accessible-live-region: polite;
                 }
 
                 Rectangle {
@@ -2468,16 +2909,60 @@ export component AppWindow inherits Window {
                     width: 100%;
                     spacing: 10px;
 
-                    if UiState.update-version != "" : Text {
-                        text: "Ver página de la versión";
-                        color: release-touch.has-hover ? Theme.text : Theme.text-hint;
-                        font-size: 10.8px;
-                        font-weight: 500;
-                        vertical-alignment: TextVerticalAlignment.center;
+                    if UiState.update-version != "" : Rectangle {
+                        width: release-label.preferred-width + 12px;
+                        height: 36px;
+                        border-radius: 8px;
+                        background: release-touch.has-hover ? Theme.hover-soft : transparent;
+                        accessible-role: button;
+                        accessible-label: "Ver página de la versión";
+                        accessible-action-default => { root.update-open-release(); }
+                        forward-focus: release-focus;
+                        animate background { enabled: UiState.animations-active; duration: 140ms; easing: ease-out; }
+
+                        release-label := Text {
+                            text: "Ver página de la versión";
+                            x: 6px;
+                            y: 0px;
+                            width: parent.width - 12px;
+                            height: parent.height;
+                            color: release-touch.has-hover ? Theme.text : Theme.text-hint;
+                            font-size: 10.8px;
+                            font-weight: 500;
+                            vertical-alignment: TextVerticalAlignment.center;
+                            accessible-role: none;
+                            animate color { enabled: UiState.animations-active; duration: 140ms; easing: ease-out; }
+                        }
 
                         release-touch := TouchArea {
-                            clicked => { root.update-open-release(); }
+                            clicked => {
+                                release-focus.focus();
+                                root.update-open-release();
+                            }
                             mouse-cursor: pointer;
+                        }
+
+                        release-focus := FocusScope {
+                            x: 0px;
+                            width: 0px;
+                            key-pressed(event) => {
+                                if (event.text == Key.Space || event.text == Key.Return) {
+                                    release-touch.clicked();
+                                    return accept;
+                                }
+                                return reject;
+                            }
+                        }
+
+                        if release-focus.has-focus : Rectangle {
+                            x: -3px;
+                            y: -3px;
+                            width: parent.width + 6px;
+                            height: parent.height + 6px;
+                            border-radius: 11px;
+                            border-width: 2px;
+                            border-color: Theme.focus;
+                            background: transparent;
                         }
                     }
 
@@ -2516,6 +3001,7 @@ export component AppWindow inherits Window {
                     }
                 }
             }
+        }
         }
     }
 
@@ -2559,7 +3045,7 @@ export component AppWindow inherits Window {
     // Arranque y avance de la onda de conexión (≈1,2 s).
     Timer {
         interval: 30ms;
-        running: root.connect-step == 1 && !root.wave-active;
+        running: root.connect-step == 1 && !root.wave-active && UiState.animations-active;
         triggered => {
             root.connect-step = 2;
             root.wave-progress = 0.0;
@@ -2568,7 +3054,7 @@ export component AppWindow inherits Window {
     }
     Timer {
         interval: 30ms;
-        running: root.wave-active;
+        running: root.wave-active && UiState.animations-active;
         triggered => {
             if (root.wave-progress >= 1.0) {
                 root.wave-active = false;
@@ -2581,7 +3067,7 @@ export component AppWindow inherits Window {
     // Arranque y avance de la onda de desconexión (≈1,2 s).
     Timer {
         interval: 30ms;
-        running: root.disconnect-step == 1 && !root.disc-active;
+        running: root.disconnect-step == 1 && !root.disc-active && UiState.animations-active;
         triggered => {
             root.disconnect-step = 2;
             root.disc-progress = 0.0;
@@ -2590,7 +3076,7 @@ export component AppWindow inherits Window {
     }
     Timer {
         interval: 30ms;
-        running: root.disc-active;
+        running: root.disc-active && UiState.animations-active;
         triggered => {
             if (root.disc-progress >= 1.0) {
                 root.disc-active = false;
