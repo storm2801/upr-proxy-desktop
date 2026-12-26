@@ -6,8 +6,37 @@ clave pública embebida en el binario, descarga el artefacto que corresponde a
 la instalación, comprueba su SHA-256 y su tamaño, y solo entonces lo instala.
 
 Las versiones anteriores a 1.1.0 (como 1.0.7) no incluyen este actualizador:
-quien tenga una de ellas debe instalar 1.1.0 una vez de forma manual. A partir
-de 1.1.0 las actualizaciones posteriores se avisan y aplican desde la app.
+quien tenga una de ellas debe instalar una versión 1.1.x o posterior una vez
+de forma manual. A partir de ahí las actualizaciones se avisan y aplican desde
+la app.
+
+## Cómo actualizar a mano desde 1.0.7 o anterior
+
+1. Descarga el instalador de la última release en
+   [Releases](https://github.com/storm2801/upr-proxy-desktop/releases/latest):
+   `UPR-Proxy-<versión>-macos.zip`/`.dmg`/`.pkg` en macOS,
+   `UPR-Proxy-<versión>-windows-setup.exe` en Windows o el `.deb`/`.tar.gz`
+   correspondiente en Linux.
+2. Verifica el archivo con `SHA256SUMS.txt` de esa misma release si lo
+   descargaste desde el navegador.
+3. Instala encima de la versión anterior con el procedimiento de tu plataforma
+   (sección **Instalación** del README). Las preferencias y credenciales del
+   llavero se conservan; no hace falta desinstalar primero.
+4. Abre la app. Al ser una versión con actualizador propio, la primera
+   comprobación automática buscará versiones más nuevas y, si existen, ofrecerá
+   instalarlas. **No hace falta repetir la instalación manual en cada versión
+   siguiente.**
+
+### Aviso de instalación manual
+
+Al detectar que la versión guardada en preferencias (`last_run_version`) es
+distinta de la que se está ejecutando, la app muestra un aviso visible en la
+ventana y un mensaje en **Acerca de → Actualizaciones**. El aviso explica que
+la instalación manual se completó y que las próximas actualizaciones se
+avisarán e instalarán desde la app. Se descarta con **Entendido** sin reabrir
+el diálogo de actualización. Si el arranque confirma una actualización
+automática mediante `update-pending.json`, se muestra ese resultado en su
+lugar; si la versión no cambió, no se muestra nada.
 
 ## Aviso al usuario
 
@@ -27,6 +56,9 @@ de 1.1.0 las actualizaciones posteriores se avisan y aplican desde la app.
 - Mientras se descarga, el diálogo muestra progreso, porcentaje y el botón
   **Cancelar descarga**. Si la descarga falla, permite **Reintentar**. Durante
   la instalación no hay acciones disponibles.
+- El diálogo de actualización se cierra con **Escape** en las mismas fases en
+  que está disponible **Más tarde**; durante la descarga o instalación no se
+  cierra con Escape.
 
 ## Manifiesto y firma
 

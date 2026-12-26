@@ -227,8 +227,17 @@ callbacks de ventana y bandeja.
 
 En Windows se compila solo el renderizador por software de Slint (menos tamaño
 y sin depender de OpenGL). En macOS y Linux se mantiene femtovg con respaldo
-software (`SLINT_BACKEND=winit-software`). La feature de accesibilidad de Slint
-queda desactivada para reducir el tamaño del ejecutable.
+software (`SLINT_BACKEND=winit-software`).
+
+La feature `accessibility` de Slint está activada en todas las plataformas para
+exponer el árbol de accesibilidad nativo (AccessKit en macOS y Windows,
+AT-SPI en Linux). La interfaz declara roles, etiquetas, estados y regiones
+vivas; los controles personalizados reciben foco con Tab, se activan con
+Espacio o Intro y muestran un anillo de foco visible. Los diálogos modales
+enfocan su contenido al abrirse, se cierran con Escape cuando está permitido y
+devuelven el foco al control que los abrió. El texto de estado usa contraste
+AA y la preferencia **Reducir movimiento** de Ajustes (`reduce-motion` en
+`prefs.json`) detiene animaciones y cursores parpadeantes.
 
 ## Empaquetado
 

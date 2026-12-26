@@ -31,6 +31,7 @@ pub struct DiagnosticFacts {
     pub autostart: bool,
     pub close_to_tray: bool,
     pub light_mode: bool,
+    pub reduce_motion: bool,
     pub upstream_host: String,
     pub upstream_port: String,
     pub local_addr: Option<String>,
@@ -61,6 +62,7 @@ impl DiagnosticFacts {
             autostart: core.autostart,
             close_to_tray: core.close_to_tray,
             light_mode: core.light_mode,
+            reduce_motion: core.reduce_motion,
             upstream_host: core.upstream_host.clone(),
             upstream_port: core.upstream_port.clone(),
             local_addr: core.local_addr().map(|address| address.to_string()),
@@ -145,6 +147,10 @@ pub fn render_report(
         yes_no(facts.close_to_tray)
     ));
     report.push_str(&format!("  - tema claro: {}\n", yes_no(facts.light_mode)));
+    report.push_str(&format!(
+        "  - reducir movimiento: {}\n",
+        yes_no(facts.reduce_motion)
+    ));
     report.push_str(&format!(
         "\nPrivacidad: usuario, contraseña, tokens y secretos se sustituyen por {PLACEHOLDER}.\n"
     ));
@@ -300,6 +306,7 @@ mod tests {
             autostart: false,
             close_to_tray: true,
             light_mode: false,
+            reduce_motion: true,
             upstream_host: "proxy.upr.edu.cu".to_string(),
             upstream_port: "8080".to_string(),
             local_addr: Some("127.0.0.1:8081".to_string()),
@@ -344,6 +351,7 @@ mod tests {
         assert!(report.contains("UPR Proxy Desktop 1.2.0"));
         assert!(report.contains(PLACEHOLDER));
         assert!(report.contains("proxy.upr.edu.cu:8080"));
+        assert!(report.contains("reducir movimiento: sí"));
     }
 
     #[test]

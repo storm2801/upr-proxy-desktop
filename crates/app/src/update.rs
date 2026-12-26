@@ -55,6 +55,9 @@ pub struct UpdateState {
     pub about_status: String,
     pub about_error: bool,
     pub checking: bool,
+    /// Aviso visible tras instalar una versión nueva a mano.
+    pub install_notice: String,
+    pub(crate) marker_handled: bool,
     pub(crate) manual_pending: bool,
     pub(crate) dismissed_version: Option<String>,
     pub(crate) lock: Option<UpdateLock>,
@@ -78,6 +81,8 @@ impl UpdateState {
             about_status: String::new(),
             about_error: false,
             checking: false,
+            install_notice: String::new(),
+            marker_handled: false,
             manual_pending: false,
             dismissed_version: None,
             lock: None,
@@ -102,6 +107,7 @@ impl UpdateState {
         let Some(pending) = read_pending(&marker) else {
             return;
         };
+        self.marker_handled = true;
         let current = env!("CARGO_PKG_VERSION").parse::<Version>().ok();
         let target = pending.to.parse::<Version>().ok();
         match (current, target) {
@@ -134,6 +140,45 @@ impl UpdateState {
             }
             _ => {}
         }
+    }
+
+    /// Aviso tras una instalación manual de una versión nueva.
+    ///
+    /// Quien viene de 1.0.7 (sin actualizador) instala a mano la primera versión
+    /// con actualizador; desde ahí la app avisa e instala las siguientes. No se
+    /// muestra si el arranque ya confirmó o diagnosticó una actualización
+    /// automática mediante el marcador pendiente.
+    pub fn note_manual_install(&mut self, previous_version: &str) {
+        if self.marker_handled {
+            return;
+        }
+        let current = env!("CARGO_PKG_VERSION");
+        let previous = previous_version.trim();
+        if previous == current {
+            return;
+        }
+        let message = if previous.is_empty() {
+            format!(
+                "Instalación manual completada. Desde la versión {current} la app te avisará de nuevas versiones y las instalará por ti."
+            )
+        } else {
+            format!(
+                "Instalación manual completada ({previous} → {current}). Desde ahora la app te avisará de nuevas versiones y las instalará por ti."
+            )
+        };
+        tracing::info!(
+            anterior = %previous,
+            actual = %current,
+            "instalación manual detectada; actualizaciones automáticas activas"
+        );
+        self.about_status = message.clone();
+        self.about_error = false;
+        self.install_notice = message;
+    }
+
+    /// Oculta el aviso de instalación manual en esta sesión.
+    pub fn dismiss_install_notice(&mut self) {
+        self.install_notice.clear();
     }
 
     pub fn title(&self) -> &'static str {
@@ -604,8 +649,54 @@ mod tests {
         assert_eq!(state.phase, UpdatePhase::Prompt);
         assert!(state.about_status.contains("1.0.7"));
         assert!(!state.about_error);
+        assert!(state.install_notice.is_empty());
         assert!(!marker.exists());
         assert!(!downloads.exists());
+    }
+
+    #[test]
+    fn manual_install_notice_does_not_reopen_modal_or_override_auto_update() {
+        let mut state = UpdateState::empty();
+        state.note_manual_install("1.0.7");
+        assert!(!state.modal_open);
+        assert!(!state.about_error);
+        assert!(state.about_status.contains("Instalación manual"));
+        assert!(state.install_notice.contains("Instalación manual"));
+        assert!(state.install_notice.contains(env!("CARGO_PKG_VERSION")));
+        assert!(state.install_notice.contains("1.0.7"));
+        assert!(state.install_notice.contains("avisará"));
+        assert!(state.install_notice.contains("instalará"));
+
+        state.dismiss_install_notice();
+        assert!(state.install_notice.is_empty());
+        assert!(!state.modal_open);
+
+        // Una instalación desde prefs antiguas (sin versión registrada) también avisa.
+        let mut legacy = UpdateState::empty();
+        legacy.note_manual_install("");
+        assert!(legacy.install_notice.contains("Instalación manual"));
+        assert!(!legacy.modal_open);
+
+        // Misma versión: no hay nada que avisar.
+        let mut same = UpdateState::empty();
+        same.note_manual_install(env!("CARGO_PKG_VERSION"));
+        assert!(same.install_notice.is_empty());
+        assert!(same.about_status.is_empty());
+
+        // Si el marcador pendiente confirmó una actualización automática, manda su mensaje.
+        let temp = TempDir::new("manual-after-auto");
+        let marker = temp.0.join("update-pending.json");
+        write_pending(
+            &marker,
+            &PendingUpdate::now("1.0.7", env!("CARGO_PKG_VERSION"), "desktop-vtest"),
+        )
+        .unwrap();
+        let mut auto = UpdateState::empty();
+        auto.apply_loaded_marker(&temp.0);
+        auto.note_manual_install("1.0.7");
+        assert!(auto.install_notice.is_empty());
+        assert!(auto.about_status.contains("Actualizado correctamente"));
+        assert!(!auto.modal_open);
     }
 
     #[test]

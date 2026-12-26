@@ -276,6 +276,8 @@ pub struct AppCore {
     pub autostart: bool,
     pub close_to_tray: bool,
     pub light_mode: bool,
+    /// Movimiento reducido: sin animaciones ambientales ni transiciones.
+    pub reduce_motion: bool,
     pub quitting: bool,
     pub pending_quit: bool,
     pub started_hidden: bool,
@@ -296,7 +298,12 @@ impl AppCore {
             }
         };
 
+        let prefs_existed = Prefs::path().is_some_and(|path| path.is_file());
         let prefs = Prefs::load();
+        let mut update = UpdateState::load();
+        if prefs_existed {
+            update.note_manual_install(&prefs.last_run_version);
+        }
         tracing::info!(
             ruta = ?Prefs::path(),
             captura_transparente = prefs.transparent_proxy,
@@ -383,10 +390,11 @@ impl AppCore {
             autostart: autostart::is_enabled().unwrap_or(false),
             close_to_tray: prefs.close_to_tray,
             light_mode: prefs.light_mode,
+            reduce_motion: prefs.reduce_motion,
             quitting: false,
             pending_quit: false,
             started_hidden: options.hidden,
-            update: UpdateState::load(),
+            update,
         }
     }
 
@@ -1284,6 +1292,8 @@ impl AppCore {
             portal_on_start: self.portal_on_start,
             close_to_tray: self.close_to_tray,
             light_mode: self.light_mode,
+            reduce_motion: self.reduce_motion,
+            last_run_version: env!("CARGO_PKG_VERSION").to_string(),
         };
 
         if let Err(error) = prefs.save() {
