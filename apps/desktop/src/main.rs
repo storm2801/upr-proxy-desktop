@@ -17,6 +17,7 @@ slint::include_modules!();
 
 const INTRANET_URL: &str = "http://intranet.upr.edu.cu/";
 const REPO_URL: &str = "https://github.com/storm2801/upr-proxy-desktop";
+const FAQ_URL: &str = "https://github.com/storm2801/upr-proxy-desktop/blob/main/docs/FAQ.md";
 const HECTOR_URL: &str = "https://github.com/storm2801";
 const MARCEL_URL: &str = "https://github.com/m4rc3lex";
 
@@ -357,6 +358,11 @@ fn main() -> Result<(), slint::PlatformError> {
     window.on_open_repository(move || {
         if let Err(error) = open_url(REPO_URL) {
             tracing::warn!(%error, "no se pudo abrir el repositorio");
+        }
+    });
+    window.on_open_faq(move || {
+        if let Err(error) = open_url(FAQ_URL) {
+            tracing::warn!(%error, "no se pudo abrir las preguntas frecuentes");
         }
     });
     window.on_open_hector(move || {

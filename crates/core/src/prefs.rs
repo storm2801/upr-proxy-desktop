@@ -181,14 +181,14 @@ mod tests {
         let prefs = Prefs {
             light_mode: true,
             reduce_motion: true,
-            last_run_version: "1.1.1".to_string(),
+            last_run_version: "1.2.0".to_string(),
             ..Prefs::default()
         };
         let raw = serde_json::to_string(&prefs).expect("serializa");
         let back: Prefs = serde_json::from_str(&raw).expect("deserializa");
         assert!(back.light_mode);
         assert!(back.reduce_motion);
-        assert_eq!(back.last_run_version, "1.1.1");
+        assert_eq!(back.last_run_version, "1.2.0");
         assert_eq!(prefs, back);
     }
 }

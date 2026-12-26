@@ -968,6 +968,7 @@ export component AppWindow inherits Window {
     callback tray-portal();
     callback tray-quit();
     callback open-repository();
+    callback open-faq();
     callback open-hector();
     callback open-marcel();
     callback check-updates();
@@ -2690,6 +2691,16 @@ export component AppWindow inherits Window {
 
                     AboutRepoLink {
                         clicked => { root.open-repository(); }
+                    }
+
+                    ActionButton {
+                        label: "Preguntas frecuentes";
+                        kind: "ghost";
+                        width: 156px;
+                        height: 34px;
+                        radius: 9px;
+                        font-size: 11px;
+                        clicked => { root.open-faq(); }
                     }
 
                     Rectangle {

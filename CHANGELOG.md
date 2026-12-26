@@ -3,6 +3,41 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Versionado semántico independiente del repositorio Android.
 
+## [1.2.0] - 2026-12-25
+
+### Añadido
+
+- **Diagnóstico sanitizado exportable**: redactor de secretos por patrones y
+  credenciales activas; «Exportar diagnóstico» guarda un `.txt` sin usuario,
+  contraseña ni tokens. El registro, su copia y el visor usan el mismo texto
+  redactado.
+- **Preguntas frecuentes**: guía `docs/FAQ.md` enlazada desde el README y desde
+  «Acerca de».
+- **Recuperación de red**: diario atómico `recovery.json` sin secretos,
+  limpieza de capturas huérfanas, restauración real del proxy del sistema y
+  bloqueo de instancia única con `app.lock`.
+- **Supervisor de conexión**: comprobación cada 20 s con detección de
+  suspensión y cambios de WiFi o cable, sondeos asíncronos, reintentos con
+  espera creciente y reinicio del proxy local si muere.
+- **Accesibilidad**: `accessibility` de Slint (AccessKit en macOS/Windows,
+  AT-SPI en Linux), roles y etiquetas accesibles, foco por Tab,
+  Espacio/Intro, cierre con Escape y regiones vivas.
+- **Reducir movimiento**: preferencia persistente en Ajustes que pausa
+  animaciones y cursores parpadeantes.
+- **Aviso de instalación manual**: detecta el cambio de versión
+  (`last_run_version`), explica que el actualizador ya está activo y se cierra
+  con «Entendido» sin reabrir el diálogo de actualización.
+
+### Cambiado
+
+- **Contrastes AA** en la paleta de la interfaz, bordes de error y foco visible.
+- **Ajustes más compactos**: seis filas visibles a `1060×780`, con foco y
+  `ToggleRow` de altura mínima de 44 px.
+- **Diálogos «Acerca de», Registro y Actualización** con foco inicial, Escape y
+  devolución del foco al control anterior.
+- Guía de actualización desde 1.0.7 y documentación de arquitectura y
+  seguridad alineadas con la versión 1.2.0.
+
 ## [1.1.1] - 2026-12-24
 
 ### Corregido
