@@ -27,7 +27,7 @@ curl -fsSL https://raw.githubusercontent.com/storm2801/upr-proxy-desktop/main/sc
 
 ### Windows 10/11 (x64 y x86)
 
-Descarga [`UPR-Proxy-1.2.0-windows-setup.exe`](https://github.com/storm2801/upr-proxy-desktop/releases/download/desktop-v1.2.0/UPR-Proxy-1.2.0-windows-setup.exe) y ejecútalo.
+Descarga [`UPR-Proxy-1.2.1-windows-setup.exe`](https://github.com/storm2801/upr-proxy-desktop/releases/download/desktop-v1.2.1/UPR-Proxy-1.2.1-windows-setup.exe) y ejecútalo.
 
 ### Linux (x86_64 y arm64)
 
@@ -49,16 +49,22 @@ manejan bien proxies autenticados o ignoran el proxy del sistema.
 `127.0.0.1:8081` y encadena todo el tráfico al proxy de la UPR con tus
 credenciales del portal. Funciona en **macOS, Windows y Linux**.
 
+> **Aviso:** UPR Proxy Desktop es un proyecto independiente. No está afiliado,
+> patrocinado ni respaldado oficialmente por la Universidad de Pinar del Río
+> (UPR) ni por sus dependencias. El nombre «UPR» se usa solo para indicar la
+> red del campus a la que la app se conecta.
+
 > **¿Buscas la app móvil o el APK?**
 > Vive en **[storm2801/upr-proxy](https://github.com/storm2801/upr-proxy)**.
 > Este repositorio es solo la versión de escritorio.
 
-**Estado actual:** versión estable **1.2.0**. Incluye el actualizador firmado:
+**Estado actual:** versión estable **1.2.1**. Incluye el actualizador firmado:
 la app avisa de nuevas versiones al abrir y las instala tras verificar la firma
 Ed25519 del manifiesto y el SHA-256 del artefacto. Quien venga de 1.0.7 o
-anterior debe instalar 1.2.0 una vez de forma manual; desde ahí las siguientes
+anterior debe instalar 1.2.1 una vez de forma manual; desde ahí las siguientes
 actualizaciones se avisan e instalan desde la app. Si acabas de instalar a mano,
-verás un aviso en la ventana que lo explica.
+verás un aviso en la ventana que lo explica. La 1.2.1 pule el foco y los bordes
+de la interfaz, centra los interruptores y simplifica «Acerca de».
 
 ### Funciones principales
 
@@ -98,7 +104,7 @@ verás un aviso en la ventana que lo explica.
 ## Interfaz
 
 <div align="center">
-  <img src="docs/assets/demo.gif" alt="Demostración animada: inicio, onda de conexión, conectado, Acerca de y modo claro" width="820">
+  <img src="docs/assets/demo.gif" alt="Vista animada: inicio, conectado, Acerca de, modo claro y modo claro conectado" width="820">
 </div>
 
 | Sin conexión (tema oscuro) | Conectado |
@@ -126,11 +132,11 @@ incluyen `SHA256SUMS.txt`.
 
 | Plataforma | Artefacto principal | Otros artefactos |
 | --- | --- | --- |
-| macOS 11+ (universal) | `UPR-Proxy-1.2.0-macos.zip` | `UPR-Proxy-1.2.0-macos.dmg`, `UPR-Proxy-1.2.0-macos.pkg` |
-| Windows 10/11 x64 | `UPR-Proxy-1.2.0-windows-setup.exe` | `upr-proxy-desktop-windows-x86_64.zip` |
-| Windows 10/11 x86 | `UPR-Proxy-1.2.0-windows-setup.exe` | `upr-proxy-desktop-windows-i686.zip` |
-| Linux x86_64 | `upr-proxy-desktop_1.2.0_amd64.deb` | `upr-proxy-desktop-linux-x86_64.tar.gz` |
-| Linux arm64 | `upr-proxy-desktop_1.2.0_arm64.deb` | `upr-proxy-desktop-linux-aarch64.tar.gz` |
+| macOS 11+ (universal) | `UPR-Proxy-1.2.1-macos.zip` | `UPR-Proxy-1.2.1-macos.dmg`, `UPR-Proxy-1.2.1-macos.pkg` |
+| Windows 10/11 x64 | `UPR-Proxy-1.2.1-windows-setup.exe` | `upr-proxy-desktop-windows-x86_64.zip` |
+| Windows 10/11 x86 | `UPR-Proxy-1.2.1-windows-setup.exe` | `upr-proxy-desktop-windows-i686.zip` |
+| Linux x86_64 | `upr-proxy-desktop_1.2.1_amd64.deb` | `upr-proxy-desktop-linux-x86_64.tar.gz` |
+| Linux arm64 | `upr-proxy-desktop_1.2.1_arm64.deb` | `upr-proxy-desktop-linux-aarch64.tar.gz` |
 
 ### macOS
 
@@ -141,7 +147,7 @@ curl -fsSL https://raw.githubusercontent.com/storm2801/upr-proxy-desktop/main/sc
 El script descarga la última release, verifica su SHA-256, copia `UPR Proxy.app`
 a `/Applications` (o `~/Applications`) y la registra en Launchpad/Spotlight.
 Opciones: `--local` y `--no-open`. También se puede instalar con
-`UPR-Proxy-1.2.0-macos.dmg`/`.pkg` o el ZIP.
+`UPR-Proxy-1.2.1-macos.dmg`/`.pkg` o el ZIP.
 
 La firma es **ad-hoc**, no notarizada. Con DMG/PKG descargado desde el navegador,
 si macOS lo bloquea, usa **Ajustes del Sistema → Privacidad y seguridad →
@@ -155,7 +161,7 @@ Requiere **macOS 11 o superior**. Binario universal (Apple Silicon e Intel).
 
 ### Windows
 
-Descarga **[`UPR-Proxy-1.2.0-windows-setup.exe`](https://github.com/storm2801/upr-proxy-desktop/releases/download/desktop-v1.2.0/UPR-Proxy-1.2.0-windows-setup.exe)**
+Descarga **[`UPR-Proxy-1.2.1-windows-setup.exe`](https://github.com/storm2801/upr-proxy-desktop/releases/download/desktop-v1.2.1/UPR-Proxy-1.2.1-windows-setup.exe)**
 y ejecútalo. Instala app gráfica y CLI, elige x64/x86, crea accesos directos e
 incluye `wintun.dll` y desinstalador. También hay portables para x64 y x86.
 
@@ -166,9 +172,9 @@ Con la captura transparente activa, Windows pide permisos de administrador
 
 ```sh
 # x86_64
-sudo apt install ./upr-proxy-desktop_1.2.0_amd64.deb
+sudo apt install ./upr-proxy-desktop_1.2.1_amd64.deb
 # arm64
-sudo apt install ./upr-proxy-desktop_1.2.0_arm64.deb
+sudo apt install ./upr-proxy-desktop_1.2.1_arm64.deb
 ```
 
 O con el paquete portable (`x86_64` o `aarch64`):
@@ -413,6 +419,9 @@ Opciones principales:
   permisos `0600` en Unix y se conserva hasta que la restauración tiene éxito.
 - `prefs.json` solo guarda opciones de red y UI en el directorio de
   configuración del usuario.
+- Sin telemetría ni analíticas. Los datos que salen del equipo van solo al
+  proxy de la UPR, al portal cautivo y a GitHub Releases para comprobar
+  actualizaciones. Detalles en [PRIVACY.md](PRIVACY.md) y [SECURITY.md](SECURITY.md).
 
 ## Desarrollo
 
@@ -439,8 +448,11 @@ cargo test --locked --workspace
 ```
 
 Guía de contribución, empaquetado y firma: [CONTRIBUTING.md](CONTRIBUTING.md).
+Código de conducta: [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
 Preguntas frecuentes: [docs/FAQ.md](docs/FAQ.md).
 Decisiones técnicas: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Términos, privacidad y avisos de terceros: [TERMS.md](TERMS.md),
+[PRIVACY.md](PRIVACY.md), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Validación
 
@@ -451,11 +463,11 @@ Decisiones técnicas: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
   [docs/VALIDACION-CAMPUS.md](docs/VALIDACION-CAMPUS.md).
 - **Validación real de versiones anteriores:** Windows 10/11 (x64/x86) y
   Linux x86_64 confirmados; en macOS se verificaron bandeja, interfaz y
-  «Acerca de». La lista de comprobaciones para **1.2.0** está en
+  «Acerca de». La lista de comprobaciones para **1.2.1** está en
   [docs/VALIDACION-WINDOWS.md](docs/VALIDACION-WINDOWS.md),
   [docs/VALIDACION-LINUX.md](docs/VALIDACION-LINUX.md) y
   [docs/VALIDACION-CAMPUS.md](docs/VALIDACION-CAMPUS.md); la prueba manual en
-  dispositivo real de 1.2.0 queda pendiente.
+  dispositivo real de 1.2.1 queda pendiente.
 
 ## Aplicación móvil (Android)
 
@@ -479,6 +491,21 @@ Creadores:
 
 ## Licencia
 
-[MIT](LICENSE). La tipografía **Outfit** se incluye bajo la SIL Open Font
-License 1.1; el texto está en
-[`apps/desktop/assets/fonts-outfit/OFL.txt`](apps/desktop/assets/fonts-outfit/OFL.txt).
+Código bajo licencia [MIT](LICENSE) © 2026 storm2801. Traducción de referencia
+en [LICENSE.es.md](LICENSE.es.md).
+
+La tipografía **Outfit** y la tipografía **Inter** se incluyen bajo la SIL Open
+Font License 1.1; los textos están en
+[`apps/desktop/assets/fonts-outfit/OFL.txt`](apps/desktop/assets/fonts-outfit/OFL.txt)
+y [`apps/desktop/assets/fonts/OFL.txt`](apps/desktop/assets/fonts/OFL.txt).
+**Slint** se usa bajo sus licencias GPL-3.0-only, Royalty-free 2.0 o comercial,
+y **Wintun** bajo la licencia de binarios precompilados de WireGuard LLC. El
+detalle está en [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+UPR Proxy Desktop es un proyecto independiente sin afiliación, patrocinio ni
+respaldo oficial de la Universidad de Pinar del Río. «UPR» se usa solo para
+describir la red del campus. Los derechos sobre nombres y marcas de terceros
+pertenecen a sus titulares.
+
+Al usar, compilar o distribuir el proyecto aceptas [TERMS.md](TERMS.md); el
+tratamiento de datos se describe en [PRIVACY.md](PRIVACY.md).

@@ -71,7 +71,7 @@ export global Theme {
     out property <color> border: light ? #063E221F : #B5D6C124;
     out property <color> border-soft: light ? #063E2210 : #B5D6C114;
     out property <color> border-strong: light ? #063E2226 : #B5D6C133;
-    out property <color> input-border: light ? #698373 : #7B9184;
+    out property <color> input-border: light ? #7C9386 : #4E7561;
 
     // Textos.
     out property <color> text: light ? #062B18 : #F3FAF5;
@@ -92,8 +92,8 @@ export global Theme {
 
     // Botones.
     out property <color> ghost-bg: light ? #063E2208 : #F3FAF50A;
-    out property <color> ghost-border: light ? #6B8575 : #B5D6C199;
-    out property <color> box-border: light ? #698373 : #B5D6C199;
+    out property <color> ghost-border: light ? #063E224D : #B5D6C166;
+    out property <color> box-border: light ? #063E224D : #B5D6C166;
     out property <color> accent-bg: light ? #00792B14 : #2ECC711F;
     out property <color> accent-border: light ? #00792B40 : #2ECC714A;
     out property <color> accent-text: light ? #006122 : #A8E8C0;
@@ -106,7 +106,7 @@ export global Theme {
     out property <color> badge-text: light ? #006122 : #6FD99E;
     out property <color> pill-bg: light ? #063E2208 : #F3FAF508;
     out property <color> track-off: light ? #698373 : #3E7A5B;
-    out property <color> track-off-border: light ? #063E2259 : #B5D6C14D;
+    out property <color> track-off-border: light ? #063E2240 : #B5D6C140;
     out property <color> knob-off: light ? #FFFFFF : #F3FAF5;
 
     // Estados.
@@ -240,6 +240,7 @@ component ActionButton inherits Rectangle {
     in property <bool> enabled: true;
     in property <length> radius: 12px;
     in property <length> font-size: 12px;
+    out property <bool> keyboard-activated: false;
     callback clicked();
 
     height: 38px;
@@ -303,7 +304,6 @@ component ActionButton inherits Rectangle {
         enabled <=> root.enabled;
         clicked => {
             if (root.enabled) {
-                focus-scope.focus();
                 root.clicked();
             }
         }
@@ -316,7 +316,9 @@ component ActionButton inherits Rectangle {
         enabled <=> root.enabled;
         key-pressed(event) => {
             if (event.text == Key.Space || event.text == Key.Return) {
+                root.keyboard-activated = true;
                 touch.clicked();
+                root.keyboard-activated = false;
                 return accept;
             }
             return reject;
@@ -361,7 +363,6 @@ component ToggleRow inherits Rectangle {
     row-touch := TouchArea {
         mouse-cursor: pointer;
         clicked => {
-            focus-scope.focus();
             root.toggle();
         }
     }
@@ -424,7 +425,7 @@ component ToggleRow inherits Rectangle {
                     width: 18px;
                     height: 18px;
                     border-radius: 9px;
-                    y: 2px;
+                    y: 3px;
                     x: root.checked ? parent.width - self.width - 2px : 2px;
                     background: root.checked ? P.rich-black : Theme.knob-off;
                     animate x { enabled: UiState.animations-active; duration: 180ms; easing: ease-in-out; }
@@ -522,7 +523,6 @@ component CheckRow inherits Rectangle {
 
     row-touch := TouchArea {
         clicked => {
-            focus-scope.focus();
             root.toggle();
         }
         mouse-cursor: pointer;
@@ -782,7 +782,6 @@ component AboutRepoLink inherits Rectangle {
 
     touch := TouchArea {
         clicked => {
-            focus-scope.focus();
             root.clicked();
         }
         mouse-cursor: pointer;
@@ -816,14 +815,13 @@ component AboutRepoLink inherits Rectangle {
 component CreatorRow inherits Rectangle {
     in property <string> name;
     in property <string> handle;
-    in property <string> role;
     callback clicked();
 
     height: 48px;
     border-radius: 8px;
     background: touch.has-hover ? Theme.accent-bg : transparent;
     accessible-role: button;
-    accessible-label: root.name + ", " + root.handle + ", " + root.role + ". Abrir perfil de GitHub";
+    accessible-label: root.name + ", " + root.handle + ". Abrir perfil de GitHub";
     accessible-action-default => { root.clicked(); }
     forward-focus: focus-scope;
     animate background { enabled: UiState.animations-active; duration: 200ms; easing: ease-out; }
@@ -858,20 +856,10 @@ component CreatorRow inherits Rectangle {
                 accessible-role: none;
             }
         }
-
-        Text {
-            text: root.role;
-            color: Theme.text-hint;
-            font-size: 10.2px;
-            font-weight: 400;
-            vertical-alignment: TextVerticalAlignment.center;
-            accessible-role: none;
-        }
     }
 
     touch := TouchArea {
         clicked => {
-            focus-scope.focus();
             root.clicked();
         }
         mouse-cursor: pointer;
@@ -1012,6 +1000,10 @@ export component AppWindow inherits Window {
     private property <bool> logs-open-state: UiState.logs-open;
     private property <bool> about-open-state: UiState.about-open;
     private property <bool> update-open-state: UiState.update-open;
+    // El foco vuelve al abridor solo cuando el cierre se hace con teclado.
+    private property <bool> restore-logs-focus: false;
+    private property <bool> restore-about-focus: false;
+    private property <bool> restore-update-focus: false;
 
     // Sin animaciones activas no quedan ondas ni pulsos a medias.
     changed animations-on => {
@@ -1027,20 +1019,30 @@ export component AppWindow inherits Window {
         }
     }
 
-    // Al cerrar cada capa modal, el foco vuelve al control que la abrió.
+    // Al cerrar cada capa modal con teclado, el foco vuelve al control que la
+    // abrió. Los clics de puntero no dejan el anillo de foco visible.
     changed logs-open-state => {
         if (!root.logs-open-state) {
-            logs-button.focus();
+            if (root.restore-logs-focus) {
+                logs-button.focus();
+            }
+            root.restore-logs-focus = false;
         }
     }
     changed about-open-state => {
         if (!root.about-open-state) {
-            about-button.focus();
+            if (root.restore-about-focus) {
+                about-button.focus();
+            }
+            root.restore-about-focus = false;
         }
     }
     changed update-open-state => {
         if (!root.update-open-state) {
-            connect-button.focus();
+            if (root.restore-update-focus) {
+                connect-button.focus();
+            }
+            root.restore-update-focus = false;
         }
     }
 
@@ -1185,7 +1187,6 @@ export component AppWindow inherits Window {
 
                     theme-touch := TouchArea {
                         clicked => {
-                            theme-focus.focus();
                             root.toggle-theme();
                         }
                         mouse-cursor: pointer;
@@ -2287,7 +2288,6 @@ export component AppWindow inherits Window {
 
                 about-touch := TouchArea {
                     clicked => {
-                        about-focus.focus();
                         UiState.about-open = true;
                     }
                     mouse-cursor: pointer;
@@ -2341,7 +2341,10 @@ export component AppWindow inherits Window {
         background: Theme.overlay;
 
         TouchArea {
-            clicked => { UiState.logs-open = false; }
+            clicked => {
+                root.restore-logs-focus = false;
+                UiState.logs-open = false;
+            }
         }
 
         logs-modal-focus := FocusScope {
@@ -2354,6 +2357,7 @@ export component AppWindow inherits Window {
             init => { self.focus(); }
             key-pressed(event) => {
                 if (event.text == Key.Escape) {
+                    root.restore-logs-focus = true;
                     UiState.logs-open = false;
                     return accept;
                 }
@@ -2424,12 +2428,15 @@ export component AppWindow inherits Window {
                         height: 34px;
                         clicked => { root.copy-logs(); }
                     }
-                    ActionButton {
+                    logs-close-button := ActionButton {
                         label: "Cerrar";
                         kind: "primary";
                         width: 92px;
                         height: 34px;
-                        clicked => { UiState.logs-open = false; }
+                        clicked => {
+                            root.restore-logs-focus = logs-close-button.keyboard-activated;
+                            UiState.logs-open = false;
+                        }
                     }
                 }
 
@@ -2493,7 +2500,10 @@ export component AppWindow inherits Window {
         background: Theme.overlay;
 
         TouchArea {
-            clicked => { UiState.about-open = false; }
+            clicked => {
+                root.restore-about-focus = false;
+                UiState.about-open = false;
+            }
         }
 
         about-modal-focus := FocusScope {
@@ -2506,6 +2516,7 @@ export component AppWindow inherits Window {
             init => { self.focus(); }
             key-pressed(event) => {
                 if (event.text == Key.Escape) {
+                    root.restore-about-focus = true;
                     UiState.about-open = false;
                     return accept;
                 }
@@ -2651,13 +2662,11 @@ export component AppWindow inherits Window {
                     CreatorRow {
                         name: "Héctor Manuel";
                         handle: "@storm2801";
-                        role: "Idea y desarrollo";
                         clicked => { root.open-hector(); }
                     }
                     CreatorRow {
                         name: "Marcel";
                         handle: "@m4rc3lex";
-                        role: "Colaborador de Linux";
                         clicked => { root.open-marcel(); }
                     }
                 }
@@ -2707,14 +2716,17 @@ export component AppWindow inherits Window {
                         horizontal-stretch: 1;
                     }
 
-                    ActionButton {
+                    about-close-button := ActionButton {
                         label: "Cerrar";
                         kind: "primary";
                         width: 104px;
                         height: 34px;
                         radius: 9px;
                         font-size: 12px;
-                        clicked => { UiState.about-open = false; }
+                        clicked => {
+                            root.restore-about-focus = about-close-button.keyboard-activated;
+                            UiState.about-open = false;
+                        }
                     }
                 }
             }
@@ -2742,6 +2754,7 @@ export component AppWindow inherits Window {
             init => { self.focus(); }
             key-pressed(event) => {
                 if (event.text == Key.Escape && UiState.update-phase != "downloading" && UiState.update-phase != "installing") {
+                    root.restore-update-focus = true;
                     root.update-dismiss();
                     return accept;
                 }
@@ -2947,7 +2960,6 @@ export component AppWindow inherits Window {
 
                         release-touch := TouchArea {
                             clicked => {
-                                release-focus.focus();
                                 root.update-open-release();
                             }
                             mouse-cursor: pointer;
@@ -2991,14 +3003,17 @@ export component AppWindow inherits Window {
                         clicked => { root.update-cancel(); }
                     }
 
-                    if UiState.update-phase != "downloading" && UiState.update-phase != "installing" : ActionButton {
+                    if UiState.update-phase != "downloading" && UiState.update-phase != "installing" : update-later-button := ActionButton {
                         label: UiState.update-later-label;
                         kind: "ghost";
                         width: 112px;
                         height: 36px;
                         radius: 10px;
                         font-size: 12px;
-                        clicked => { root.update-dismiss(); }
+                        clicked => {
+                            root.restore-update-focus = update-later-button.keyboard-activated;
+                            root.update-dismiss();
+                        }
                     }
 
                     if UiState.update-phase != "downloading" && UiState.update-phase != "installing" && UiState.update-primary-label != "" : ActionButton {

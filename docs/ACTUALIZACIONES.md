@@ -10,9 +10,10 @@ quien tenga una de ellas debe instalar una versión 1.1.x o posterior una vez
 de forma manual. A partir de ahí las actualizaciones se avisan y aplican desde
 la app.
 
-La versión **1.2.0** mantiene el mismo manifiesto, claves y reglas de
-verificación. Añade el aviso de instalación manual, accesibilidad, recuperación
-de red y las [preguntas frecuentes](FAQ.md).
+La versión **1.2.1** mantiene el mismo manifiesto, claves y reglas de
+verificación. Pule la interfaz (foco sin anillo tras clic de puntero, bordes e
+interruptores), simplifica «Acerca de» y añade documentos legales y avisos de
+terceros.
 
 ## Cómo actualizar a mano desde 1.0.7 o anterior
 

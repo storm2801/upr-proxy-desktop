@@ -3,6 +3,30 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Versionado semántico independiente del repositorio Android.
 
+## [1.2.1] - 2026-12-25
+
+### Añadido
+
+- **Documentos legales**: `LICENSE.es.md`, `TERMS.md`, `PRIVACY.md`,
+  `THIRD_PARTY_NOTICES.md` y `CODE_OF_CONDUCT.md`. README y CONTRIBUTING
+  enlazan los documentos y aclaran que el proyecto no está afiliado ni
+  respaldado oficialmente por la Universidad de Pinar del Río.
+
+### Cambiado
+
+- **Foco sin anillo tras clic de puntero**: pulsar botones, interruptores o
+  filas con el ratón ya no muestra el anillo de foco. Con Tab y teclado el foco
+  visible se conserva, y los diálogos solo devuelven el foco al control anterior
+  cuando se cierran con Escape o con Espacio/Intro.
+- **Bordes más suaves**: se ajustan los colores de campos, botones fantasma,
+  recuadros y pistas de interruptor en tema claro y oscuro.
+- **Interruptores centrados**: la perilla queda a la misma distancia de los
+  bordes superior e inferior de la pista.
+- **«Acerca de» más limpio**: se quitan los roles bajo los nombres de los
+  creadores y se mantienen nombre, enlace al perfil y accesibilidad.
+- **Capturas del README** regeneradas con la interfaz nueva.
+- **Licencia**: el titular de copyright de `LICENSE` pasa a ser `storm2801`.
+
 ## [1.2.0] - 2026-12-25
 
 ### Añadido
