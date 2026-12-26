@@ -122,7 +122,7 @@ Windows 10 y Windows 11, en 64 bits (`x64`) y 32 bits (`x86`).
 ## Presupuesto
 
 - [ ] Tamaño de `upr-proxy-desktop.exe` x64 menor de 12 MB.
-- [ ] Tamaño de `upr-proxy-desktop.exe` x86 menor de 10 MB.
+- [ ] Tamaño de `upr-proxy-desktop.exe` x86 menor de 11 MB.
 - [ ] RAM en reposo menor de 100 MB (Administrador de tareas).
 - [ ] Arranque menor de 1 s hasta ver la ventana.
 - [ ] CPU en reposo cerca de 0 % (sin tráfico).

@@ -212,9 +212,11 @@ jobs:
       - name: Comprobar presupuesto de tamaño
         shell: pwsh
         run: |
+          # AccessKit (accesibilidad en Windows) añade ~0,4 MB al ejecutable;
+          # el presupuesto x86 sube de 10 MB a 11 MB desde 1.2.0.
           $limits = @{
             "target/x86_64-pc-windows-msvc/release/upr-proxy-desktop.exe" = 12MB
-            "target/i686-pc-windows-msvc/release/upr-proxy-desktop.exe" = 10MB
+            "target/i686-pc-windows-msvc/release/upr-proxy-desktop.exe" = 11MB
           }
           $failed = $false
           foreach ($file in $limits.Keys) {
