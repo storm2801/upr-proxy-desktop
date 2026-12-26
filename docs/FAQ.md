@@ -113,7 +113,7 @@ siempre está disponible.
 ### Vengo de 1.0.7 o anterior
 
 Las versiones anteriores a 1.1.0 no tienen actualizador firmado. Instala
-**1.2.0** una vez de forma manual desde
+**1.2.1** una vez de forma manual desde
 [Releases](https://github.com/storm2801/upr-proxy-desktop/releases/latest)
 encima de la versión anterior; las credenciales del llavero y las preferencias
 se conservan. A partir de ahí, las próximas actualizaciones se avisan e
