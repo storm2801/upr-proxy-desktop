@@ -1,6 +1,6 @@
 # Lista de comprobación · Windows
 
-Prueba manual para la versión `1.0.7` (interfaz Slint). Se prueba en
+Prueba manual para la versión `1.2.0` (interfaz Slint). Se prueba en
 Windows 10 y Windows 11, en 64 bits (`x64`) y 32 bits (`x86`).
 
 ## Paquetes
@@ -12,11 +12,11 @@ Windows 10 y Windows 11, en 64 bits (`x64`) y 32 bits (`x86`).
 
 ## Arranque y ventana
 
-- [ ] La ventana abre con marco nativo y título «UPR Proxy 1.0.7».
-- [ ] El pie muestra «UPR Proxy Desktop · Windows · versión 1.0.7», sin
+- [ ] La ventana abre con marco nativo y título «UPR Proxy 1.2.0».
+- [ ] El pie muestra «UPR Proxy Desktop · Windows · versión 1.2.0», sin
       nombres personales.
-- [ ] La interfaz entra en 1040×820 y se puede desplazar si la ventana es más
-      pequeña.
+- [ ] La interfaz entra en 1060×780 sin recortes; en tamaños menores el
+      contenido puede recortarse.
 - [ ] Los textos se leen completos, sin recortes ni solapamientos.
 
 ## Estados y animaciones
@@ -89,10 +89,35 @@ Windows 10 y Windows 11, en 64 bits (`x64`) y 32 bits (`x86`).
 - [ ] «Registro» abre el panel superpuesto con los mensajes de la sesión.
 - [ ] «Copiar» copia el registro al portapapeles (con tildes y eñes correctas).
 - [ ] El registro no se guarda en disco.
+- [ ] «Exportar diagnóstico» guarda un `.txt` sin usuario, contraseña ni tokens;
+      el reporte incluye versión, sistema y registro sanitizado.
 - [ ] «Acerca de» abre el diálogo con versión, creadores enlazados a GitHub,
-      enlace al repositorio, atribución de Slint y botón «Cerrar» funcional.
+      enlace al repositorio, atribución de Slint, botón «Preguntas frecuentes»
+      y botón «Cerrar» funcional.
 - [ ] El diálogo «Acerca de» se ve completo en tema oscuro y claro.
 - [ ] No se muestra ni guarda la contraseña en el registro.
+
+## Accesibilidad y novedades 1.2.0
+
+- [ ] Con lector de pantalla (Narrator o NVDA), los botones e interruptores
+      anuncian su etiqueta y estado.
+- [ ] Tab recorre los controles con un anillo de foco visible; Espacio/Intro
+      activan el control enfocado y Escape cierra «Registro», «Acerca de» y el
+      aviso de actualización devolviendo el foco.
+- [ ] «Ajustes → Reducir movimiento» pausa las animaciones y los cursores
+      parpadeantes; la preferencia se conserva al reiniciar.
+- [ ] Ajustes muestra las seis filas completas a 1060×780 incluso con el aviso
+      de instalación manual visible.
+- [ ] Tras cerrar la app de golpe (Administrador de tareas) y reabrirla, se
+      restaura el proxy del sistema anterior y se limpian capturas huérfanas.
+- [ ] Una segunda instancia muestra un aviso y no toca la red ni el diario.
+- [ ] Al cambiar de WiFi o cable, o reanudar tras suspensión, la app revalida y
+      reintenta; el detalle queda en el registro.
+- [ ] Al abrir una versión instalada manualmente aparece el aviso de
+      instalación manual; «Entendido» lo descarta sin reabrir el actualizador.
+- [ ] «Acerca de → Preguntas frecuentes» abre `docs/FAQ.md` en el navegador.
+- [ ] Al pulsar «Buscar actualizaciones» con una versión igual o superior no se
+      ofrece actualizar; el resultado se muestra sin errores.
 
 ## Presupuesto
 

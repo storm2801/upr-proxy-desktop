@@ -117,6 +117,27 @@ ls ~/Library/LaunchAgents/cu.upr.proxy.desktop.plist
 
 - [ ] Desactivarlo y confirmar que el archivo desaparece.
 
+## Pendiente de red UPR · versión `1.2.0` (2026-12-25)
+
+Comprobaciones que requieren la WiFi o el cable de la UPR y que siguen
+pendientes de ejecución manual:
+
+- [ ] Primera instalación manual de `1.2.0` desde una versión anterior a
+      `1.1.0` (por ejemplo `1.0.7`): conserva credenciales del llavero y
+      preferencias, y muestra el aviso de instalación manual.
+- [ ] Actualización desde `1.1.1` a `1.2.0` con el actualizador firmado.
+- [ ] `kill -9` en mitad de una sesión con proxy del sistema y captura
+      transparente activos: al reabrir se restauran los ajustes anteriores y no
+      quedan reglas huérfanas.
+- [ ] Cambio de WiFi a cable (y vuelta) con la app conectada: el supervisor
+      revalida el proxy y la captura, reintenta con esperas crecientes y avisa
+      en la tarjeta si falla.
+- [ ] Suspensión y reanudación del equipo con la app conectada.
+- [ ] Sesión de portal cautivo caducada: el aviso y el reintento son
+      comprensibles y no muestran detalles técnicos crudos.
+- [ ] Exportar diagnóstico tras un fallo real y confirmar que el `.txt` no
+      contiene usuario, contraseña ni tokens.
+
 ## Qué anotar si algo falla
 
 - Salida completa de `upr-proxy-cli --diagnose`.

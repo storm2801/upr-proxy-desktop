@@ -449,11 +449,13 @@ Decisiones técnicas: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
   en macOS, Ubuntu, Windows x64 e i686.
 - **Red del campus en macOS:** probada en la red de la UPR con resultados en
   [docs/VALIDACION-CAMPUS.md](docs/VALIDACION-CAMPUS.md).
-- **Validación real:** Windows 10/11 (x64/x86) y Linux x86_64 confirmados; en
-  macOS se verificaron bandeja, interfaz y diálogo «Acerca de». Listas en
+- **Validación real de versiones anteriores:** Windows 10/11 (x64/x86) y
+  Linux x86_64 confirmados; en macOS se verificaron bandeja, interfaz y
+  «Acerca de». La lista de comprobaciones para **1.2.0** está en
   [docs/VALIDACION-WINDOWS.md](docs/VALIDACION-WINDOWS.md),
   [docs/VALIDACION-LINUX.md](docs/VALIDACION-LINUX.md) y
-  [docs/VALIDACION-CAMPUS.md](docs/VALIDACION-CAMPUS.md).
+  [docs/VALIDACION-CAMPUS.md](docs/VALIDACION-CAMPUS.md); la prueba manual en
+  dispositivo real de 1.2.0 queda pendiente.
 
 ## Aplicación móvil (Android)
 
