@@ -10,10 +10,10 @@ quien tenga una de ellas debe instalar una versión 1.1.x o posterior una vez
 de forma manual. A partir de ahí las actualizaciones se avisan y aplican desde
 la app.
 
-La versión **1.2.1** mantiene el mismo manifiesto, claves y reglas de
-verificación. Pule la interfaz (foco sin anillo tras clic de puntero, bordes e
-interruptores), simplifica «Acerca de» y añade documentos legales y avisos de
-terceros.
+La versión **1.2.2** mantiene el mismo manifiesto, claves y reglas de
+verificación. Renueva las capturas conectadas y la demostración animada, y
+suaviza el aviso de proyecto independiente en el README y los documentos
+legales.
 
 ## Cómo actualizar a mano desde 1.0.7 o anterior
 

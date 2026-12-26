@@ -27,7 +27,7 @@ curl -fsSL https://raw.githubusercontent.com/storm2801/upr-proxy-desktop/main/sc
 
 ### Windows 10/11 (x64 y x86)
 
-Descarga [`UPR-Proxy-1.2.1-windows-setup.exe`](https://github.com/storm2801/upr-proxy-desktop/releases/download/desktop-v1.2.1/UPR-Proxy-1.2.1-windows-setup.exe) y ejecútalo.
+Descarga [`UPR-Proxy-1.2.2-windows-setup.exe`](https://github.com/storm2801/upr-proxy-desktop/releases/download/desktop-v1.2.2/UPR-Proxy-1.2.2-windows-setup.exe) y ejecútalo.
 
 ### Linux (x86_64 y arm64)
 
@@ -58,13 +58,13 @@ credenciales del portal. Funciona en **macOS, Windows y Linux**.
 > Vive en **[storm2801/upr-proxy](https://github.com/storm2801/upr-proxy)**.
 > Este repositorio es solo la versión de escritorio.
 
-**Estado actual:** versión estable **1.2.1**. Incluye el actualizador firmado:
+**Estado actual:** versión estable **1.2.2**. Incluye el actualizador firmado:
 la app avisa de nuevas versiones al abrir y las instala tras verificar la firma
 Ed25519 del manifiesto y el SHA-256 del artefacto. Quien venga de 1.0.7 o
-anterior debe instalar 1.2.1 una vez de forma manual; desde ahí las siguientes
+anterior debe instalar 1.2.2 una vez de forma manual; desde ahí las siguientes
 actualizaciones se avisan e instalan desde la app. Si acabas de instalar a mano,
-verás un aviso en la ventana que lo explica. La 1.2.1 pule el foco y los bordes
-de la interfaz, centra los interruptores y simplifica «Acerca de».
+verás un aviso en la ventana que lo explica. La 1.2.2 actualiza las capturas
+conectadas y la demostración animada, y suaviza el aviso de proyecto independiente.
 
 ### Funciones principales
 
@@ -132,11 +132,11 @@ incluyen `SHA256SUMS.txt`.
 
 | Plataforma | Artefacto principal | Otros artefactos |
 | --- | --- | --- |
-| macOS 11+ (universal) | `UPR-Proxy-1.2.1-macos.zip` | `UPR-Proxy-1.2.1-macos.dmg`, `UPR-Proxy-1.2.1-macos.pkg` |
-| Windows 10/11 x64 | `UPR-Proxy-1.2.1-windows-setup.exe` | `upr-proxy-desktop-windows-x86_64.zip` |
-| Windows 10/11 x86 | `UPR-Proxy-1.2.1-windows-setup.exe` | `upr-proxy-desktop-windows-i686.zip` |
-| Linux x86_64 | `upr-proxy-desktop_1.2.1_amd64.deb` | `upr-proxy-desktop-linux-x86_64.tar.gz` |
-| Linux arm64 | `upr-proxy-desktop_1.2.1_arm64.deb` | `upr-proxy-desktop-linux-aarch64.tar.gz` |
+| macOS 11+ (universal) | `UPR-Proxy-1.2.2-macos.zip` | `UPR-Proxy-1.2.2-macos.dmg`, `UPR-Proxy-1.2.2-macos.pkg` |
+| Windows 10/11 x64 | `UPR-Proxy-1.2.2-windows-setup.exe` | `upr-proxy-desktop-windows-x86_64.zip` |
+| Windows 10/11 x86 | `UPR-Proxy-1.2.2-windows-setup.exe` | `upr-proxy-desktop-windows-i686.zip` |
+| Linux x86_64 | `upr-proxy-desktop_1.2.2_amd64.deb` | `upr-proxy-desktop-linux-x86_64.tar.gz` |
+| Linux arm64 | `upr-proxy-desktop_1.2.2_arm64.deb` | `upr-proxy-desktop-linux-aarch64.tar.gz` |
 
 ### macOS
 
@@ -147,7 +147,7 @@ curl -fsSL https://raw.githubusercontent.com/storm2801/upr-proxy-desktop/main/sc
 El script descarga la última release, verifica su SHA-256, copia `UPR Proxy.app`
 a `/Applications` (o `~/Applications`) y la registra en Launchpad/Spotlight.
 Opciones: `--local` y `--no-open`. También se puede instalar con
-`UPR-Proxy-1.2.1-macos.dmg`/`.pkg` o el ZIP.
+`UPR-Proxy-1.2.2-macos.dmg`/`.pkg` o el ZIP.
 
 La firma es **ad-hoc**, no notarizada. Con DMG/PKG descargado desde el navegador,
 si macOS lo bloquea, usa **Ajustes del Sistema → Privacidad y seguridad →
@@ -161,7 +161,7 @@ Requiere **macOS 11 o superior**. Binario universal (Apple Silicon e Intel).
 
 ### Windows
 
-Descarga **[`UPR-Proxy-1.2.1-windows-setup.exe`](https://github.com/storm2801/upr-proxy-desktop/releases/download/desktop-v1.2.1/UPR-Proxy-1.2.1-windows-setup.exe)**
+Descarga **[`UPR-Proxy-1.2.2-windows-setup.exe`](https://github.com/storm2801/upr-proxy-desktop/releases/download/desktop-v1.2.2/UPR-Proxy-1.2.2-windows-setup.exe)**
 y ejecútalo. Instala app gráfica y CLI, elige x64/x86, crea accesos directos e
 incluye `wintun.dll` y desinstalador. También hay portables para x64 y x86.
 
@@ -172,9 +172,9 @@ Con la captura transparente activa, Windows pide permisos de administrador
 
 ```sh
 # x86_64
-sudo apt install ./upr-proxy-desktop_1.2.1_amd64.deb
+sudo apt install ./upr-proxy-desktop_1.2.2_amd64.deb
 # arm64
-sudo apt install ./upr-proxy-desktop_1.2.1_arm64.deb
+sudo apt install ./upr-proxy-desktop_1.2.2_arm64.deb
 ```
 
 O con el paquete portable (`x86_64` o `aarch64`):
@@ -463,11 +463,11 @@ Términos, privacidad y avisos de terceros: [TERMS.md](TERMS.md),
   [docs/VALIDACION-CAMPUS.md](docs/VALIDACION-CAMPUS.md).
 - **Validación real de versiones anteriores:** Windows 10/11 (x64/x86) y
   Linux x86_64 confirmados; en macOS se verificaron bandeja, interfaz y
-  «Acerca de». La lista de comprobaciones para **1.2.1** está en
+  «Acerca de». La lista de comprobaciones para **1.2.2** está en
   [docs/VALIDACION-WINDOWS.md](docs/VALIDACION-WINDOWS.md),
   [docs/VALIDACION-LINUX.md](docs/VALIDACION-LINUX.md) y
   [docs/VALIDACION-CAMPUS.md](docs/VALIDACION-CAMPUS.md); la prueba manual en
-  dispositivo real de 1.2.1 queda pendiente.
+  dispositivo real de 1.2.2 queda pendiente.
 
 ## Aplicación móvil (Android)
 

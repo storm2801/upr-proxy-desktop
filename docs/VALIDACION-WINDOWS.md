@@ -1,6 +1,6 @@
 # Lista de comprobación · Windows
 
-Prueba manual para la versión `1.2.1` (interfaz Slint). Se prueba en
+Prueba manual para la versión `1.2.2` (interfaz Slint). Se prueba en
 Windows 10 y Windows 11, en 64 bits (`x64`) y 32 bits (`x86`).
 
 ## Paquetes
@@ -12,8 +12,8 @@ Windows 10 y Windows 11, en 64 bits (`x64`) y 32 bits (`x86`).
 
 ## Arranque y ventana
 
-- [ ] La ventana abre con marco nativo y título «UPR Proxy 1.2.1».
-- [ ] El pie muestra «UPR Proxy Desktop · Windows · versión 1.2.1», sin
+- [ ] La ventana abre con marco nativo y título «UPR Proxy 1.2.2».
+- [ ] El pie muestra «UPR Proxy Desktop · Windows · versión 1.2.2», sin
       nombres personales.
 - [ ] La interfaz entra en 1060×780 sin recortes; en tamaños menores el
       contenido puede recortarse.
@@ -97,7 +97,7 @@ Windows 10 y Windows 11, en 64 bits (`x64`) y 32 bits (`x86`).
 - [ ] El diálogo «Acerca de» se ve completo en tema oscuro y claro.
 - [ ] No se muestra ni guarda la contraseña en el registro.
 
-## Accesibilidad y novedades 1.2.1
+## Accesibilidad y novedades 1.2.2
 
 - [ ] Con lector de pantalla (Narrator o NVDA), los botones e interruptores
       anuncian su etiqueta y estado.
