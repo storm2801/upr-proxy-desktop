@@ -49,10 +49,10 @@ manejan bien proxies autenticados o ignoran el proxy del sistema.
 `127.0.0.1:8081` y encadena todo el tráfico al proxy de la UPR con tus
 credenciales del portal. Funciona en **macOS, Windows y Linux**.
 
-> **Aviso:** UPR Proxy Desktop es un proyecto independiente. No está afiliado,
-> patrocinado ni respaldado oficialmente por la Universidad de Pinar del Río
-> (UPR) ni por sus dependencias. El nombre «UPR» se usa solo para indicar la
-> red del campus a la que la app se conecta.
+> **Aviso:** UPR Proxy Desktop es un proyecto independiente mantenido por la
+> comunidad. No cuenta con afiliación, patrocinio ni respaldo oficial de la
+> Universidad de Pinar del Río (UPR) ni de sus dependencias; el nombre «UPR» se
+> usa solo para indicar la red del campus a la que se conecta la app.
 
 > **¿Buscas la app móvil o el APK?**
 > Vive en **[storm2801/upr-proxy](https://github.com/storm2801/upr-proxy)**.
@@ -104,7 +104,7 @@ de la interfaz, centra los interruptores y simplifica «Acerca de».
 ## Interfaz
 
 <div align="center">
-  <img src="docs/assets/demo.gif" alt="Vista animada: inicio, conectado, Acerca de, modo claro y modo claro conectado" width="820">
+  <img src="docs/assets/demo.gif" alt="Vista animada: inicio, conectado, Acerca de en modo oscuro y claro, y modo claro conectado" width="820">
 </div>
 
 | Sin conexión (tema oscuro) | Conectado |
@@ -502,8 +502,9 @@ y [`apps/desktop/assets/fonts/OFL.txt`](apps/desktop/assets/fonts/OFL.txt).
 y **Wintun** bajo la licencia de binarios precompilados de WireGuard LLC. El
 detalle está en [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-UPR Proxy Desktop es un proyecto independiente sin afiliación, patrocinio ni
-respaldo oficial de la Universidad de Pinar del Río. «UPR» se usa solo para
+UPR Proxy Desktop es un proyecto independiente mantenido por la comunidad. No
+cuenta con afiliación, patrocinio ni respaldo oficial de la Universidad de
+Pinar del Río (UPR) ni de sus dependencias; el nombre «UPR» se usa solo para
 describir la red del campus. Los derechos sobre nombres y marcas de terceros
 pertenecen a sus titulares.
 

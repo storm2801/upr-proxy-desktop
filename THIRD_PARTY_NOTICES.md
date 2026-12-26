@@ -60,5 +60,6 @@ propias licencias; la lista completa y sus versiones se puede obtener con
 - **La red de la UPR** (proxy y portal cautivo) es el destino de la conexión
   configurada por el usuario.
 
-La Universidad de Pinar del Río no patrocina, respalda ni mantiene este
-proyecto. Consulta [TERMS.md](TERMS.md) y [PRIVACY.md](PRIVACY.md).
+UPR Proxy Desktop es un proyecto independiente y no cuenta con patrocinio,
+respaldo ni mantenimiento oficial de la Universidad de Pinar del Río. Consulta
+[TERMS.md](TERMS.md) y [PRIVACY.md](PRIVACY.md).
