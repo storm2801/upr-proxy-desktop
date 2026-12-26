@@ -3,6 +3,18 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Versionado semántico independiente del repositorio Android.
 
+## [Unreleased]
+
+### Cambiado
+
+- **Capturas conectadas**: `conectado.webp` y `claro-conectado.webp` muestran
+  `proxy.upr.edu.cu` y el puerto `8080`, sin usuario de ejemplo.
+- **Demostración animada**: `demo.gif` usa las capturas actuales y transiciones
+  suaves entre estados y temas.
+- **Aviso de proyecto independiente**: redacción más cercana en el README y los
+  documentos legales, manteniendo que no hay afiliación, patrocinio ni respaldo
+  oficial de la Universidad de Pinar del Río.
+
 ## [1.2.1] - 2026-12-25
 
 ### Añadido

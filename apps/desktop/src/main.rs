@@ -132,7 +132,8 @@ fn main() -> Result<(), slint::PlatformError> {
     });
 
     // Atajo de depuración para capturas: arranca contra un upstream local
-    // sin tocar el proxy del sistema.
+    // sin tocar el proxy del sistema. Después de conectar deja visibles los
+    // valores públicos de la UPR para que la captura refleje el uso real.
     #[cfg(debug_assertions)]
     if std::env::var_os("UPR_PROXY_AUTOSTART").is_some() {
         core.use_system_proxy = false;
@@ -142,6 +143,10 @@ fn main() -> Result<(), slint::PlatformError> {
         core.password = "s3cr3t".to_string();
         core.transparent_proxy = false;
         core.start();
+        core.upstream_host = "proxy.upr.edu.cu".to_string();
+        core.upstream_port = "8080".to_string();
+        core.user.clear();
+        core.password.clear();
     }
 
     // El arranque automático deja la app en la bandeja con el proxy ya en

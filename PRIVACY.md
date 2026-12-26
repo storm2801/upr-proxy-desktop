@@ -7,12 +7,13 @@ y este repositorio, y con qué finalidad.
 
 ## 1. Responsable
 
-UPR Proxy Desktop es un proyecto independiente mantenido por la comunidad, sin
-afiliación, patrocinio ni respaldo oficial de la Universidad de Pinar del Río
-(UPR) ni de sus dependencias. El responsable del tratamiento es el mantenedor
-del proyecto, [@storm2801](https://github.com/storm2801), contactable en el
-[repositorio](https://github.com/storm2801/upr-proxy-desktop). Para
-vulnerabilidades, usa el aviso privado descrito en [SECURITY.md](SECURITY.md).
+UPR Proxy Desktop es un proyecto independiente mantenido por la comunidad. No
+cuenta con afiliación, patrocinio ni respaldo oficial de la Universidad de
+Pinar del Río (UPR) ni de sus dependencias. El responsable del tratamiento es
+el mantenedor del proyecto, [@storm2801](https://github.com/storm2801),
+contactable en el [repositorio](https://github.com/storm2801/upr-proxy-desktop).
+Para vulnerabilidades, usa el aviso privado descrito en
+[SECURITY.md](SECURITY.md).
 
 ## 2. Resumen
 
