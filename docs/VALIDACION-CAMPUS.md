@@ -117,15 +117,15 @@ ls ~/Library/LaunchAgents/cu.upr.proxy.desktop.plist
 
 - [ ] Desactivarlo y confirmar que el archivo desaparece.
 
-## Pendiente de red UPR · versión `1.2.1` (2026-12-25)
+## Pendiente de red UPR · versión `1.2.2` (2026-12-26)
 
 Comprobaciones que requieren la WiFi o el cable de la UPR y que siguen
 pendientes de ejecución manual:
 
-- [ ] Primera instalación manual de `1.2.1` desde una versión anterior a
+- [ ] Primera instalación manual de `1.2.2` desde una versión anterior a
       `1.1.0` (por ejemplo `1.0.7`): conserva credenciales del llavero y
       preferencias, y muestra el aviso de instalación manual.
-- [ ] Actualización desde `1.1.1` a `1.2.1` con el actualizador firmado.
+- [ ] Actualización desde `1.1.1` a `1.2.2` con el actualizador firmado.
 - [ ] `kill -9` en mitad de una sesión con proxy del sistema y captura
       transparente activos: al reabrir se restauran los ajustes anteriores y no
       quedan reglas huérfanas.
