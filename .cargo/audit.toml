@@ -1,0 +1,7 @@
+[advisories]
+# Slint 1.19/ksni/accesskit fijan zbus 5.x; el arreglo solo existe en zbus >= 6.9
+# y no es compatible a nivel de API con esas dependencias. El aviso afecta a
+# mensajes D-Bus con cabeceras desconocidas en la sesión local del usuario.
+ignore = [
+    "RUSTSEC-2026-0724",
+]

@@ -86,7 +86,7 @@ jobs:
         if: matrix.os == 'ubuntu-latest'
         run: |
           sudo apt-get update
-          sudo apt-get install -y xvfb dbus-x11
+          sudo apt-get install -y xvfb dbus-x11 libxkbcommon-x11-0 libxkbcommon0
           cargo build --locked -p upr-proxy-desktop
           timeout 30s dbus-run-session -- xvfb-run -a env \
             SLINT_BACKEND=winit-software \
