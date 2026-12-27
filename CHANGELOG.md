@@ -21,6 +21,9 @@ Versionado semántico independiente del repositorio Android.
 
 - **CI**: acciones actualizadas a sus últimas versiones mayores y Rust fijado a
   `1.100.1` en los workflows, igual que en `rust-toolchain.toml`.
+- **Dependencias**: `ed25519-dalek` 2 → 3 y `keyring` 3 → 4 para dejar
+  `Cargo.lock` sin vulnerabilidades conocidas. `RUSTSEC-2026-0724` (zbus 5,
+  transitivo de Slint) queda documentado en `.cargo/audit.toml`.
 - **Documentación**: la instalación gratuita de Windows y los avisos de
   SmartScreen quedan explicados en README y FAQ.
 
