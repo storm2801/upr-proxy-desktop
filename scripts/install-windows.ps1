@@ -10,7 +10,7 @@
 #   powershell -ExecutionPolicy Bypass -File scripts\install-windows.ps1 -NoOpen
 #
 # Variables opcionales:
-#   UPR_PROXY_TAG          etiqueta concreta (p. ej. desktop-v1.2.2)
+#   UPR_PROXY_TAG          etiqueta concreta (p. ej. desktop-v1.2.3)
 #   UPR_PROXY_LOCAL_ZIP    ruta a un upr-proxy-desktop-windows-x86_64.zip
 #   UPR_PROXY_INSTALL_DIR  directorio de instalación alternativo
 
@@ -23,9 +23,16 @@ param(
 $ErrorActionPreference = 'Stop'
 
 if ($Help) {
-    Get-Content -LiteralPath $PSCommandPath | Select-Object -First 18
+    if ($PSCommandPath -and (Test-Path -LiteralPath $PSCommandPath)) {
+        Get-Content -LiteralPath $PSCommandPath | Select-Object -First 18
+    } else {
+        Write-Host 'Uso: install-windows.ps1 [-Local] [-NoOpen] [-Help]'
+        Write-Host 'Variables: UPR_PROXY_TAG, UPR_PROXY_LOCAL_ZIP, UPR_PROXY_INSTALL_DIR'
+    }
     exit 0
 }
+
+$onWindows = ($env:OS -eq 'Windows_NT')
 
 $Repo = 'storm2801/upr-proxy-desktop'
 $ZipName = 'upr-proxy-desktop-windows-x86_64.zip'
@@ -127,27 +134,32 @@ try {
     Get-Process -Name 'upr-proxy-desktop' -ErrorAction SilentlyContinue | Stop-Process -Force
 
     Copy-Item -Path (Join-Path $source '*') -Destination $dest -Recurse -Force
-    # Quita la marca de Internet de todos los archivos copiados para que
-    # SmartScreen no muestre "Windows protegió tu PC" al primer arranque.
-    Get-ChildItem -LiteralPath $dest -Recurse -File | Unblock-File
 
     $exe = Join-Path $dest 'upr-proxy-desktop.exe'
-    $startMenu = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs'
-    if (Test-Path -LiteralPath $startMenu) {
-        $shortcutPath = Join-Path $startMenu 'UPR Proxy.lnk'
-        $shell = New-Object -ComObject WScript.Shell
-        $shortcut = $shell.CreateShortcut($shortcutPath)
-        $shortcut.TargetPath = $exe
-        $shortcut.WorkingDirectory = $dest
-        $shortcut.Description = 'UPR Proxy Desktop'
-        $shortcut.Save()
+    if ($onWindows) {
+        # Quita la marca de Internet de todos los archivos copiados para que
+        # SmartScreen no muestre "Windows protegió tu PC" al primer arranque.
+        Get-ChildItem -LiteralPath $dest -Recurse -File | Unblock-File
+
+        $startMenu = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs'
+        if (Test-Path -LiteralPath $startMenu) {
+            $shortcutPath = Join-Path $startMenu 'UPR Proxy.lnk'
+            $shell = New-Object -ComObject WScript.Shell
+            $shortcut = $shell.CreateShortcut($shortcutPath)
+            $shortcut.TargetPath = $exe
+            $shortcut.WorkingDirectory = $dest
+            $shortcut.Description = 'UPR Proxy Desktop'
+            $shortcut.Save()
+        }
     }
 
     Write-Host "==> Instalado en: $dest"
-    try { & $exe --version } catch { }
 
-    if (-not $NoOpen) {
-        Start-Process -FilePath $exe -WorkingDirectory $dest
+    if ($onWindows) {
+        try { & $exe --version } catch { Write-Verbose "No se pudo consultar la version: $_" }
+        if (-not $NoOpen) {
+            Start-Process -FilePath $exe -WorkingDirectory $dest
+        }
     }
 } finally {
     Remove-Item -LiteralPath $Tmp -Recurse -Force -ErrorAction SilentlyContinue
