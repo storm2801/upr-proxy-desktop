@@ -1,6 +1,6 @@
 # Lista de comprobación · Windows
 
-Prueba manual para la versión `1.2.2` (interfaz Slint). Se prueba en
+Prueba manual para la versión `1.2.3` (interfaz Slint). Se prueba en
 Windows 10 y Windows 11, en 64 bits (`x64`) y 32 bits (`x86`).
 
 ## Paquetes
@@ -10,10 +10,23 @@ Windows 10 y Windows 11, en 64 bits (`x64`) y 32 bits (`x86`).
 - `upr-proxy-desktop-windows-x86_64.zip`: versión portable x64.
 - `upr-proxy-desktop-windows-i686.zip`: versión portable x86.
 
+## Instalador gratuito de Windows
+
+- [ ] `powershell -ExecutionPolicy Bypass -File scripts\install-windows.ps1`
+      descarga la última release, verifica SHA-256 e instala en
+      `%LOCALAPPDATA%\Programs\UPR Proxy` sin pedir administrador.
+- [ ] El acceso directo **UPR Proxy** aparece en el menú Inicio y abre la app.
+- [ ] `-Local`, `-NoOpen`, `-Help`, `UPR_PROXY_TAG` y `UPR_PROXY_INSTALL_DIR`
+      funcionan como se documenta.
+- [ ] Un `SHA256SUMS.txt` con hash distinto aborta antes de copiar archivos.
+- [ ] Los archivos instalados no tienen `Zone.Identifier` y SmartScreen no
+      bloquea el primer arranque.
+- [ ] Funciona en PowerShell 5.1 (Windows 10/11) y PowerShell 7.
+
 ## Arranque y ventana
 
-- [ ] La ventana abre con marco nativo y título «UPR Proxy 1.2.2».
-- [ ] El pie muestra «UPR Proxy Desktop · Windows · versión 1.2.2», sin
+- [ ] La ventana abre con marco nativo y título «UPR Proxy 1.2.3».
+- [ ] El pie muestra «UPR Proxy Desktop · Windows · versión 1.2.3», sin
       nombres personales.
 - [ ] La interfaz entra en 1060×780 sin recortes; en tamaños menores el
       contenido puede recortarse.
@@ -97,7 +110,7 @@ Windows 10 y Windows 11, en 64 bits (`x64`) y 32 bits (`x86`).
 - [ ] El diálogo «Acerca de» se ve completo en tema oscuro y claro.
 - [ ] No se muestra ni guarda la contraseña en el registro.
 
-## Accesibilidad y novedades 1.2.2
+## Accesibilidad y novedades 1.2.3
 
 - [ ] Con lector de pantalla (Narrator o NVDA), los botones e interruptores
       anuncian su etiqueta y estado.

@@ -10,10 +10,9 @@ quien tenga una de ellas debe instalar una versión 1.1.x o posterior una vez
 de forma manual. A partir de ahí las actualizaciones se avisan y aplican desde
 la app.
 
-La versión **1.2.2** mantiene el mismo manifiesto, claves y reglas de
-verificación. Renueva las capturas conectadas y la demostración animada, y
-suaviza el aviso de proyecto independiente en el README y los documentos
-legales.
+La versión **1.2.3** mantiene el mismo manifiesto, claves y reglas de
+verificación. Añade el instalador gratuito para Windows, endurece la CI y
+actualiza las dependencias del espacio de trabajo.
 
 ## Cómo actualizar a mano desde 1.0.7 o anterior
 
