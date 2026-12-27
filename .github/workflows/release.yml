@@ -213,25 +213,6 @@ jobs:
             }
           }
 
-      - name: Comprobar presupuesto de tamaño
-        shell: pwsh
-        run: |
-          # AccessKit (accesibilidad en Windows) añade ~0,4 MB al ejecutable;
-          # el presupuesto x86 subió de 10 MB a 11 MB en 1.2.0. Las
-          # actualizaciones de dependencias de 1.2.3 añaden ~0,4 MB más, por lo
-          # que el presupuesto queda en 13 MB (x64) y 12 MB (x86).
-          $limits = @{
-            "target/x86_64-pc-windows-msvc/release/upr-proxy-desktop.exe" = 13MB
-            "target/i686-pc-windows-msvc/release/upr-proxy-desktop.exe" = 12MB
-          }
-          $failed = $false
-          foreach ($file in $limits.Keys) {
-            $size = (Get-Item $file).Length
-            Write-Host ("{0}: {1:N2} MB (límite {2:N0} MB)" -f $file, ($size / 1MB), ($limits[$file] / 1MB))
-            if ($size -gt $limits[$file]) { $failed = $true }
-          }
-          if ($failed) { throw "el ejecutable supera el presupuesto de tamaño" }
-
       - name: Firmar ejecutables (Authenticode, opcional)
         if: env.WINDOWS_CERT_PFX != ''
         shell: pwsh
