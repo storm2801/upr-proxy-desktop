@@ -217,10 +217,12 @@ jobs:
         shell: pwsh
         run: |
           # AccessKit (accesibilidad en Windows) añade ~0,4 MB al ejecutable;
-          # el presupuesto x86 sube de 10 MB a 11 MB desde 1.2.0.
+          # el presupuesto x86 subió de 10 MB a 11 MB en 1.2.0. Las
+          # actualizaciones de dependencias de 1.2.3 añaden ~0,4 MB más, por lo
+          # que el presupuesto queda en 13 MB (x64) y 12 MB (x86).
           $limits = @{
-            "target/x86_64-pc-windows-msvc/release/upr-proxy-desktop.exe" = 12MB
-            "target/i686-pc-windows-msvc/release/upr-proxy-desktop.exe" = 11MB
+            "target/x86_64-pc-windows-msvc/release/upr-proxy-desktop.exe" = 13MB
+            "target/i686-pc-windows-msvc/release/upr-proxy-desktop.exe" = 12MB
           }
           $failed = $false
           foreach ($file in $limits.Keys) {

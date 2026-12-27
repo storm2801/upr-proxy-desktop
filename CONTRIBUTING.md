@@ -140,8 +140,8 @@ Además:
   y macOS.
 - En cambios de interfaz, prueba la app en tu plataforma y adjunta captura si
   aplica.
-- Mantén los presupuestos de tamaño y recursos: exe x64 < 12 MB, exe x86 <
-  10 MB, RAM idle < 100 MB, arranque < 1 s y CPU idle 0 %.
+- Mantén los presupuestos de tamaño y recursos: exe x64 < 13 MB, exe x86 <
+  12 MB, RAM idle < 100 MB, arranque < 1 s y CPU idle 0 %.
 - No añadas archivos de registro en disco: el registro vive solo en memoria
   durante la sesión.
 - Las credenciales van siempre al llavero del sistema; nunca a texto plano,
