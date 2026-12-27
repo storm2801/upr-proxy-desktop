@@ -18,19 +18,32 @@ UPR con tus credenciales del portal. Funciona en **macOS 11+**, **Windows 10 u
 - **macOS y Linux:** ejecuta el instalador de una línea del
   [README](../README.md#instalación-rápida); descarga la última release,
   verifica su SHA-256 y deja la app lista.
-- **Windows:** descarga y ejecuta `UPR-Proxy-<versión>-windows-setup.exe`.
+- **Windows:** usa el instalador gratuito de PowerShell de una línea del
+  [README](../README.md#instalación-rápida), que verifica el SHA-256 y quita la
+  marca de Internet, o descarga y ejecuta
+  `UPR-Proxy-<versión>-windows-setup.exe`.
 - También hay paquetes manuales: `.dmg`/`.pkg`/`.zip` en macOS, `.deb`/`.tar.gz`
   en Linux y portables `.zip` en Windows.
 
 ### macOS dice que la app no se puede abrir
 
-La firma es **ad-hoc**, no notarizada. Con el DMG o PKG descargado desde el
-navegador, usa **Ajustes del Sistema → Privacidad y seguridad → Abrir de todos
-modos**, o ejecuta:
+La firma es **ad-hoc**, no notarizada, para no depender de una cuenta de pago de
+Apple Developer. El script `install-macos.sh` quita la cuarentena por ti. Con el
+DMG o PKG descargado desde el navegador, usa **Ajustes del Sistema → Privacidad
+y seguridad → Abrir de todos modos**, o ejecuta:
 
 ```sh
 xattr -dr com.apple.quarantine "/Applications/UPR Proxy.app"
 ```
+
+### Windows muestra SmartScreen o no deja abrir la app
+
+Los ejecutables no llevan firma Authenticode de pago. Usa el instalador gratuito
+del [README](../README.md#instalación-rápida): descarga el ZIP portable, verifica
+el SHA-256 y ejecuta `Unblock-File`, así SmartScreen no muestra el aviso.
+
+Si usaste el `setup.exe` descargado desde el navegador, pulsa **Más información →
+Ejecutar de todas formas**.
 
 ### ¿Qué necesita Linux?
 

@@ -27,7 +27,13 @@ curl -fsSL https://raw.githubusercontent.com/storm2801/upr-proxy-desktop/main/sc
 
 ### Windows 10/11 (x64 y x86)
 
-Descarga [`UPR-Proxy-1.2.2-windows-setup.exe`](https://github.com/storm2801/upr-proxy-desktop/releases/download/desktop-v1.2.2/UPR-Proxy-1.2.2-windows-setup.exe) y ejecútalo.
+Instalador gratuito de una línea para x64 (PowerShell):
+
+```powershell
+powershell -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/storm2801/upr-proxy-desktop/main/scripts/install-windows.ps1 | iex"
+```
+
+O descarga [`UPR-Proxy-1.2.2-windows-setup.exe`](https://github.com/storm2801/upr-proxy-desktop/releases/download/desktop-v1.2.2/UPR-Proxy-1.2.2-windows-setup.exe) y ejecútalo.
 
 ### Linux (x86_64 y arm64)
 
@@ -35,9 +41,9 @@ Descarga [`UPR-Proxy-1.2.2-windows-setup.exe`](https://github.com/storm2801/upr-
 curl -fsSL https://raw.githubusercontent.com/storm2801/upr-proxy-desktop/main/scripts/install-linux.sh | bash
 ```
 
-Los instaladores de macOS y Linux descargan la última release, verifican su
-SHA-256 y dejan la app lista sin pedir permisos de administrador. Más opciones
-en [Instalación](#instalación).
+Los instaladores de macOS, Windows y Linux descargan la última release,
+verifican su SHA-256 y dejan la app lista sin pedir permisos de administrador.
+Más opciones en [Instalación](#instalación).
 
 ## ¿Qué es?
 
@@ -144,9 +150,10 @@ a `/Applications` (o `~/Applications`) y la registra en Launchpad/Spotlight.
 Opciones: `--local` y `--no-open`. También se puede instalar con
 `UPR-Proxy-1.2.2-macos.dmg`/`.pkg` o el ZIP.
 
-La firma es **ad-hoc**, no notarizada. Con DMG/PKG descargado desde el navegador,
-si macOS lo bloquea, usa **Ajustes del Sistema → Privacidad y seguridad →
-Abrir de todos modos** o:
+La firma es **ad-hoc**, no notarizada, para no depender de una cuenta de pago
+de Apple Developer. El script de instalación quita la cuarentena por ti. Con
+DMG/PKG descargado desde el navegador, si macOS lo bloquea, usa **Ajustes del
+Sistema → Privacidad y seguridad → Abrir de todos modos** o:
 
 ```sh
 xattr -dr com.apple.quarantine "/Applications/UPR Proxy.app"
@@ -156,9 +163,27 @@ Requiere **macOS 11 o superior**. Binario universal (Apple Silicon e Intel).
 
 ### Windows
 
-Descarga **[`UPR-Proxy-1.2.2-windows-setup.exe`](https://github.com/storm2801/upr-proxy-desktop/releases/download/desktop-v1.2.2/UPR-Proxy-1.2.2-windows-setup.exe)**
+Instalación gratuita sin permisos de administrador para x64. Descarga el ZIP
+portable oficial, verifica su SHA-256, quita la marca de Internet con
+`Unblock-File` y copia la app a `%LOCALAPPDATA%\Programs\UPR Proxy` con acceso
+directo en el menú Inicio:
+
+```powershell
+powershell -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/storm2801/upr-proxy-desktop/main/scripts/install-windows.ps1 | iex"
+```
+
+Opciones del script local: `-Local`, `-NoOpen` y `-Help`. Variables:
+`UPR_PROXY_TAG`, `UPR_PROXY_LOCAL_ZIP` y `UPR_PROXY_INSTALL_DIR`.
+
+También puedes descargar
+**[`UPR-Proxy-1.2.2-windows-setup.exe`](https://github.com/storm2801/upr-proxy-desktop/releases/download/desktop-v1.2.2/UPR-Proxy-1.2.2-windows-setup.exe)**
 y ejecútalo. Instala app gráfica y CLI, elige x64/x86, crea accesos directos e
-incluye `wintun.dll` y desinstalador. También hay portables para x64 y x86.
+incluye `wintun.dll` y desinstalador. Hay portables para x64 y x86.
+
+Los ejecutables no llevan firma Authenticode de pago. Si SmartScreen avisa con
+el `setup.exe` descargado desde el navegador, pulsa **Más información →
+Ejecutar de todas formas**. El instalador gratuito evita ese aviso al quitar la
+marca de Internet.
 
 Con la captura transparente activa, Windows pide permisos de administrador
 (UAC). Requiere **Windows 10 u 11**.

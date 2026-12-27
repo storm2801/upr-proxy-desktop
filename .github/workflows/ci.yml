@@ -24,11 +24,12 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Descargar el código
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: Instalar Rust
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: 1.100.1
           components: rustfmt, clippy
 
       - name: Caché de compilación
@@ -36,6 +37,9 @@ jobs:
 
       - name: Dependencias del sistema
         run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev libfontconfig1-dev pkg-config
+
+      - name: Coherencia de versión
+        run: bash scripts/check-version.sh
 
       - name: Formato
         run: cargo fmt --all --check
@@ -57,11 +61,12 @@ jobs:
         os: [macos-15-intel, ubuntu-latest, ubuntu-24.04-arm, windows-latest]
     steps:
       - name: Descargar el código
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: Instalar Rust
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: 1.100.1
           components: clippy
 
       - name: Caché de compilación
@@ -77,17 +82,46 @@ jobs:
       - name: Tests
         run: cargo test --locked --workspace
 
+      - name: Arranque sin GPU (renderer software)
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb dbus-x11 libxkbcommon-x11-0 libxkbcommon0
+          cargo build --locked -p upr-proxy-desktop
+          timeout 30s dbus-run-session -- xvfb-run -a env \
+            SLINT_BACKEND=winit-software \
+            UPR_PROXY_AUTOCLOSE_MS=2500 \
+            UPR_PROXY_HIDDEN=1 \
+            ./target/debug/upr-proxy-desktop
+
+  auditoria:
+    name: Auditoría de dependencias
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v7
+
+      - name: Instalar cargo-audit
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
+
+      - name: Auditar Cargo.lock
+        run: cargo audit
+
   windows-i686:
     name: Windows i686
     runs-on: windows-latest
     timeout-minutes: 25
     steps:
       - name: Descargar el código
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: Instalar Rust con target i686
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: 1.100.1
           targets: i686-pc-windows-msvc
 
       - name: Añadir target i686
