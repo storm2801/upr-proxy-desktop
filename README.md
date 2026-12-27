@@ -49,11 +49,6 @@ manejan bien proxies autenticados o ignoran el proxy del sistema.
 `127.0.0.1:8081` y encadena todo el tráfico al proxy de la UPR con tus
 credenciales del portal. Funciona en **macOS, Windows y Linux**.
 
-> **Aviso:** UPR Proxy Desktop es un proyecto independiente mantenido por la
-> comunidad. No cuenta con afiliación, patrocinio ni respaldo oficial de la
-> Universidad de Pinar del Río (UPR) ni de sus dependencias; el nombre «UPR» se
-> usa solo para indicar la red del campus a la que se conecta la app.
-
 > **¿Buscas la app móvil o el APK?**
 > Vive en **[storm2801/upr-proxy](https://github.com/storm2801/upr-proxy)**.
 > Este repositorio es solo la versión de escritorio.
@@ -501,12 +496,6 @@ y [`apps/desktop/assets/fonts/OFL.txt`](apps/desktop/assets/fonts/OFL.txt).
 **Slint** se usa bajo sus licencias GPL-3.0-only, Royalty-free 2.0 o comercial,
 y **Wintun** bajo la licencia de binarios precompilados de WireGuard LLC. El
 detalle está en [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-
-UPR Proxy Desktop es un proyecto independiente mantenido por la comunidad. No
-cuenta con afiliación, patrocinio ni respaldo oficial de la Universidad de
-Pinar del Río (UPR) ni de sus dependencias; el nombre «UPR» se usa solo para
-describir la red del campus. Los derechos sobre nombres y marcas de terceros
-pertenecen a sus titulares.
 
 Al usar, compilar o distribuir el proyecto aceptas [TERMS.md](TERMS.md); el
 tratamiento de datos se describe en [PRIVACY.md](PRIVACY.md).
