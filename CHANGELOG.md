@@ -3,6 +3,20 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Versionado semántico independiente del repositorio Android.
 
+## [1.2.4] - 2026-12-28
+
+### Cambiado
+
+- **«Acerca de» · Creadores**: Héctor Manuel (`@storm2801`) y Marcel
+  (`@m4rc3lex`) aparecen en tarjetas lado a lado con su avatar de GitHub,
+  rol, botón de GitHub, botón de LinkedIn y enlace al perfil. La cabecera
+  «Creadores» muestra un icono y el contador de creadores. Los botones de
+  LinkedIn quedan visibles pero desactivados hasta configurar sus perfiles.
+- **Aviso de instalación manual**: el texto y el botón «Entendido» quedan
+  centrados en una sola fila, con ancho adaptable al tamaño de la ventana.
+- **Diálogo «Acerca de»**: pasa a 480 px de ancho para alojar las dos
+  tarjetas con margen uniforme.
+
 ## [1.2.3] - 2026-12-27
 
 ### Añadido

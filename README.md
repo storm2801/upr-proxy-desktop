@@ -33,7 +33,7 @@ Instalador gratuito de una línea para x64 (PowerShell):
 powershell -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/storm2801/upr-proxy-desktop/main/scripts/install-windows.ps1 | iex"
 ```
 
-O descarga [`UPR-Proxy-1.2.3-windows-setup.exe`](https://github.com/storm2801/upr-proxy-desktop/releases/download/desktop-v1.2.3/UPR-Proxy-1.2.3-windows-setup.exe) y ejecútalo.
+O descarga [`UPR-Proxy-1.2.4-windows-setup.exe`](https://github.com/storm2801/upr-proxy-desktop/releases/download/desktop-v1.2.4/UPR-Proxy-1.2.4-windows-setup.exe) y ejecútalo.
 
 ### Linux (x86_64 y arm64)
 
@@ -59,13 +59,14 @@ credenciales del portal. Funciona en **macOS, Windows y Linux**.
 > Vive en **[storm2801/upr-proxy](https://github.com/storm2801/upr-proxy)**.
 > Este repositorio es solo la versión de escritorio.
 
-**Estado actual:** versión estable **1.2.3**. Incluye el actualizador firmado:
+**Estado actual:** versión estable **1.2.4**. Incluye el actualizador firmado:
 la app avisa de nuevas versiones al abrir y las instala tras verificar la firma
 Ed25519 del manifiesto y el SHA-256 del artefacto. Quien venga de 1.0.7 o
-anterior debe instalar 1.2.3 una vez de forma manual; desde ahí las siguientes
+anterior debe instalar 1.2.4 una vez de forma manual; desde ahí las siguientes
 actualizaciones se avisan e instalan desde la app. Si acabas de instalar a mano,
-verás un aviso en la ventana que lo explica. La 1.2.3 añade el instalador gratuito para Windows,
-endurece la CI y actualiza las dependencias.
+verás un aviso en la ventana que lo explica. La 1.2.4 renueva las tarjetas de
+creadores en «Acerca de» con avatar de GitHub, rol y enlaces sociales, y centra
+el aviso de instalación manual.
 
 ### Funciones principales
 
@@ -133,11 +134,11 @@ incluyen `SHA256SUMS.txt`.
 
 | Plataforma | Artefacto principal | Otros artefactos |
 | --- | --- | --- |
-| macOS 11+ (universal) | `UPR-Proxy-1.2.3-macos.zip` | `UPR-Proxy-1.2.3-macos.dmg`, `UPR-Proxy-1.2.3-macos.pkg` |
-| Windows 10/11 x64 | `UPR-Proxy-1.2.3-windows-setup.exe` | `upr-proxy-desktop-windows-x86_64.zip` |
-| Windows 10/11 x86 | `UPR-Proxy-1.2.3-windows-setup.exe` | `upr-proxy-desktop-windows-i686.zip` |
-| Linux x86_64 | `upr-proxy-desktop_1.2.3_amd64.deb` | `upr-proxy-desktop-linux-x86_64.tar.gz` |
-| Linux arm64 | `upr-proxy-desktop_1.2.3_arm64.deb` | `upr-proxy-desktop-linux-aarch64.tar.gz` |
+| macOS 11+ (universal) | `UPR-Proxy-1.2.4-macos.zip` | `UPR-Proxy-1.2.4-macos.dmg`, `UPR-Proxy-1.2.4-macos.pkg` |
+| Windows 10/11 x64 | `UPR-Proxy-1.2.4-windows-setup.exe` | `upr-proxy-desktop-windows-x86_64.zip` |
+| Windows 10/11 x86 | `UPR-Proxy-1.2.4-windows-setup.exe` | `upr-proxy-desktop-windows-i686.zip` |
+| Linux x86_64 | `upr-proxy-desktop_1.2.4_amd64.deb` | `upr-proxy-desktop-linux-x86_64.tar.gz` |
+| Linux arm64 | `upr-proxy-desktop_1.2.4_arm64.deb` | `upr-proxy-desktop-linux-aarch64.tar.gz` |
 
 ### macOS
 
@@ -148,7 +149,7 @@ curl -fsSL https://raw.githubusercontent.com/storm2801/upr-proxy-desktop/main/sc
 El script descarga la última release, verifica su SHA-256, copia `UPR Proxy.app`
 a `/Applications` (o `~/Applications`) y la registra en Launchpad/Spotlight.
 Opciones: `--local` y `--no-open`. También se puede instalar con
-`UPR-Proxy-1.2.3-macos.dmg`/`.pkg` o el ZIP.
+`UPR-Proxy-1.2.4-macos.dmg`/`.pkg` o el ZIP.
 
 La firma es **ad-hoc**, no notarizada, para no depender de una cuenta de pago
 de Apple Developer. El script de instalación quita la cuarentena por ti. Con
@@ -176,7 +177,7 @@ Opciones del script local: `-Local`, `-NoOpen` y `-Help`. Variables:
 `UPR_PROXY_TAG`, `UPR_PROXY_LOCAL_ZIP` y `UPR_PROXY_INSTALL_DIR`.
 
 También puedes descargar
-**[`UPR-Proxy-1.2.3-windows-setup.exe`](https://github.com/storm2801/upr-proxy-desktop/releases/download/desktop-v1.2.3/UPR-Proxy-1.2.3-windows-setup.exe)**
+**[`UPR-Proxy-1.2.4-windows-setup.exe`](https://github.com/storm2801/upr-proxy-desktop/releases/download/desktop-v1.2.4/UPR-Proxy-1.2.4-windows-setup.exe)**
 y ejecútalo. Instala app gráfica y CLI, elige x64/x86, crea accesos directos e
 incluye `wintun.dll` y desinstalador. Hay portables para x64 y x86.
 
@@ -192,9 +193,9 @@ Con la captura transparente activa, Windows pide permisos de administrador
 
 ```sh
 # x86_64
-sudo apt install ./upr-proxy-desktop_1.2.3_amd64.deb
+sudo apt install ./upr-proxy-desktop_1.2.4_amd64.deb
 # arm64
-sudo apt install ./upr-proxy-desktop_1.2.3_arm64.deb
+sudo apt install ./upr-proxy-desktop_1.2.4_arm64.deb
 ```
 
 O con el paquete portable (`x86_64` o `aarch64`):
@@ -483,11 +484,11 @@ Términos, privacidad y avisos de terceros: [TERMS.md](TERMS.md),
   [docs/VALIDACION-CAMPUS.md](docs/VALIDACION-CAMPUS.md).
 - **Validación real de versiones anteriores:** Windows 10/11 (x64/x86) y
   Linux x86_64 confirmados; en macOS se verificaron bandeja, interfaz y
-  «Acerca de». La lista de comprobaciones para **1.2.3** está en
+  «Acerca de». La lista de comprobaciones para **1.2.4** está en
   [docs/VALIDACION-WINDOWS.md](docs/VALIDACION-WINDOWS.md),
   [docs/VALIDACION-LINUX.md](docs/VALIDACION-LINUX.md) y
   [docs/VALIDACION-CAMPUS.md](docs/VALIDACION-CAMPUS.md); la prueba manual en
-  dispositivo real de 1.2.3 queda pendiente.
+  dispositivo real de 1.2.4 queda pendiente.
 
 ## Aplicación móvil (Android)
 

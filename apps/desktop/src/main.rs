@@ -20,6 +20,10 @@ const REPO_URL: &str = "https://github.com/storm2801/upr-proxy-desktop";
 const FAQ_URL: &str = "https://github.com/storm2801/upr-proxy-desktop/blob/main/docs/FAQ.md";
 const HECTOR_URL: &str = "https://github.com/storm2801";
 const MARCEL_URL: &str = "https://github.com/m4rc3lex";
+// Perfiles de LinkedIn pendientes de confirmar: mientras estén vacíos, los
+// botones de LinkedIn quedan visibles pero deshabilitados.
+const HECTOR_LINKEDIN_URL: &str = "";
+const MARCEL_LINKEDIN_URL: &str = "";
 
 const HELP: &str = "\
 UPR Proxy Desktop
@@ -190,6 +194,8 @@ fn main() -> Result<(), slint::PlatformError> {
     if std::env::var_os("UPR_PROXY_SHOW_ABOUT").is_some() {
         ui.set_about_open(true);
     }
+    ui.set_hector_linkedin_ready(!HECTOR_LINKEDIN_URL.is_empty());
+    ui.set_marcel_linkedin_ready(!MARCEL_LINKEDIN_URL.is_empty());
     #[cfg(debug_assertions)]
     if std::env::var_os("UPR_PROXY_LIGHT").is_some() {
         window.global::<Theme>().set_light(true);
@@ -378,6 +384,22 @@ fn main() -> Result<(), slint::PlatformError> {
     window.on_open_marcel(move || {
         if let Err(error) = open_url(MARCEL_URL) {
             tracing::warn!(%error, "no se pudo abrir el perfil de Marcel");
+        }
+    });
+    window.on_open_hector_linkedin(move || {
+        if HECTOR_LINKEDIN_URL.is_empty() {
+            return;
+        }
+        if let Err(error) = open_url(HECTOR_LINKEDIN_URL) {
+            tracing::warn!(%error, "no se pudo abrir el LinkedIn de Héctor");
+        }
+    });
+    window.on_open_marcel_linkedin(move || {
+        if MARCEL_LINKEDIN_URL.is_empty() {
+            return;
+        }
+        if let Err(error) = open_url(MARCEL_LINKEDIN_URL) {
+            tracing::warn!(%error, "no se pudo abrir el LinkedIn de Marcel");
         }
     });
     {
