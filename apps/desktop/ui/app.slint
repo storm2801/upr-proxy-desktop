@@ -901,7 +901,7 @@ component CreatorCard inherits Rectangle {
     callback open-profile();
 
     horizontal-stretch: 1;
-    height: 122px;
+    height: 132px;
     border-radius: 12px;
     background: @linear-gradient(155deg, Theme.card-top 0%, Theme.card-mid 58%, Theme.card-bottom 100%);
     border-width: 1px;
@@ -910,21 +910,21 @@ component CreatorCard inherits Rectangle {
     animate border-color { enabled: UiState.animations-active; duration: 220ms; easing: ease-out; }
 
     VerticalLayout {
-        padding: 11px;
-        spacing: 8px;
+        padding: 14px;
+        spacing: 10px;
         alignment: space-between;
 
         HorizontalLayout {
             width: 100%;
-            spacing: 9px;
+            spacing: 12px;
 
             VerticalLayout {
                 alignment: center;
 
                 Rectangle {
-                    width: 40px;
-                    height: 40px;
-                    border-radius: 20px;
+                    width: 44px;
+                    height: 44px;
+                    border-radius: 22px;
                     background: Theme.panel-soft;
                     border-width: 1px;
                     border-color: Theme.creator-ring;
@@ -932,8 +932,8 @@ component CreatorCard inherits Rectangle {
 
                     Image {
                         source: root.avatar;
-                        width: 34px;
-                        height: 34px;
+                        width: 38px;
+                        height: 38px;
                         x: 3px;
                         y: 3px;
                         image-fit: contain;
@@ -944,14 +944,14 @@ component CreatorCard inherits Rectangle {
             }
 
             VerticalLayout {
-                width: parent.width - 49px;
+                width: parent.width - 56px;
                 alignment: center;
-                spacing: 1px;
+                spacing: 2px;
 
                 Text {
                     text: root.name;
                     color: Theme.text;
-                    font-size: 12.6px;
+                    font-size: 13.4px;
                     font-weight: 600;
                     horizontal-alignment: left;
                     width: 100%;
@@ -961,7 +961,7 @@ component CreatorCard inherits Rectangle {
                 Text {
                     text: root.handle;
                     color: Theme.accent-text;
-                    font-size: 10.2px;
+                    font-size: 10.8px;
                     font-weight: 500;
                     horizontal-alignment: left;
                     width: 100%;
@@ -970,9 +970,9 @@ component CreatorCard inherits Rectangle {
                 }
 
                 Rectangle {
-                    height: 18px;
-                    width: role-label.preferred-width + 16px;
-                    border-radius: 9px;
+                    height: 20px;
+                    width: role-label.preferred-width + 18px;
+                    border-radius: 10px;
                     background: Theme.accent-bg;
                     border-width: 1px;
                     border-color: Theme.accent-border;
@@ -980,13 +980,13 @@ component CreatorCard inherits Rectangle {
                     role-label := Text {
                         text: "Desarrollador";
                         color: Theme.accent-text;
-                        font-size: 8.6px;
+                        font-size: 9.2px;
                         font-weight: 600;
                         horizontal-alignment: center;
                         vertical-alignment: center;
-                        x: 8px;
+                        x: 9px;
                         y: 0px;
-                        width: parent.width - 16px;
+                        width: parent.width - 18px;
                         height: parent.height;
                         accessible-role: none;
                     }
@@ -1462,31 +1462,37 @@ export component AppWindow inherits Window {
             accessible-label: UiState.install-notice;
             accessible-live-region: polite;
 
-            HorizontalLayout {
+            VerticalLayout {
+                width: 100%;
+                height: 100%;
                 alignment: center;
                 padding-left: 18px;
                 padding-right: 18px;
-                spacing: 14px;
 
-                install-notice-text := Text {
-                    text: UiState.install-notice;
-                    color: Theme.text;
-                    font-size: 11.5px;
-                    font-weight: 500;
-                    wrap: word-wrap;
-                    width: min(install-notice-text.preferred-width, install-notice-bar.width - 180px);
-                    vertical-alignment: TextVerticalAlignment.center;
-                    accessible-role: none;
-                }
+                HorizontalLayout {
+                    alignment: center;
+                    spacing: 12px;
 
-                ActionButton {
-                    label: "Entendido";
-                    kind: "ghost";
-                    width: 96px;
-                    height: 32px;
-                    font-size: 11px;
-                    radius: 9px;
-                    clicked => { root.dismiss-install-notice(); }
+                    install-notice-text := Text {
+                        text: UiState.install-notice;
+                        color: Theme.text;
+                        font-size: 11.5px;
+                        font-weight: 500;
+                        wrap: word-wrap;
+                        width: min(install-notice-text.preferred-width, install-notice-bar.width - 180px);
+                        vertical-alignment: TextVerticalAlignment.center;
+                        accessible-role: none;
+                    }
+
+                    ActionButton {
+                        label: "Entendido";
+                        kind: "ghost";
+                        width: 96px;
+                        height: 32px;
+                        font-size: 11px;
+                        radius: 9px;
+                        clicked => { root.dismiss-install-notice(); }
+                    }
                 }
             }
         }
@@ -2672,7 +2678,7 @@ export component AppWindow inherits Window {
             }
 
         Rectangle {
-            width: 480px;
+            width: 560px;
             height: about-content.preferred-height + 44px;
             x: (parent.width - self.width) / 2;
             y: (parent.height - self.height) / 2;
@@ -2841,12 +2847,12 @@ export component AppWindow inherits Window {
 
                 HorizontalLayout {
                     width: 100%;
-                    spacing: 10px;
+                    spacing: 12px;
                     alignment: center;
 
                     CreatorCard {
-                        width: 211px;
-                        height: 122px;
+                        width: 250px;
+                        height: 132px;
                         name: "Héctor Manuel";
                         handle: "@storm2801";
                         avatar: @image-url("../assets/creators/storm2801.png");
@@ -2858,8 +2864,8 @@ export component AppWindow inherits Window {
                     }
 
                     CreatorCard {
-                        width: 211px;
-                        height: 122px;
+                        width: 250px;
+                        height: 132px;
                         name: "Marcel";
                         handle: "@m4rc3lex";
                         avatar: @image-url("../assets/creators/m4rc3lex.png");

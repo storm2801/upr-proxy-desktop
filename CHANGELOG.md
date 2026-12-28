@@ -3,6 +3,20 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Versionado semántico independiente del repositorio Android.
 
+## [1.2.6] - 2026-12-28
+
+### Corregido
+
+- **Aviso de instalación manual**: la fila de texto y botón ocupa todo el alto
+  del aviso y el botón «Entendido» queda centrado vertical y horizontalmente
+  junto al mensaje.
+
+### Cambiado
+
+- **«Acerca de» · Creadores**: el diálogo pasa a 560 px y las tarjetas a
+  250 × 132 px con 14 px de relleno, avatar de 44 px y tipografía mayor para
+  nombres y handles. Ambos perfiles conservan el borde verde activo.
+
 ## [1.2.5] - 2026-12-28
 
 ### Cambiado
