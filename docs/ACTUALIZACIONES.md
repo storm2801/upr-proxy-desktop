@@ -10,9 +10,9 @@ quien tenga una de ellas debe instalar una versión 1.1.x o posterior una vez
 de forma manual. A partir de ahí las actualizaciones se avisan y aplican desde
 la app.
 
-La versión **1.2.4** mantiene el mismo manifiesto, claves y reglas de
-verificación. Renueva las tarjetas de creadores en «Acerca de» y centra el
-aviso de instalación manual.
+La versión **1.2.5** mantiene el mismo manifiesto, claves y reglas de
+verificación. Iguala el borde verde de las dos tarjetas de creadores en
+«Acerca de» y mantiene la fila centrada y alineada.
 
 ## Cómo actualizar a mano desde 1.0.7 o anterior
 

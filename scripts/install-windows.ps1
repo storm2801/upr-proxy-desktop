@@ -10,7 +10,7 @@
 #   powershell -ExecutionPolicy Bypass -File scripts\install-windows.ps1 -NoOpen
 #
 # Variables opcionales:
-#   UPR_PROXY_TAG          etiqueta concreta (p. ej. desktop-v1.2.4)
+#   UPR_PROXY_TAG          etiqueta concreta (p. ej. desktop-v1.2.5)
 #   UPR_PROXY_LOCAL_ZIP    ruta a un upr-proxy-desktop-windows-x86_64.zip
 #   UPR_PROXY_INSTALL_DIR  directorio de instalación alternativo
 
