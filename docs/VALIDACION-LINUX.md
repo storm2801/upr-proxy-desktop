@@ -1,12 +1,12 @@
 # Lista de comprobación · Linux
 
-Prueba manual para la versión `1.2.4` (interfaz Slint). Se prueba en Linux
+Prueba manual para la versión `1.2.5` (interfaz Slint). Se prueba en Linux
 x86_64 y arm64 con escritorio gráfico (X11 y Wayland si es posible), en una
 distro Debian/Ubuntu y en otra con el paquete portable.
 
 ## Paquetes
 
-- `upr-proxy-desktop_1.2.4_amd64.deb` / `upr-proxy-desktop_1.2.4_arm64.deb`:
+- `upr-proxy-desktop_1.2.5_amd64.deb` / `upr-proxy-desktop_1.2.5_arm64.deb`:
   instalador para Debian/Ubuntu, compilado en Ubuntu 22.04 (glibc 2.35).
   Depende de `libdbus-1-3`, `libfontconfig1` y `libgcc-s1`.
 - `upr-proxy-desktop-linux-x86_64.tar.gz` /
@@ -15,18 +15,18 @@ distro Debian/Ubuntu y en otra con el paquete portable.
 
 ## Instalación
 
-- [ ] `sudo apt install ./upr-proxy-desktop_1.2.4_<arquitectura>.deb` termina
+- [ ] `sudo apt install ./upr-proxy-desktop_1.2.5_<arquitectura>.deb` termina
       sin errores de dependencias.
 - [ ] Aparece el lanzador **UPR Proxy** en el menú de aplicaciones con su icono.
 - [ ] En el `tar.gz`, `./install.sh` deja los binarios en `~/.local/bin` y el
       lanzador en `~/.local/share/applications`.
-- [ ] `upr-proxy-desktop --version` muestra `UPR Proxy Desktop 1.2.4`.
+- [ ] `upr-proxy-desktop --version` muestra `UPR Proxy Desktop 1.2.5`.
 - [ ] `upr-proxy-cli --help` muestra la ayuda.
 
 ## Arranque y ventana
 
-- [ ] La ventana abre con marco nativo y título «UPR Proxy 1.2.4».
-- [ ] El pie muestra «UPR Proxy Desktop · Linux · versión 1.2.4», sin nombres
+- [ ] La ventana abre con marco nativo y título «UPR Proxy 1.2.5».
+- [ ] El pie muestra «UPR Proxy Desktop · Linux · versión 1.2.5», sin nombres
       personales.
 - [ ] La interfaz entra en 1060×780 sin recortes; en tamaños menores el
       contenido puede recortarse.
@@ -137,7 +137,7 @@ gsettings reset org.gnome.system.proxy mode
 - [ ] El diálogo «Acerca de» se ve completo en tema oscuro y claro.
 - [ ] No se muestra ni guarda la contraseña en el registro.
 
-## Accesibilidad, red y novedades 1.2.4
+## Accesibilidad, red y novedades 1.2.5
 
 - [ ] Con lector de pantalla (Orca) y AT-SPI, los botones e interruptores
       anuncian su etiqueta y estado.

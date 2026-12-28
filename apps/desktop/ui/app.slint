@@ -895,7 +895,6 @@ component CreatorCard inherits Rectangle {
     in property <string> handle;
     in property <image> avatar;
     in property <string> avatar-label;
-    in property <bool> featured: false;
     in property <bool> linkedin-enabled: false;
     callback open-github();
     callback open-linkedin();
@@ -906,7 +905,7 @@ component CreatorCard inherits Rectangle {
     border-radius: 12px;
     background: @linear-gradient(155deg, Theme.card-top 0%, Theme.card-mid 58%, Theme.card-bottom 100%);
     border-width: 1px;
-    border-color: root.featured ? Theme.creator-border-active : Theme.border;
+    border-color: Theme.creator-border-active;
     animate background { enabled: UiState.animations-active; duration: 260ms; easing: ease-in-out; }
     animate border-color { enabled: UiState.animations-active; duration: 220ms; easing: ease-out; }
 
@@ -2843,42 +2842,32 @@ export component AppWindow inherits Window {
                 HorizontalLayout {
                     width: 100%;
                     spacing: 10px;
+                    alignment: center;
 
-                    Rectangle {
+                    CreatorCard {
                         width: 211px;
                         height: 122px;
-
-                        CreatorCard {
-                            width: 100%;
-                            height: 100%;
-                            name: "Héctor Manuel";
-                            handle: "@storm2801";
-                            avatar: @image-url("../assets/creators/storm2801.png");
-                            avatar-label: "Foto de perfil de Héctor Manuel";
-                            featured: true;
-                            linkedin-enabled: UiState.hector-linkedin-ready;
-                            open-github => { root.open-hector(); }
-                            open-linkedin => { root.open-hector-linkedin(); }
-                            open-profile => { root.open-hector(); }
-                        }
+                        name: "Héctor Manuel";
+                        handle: "@storm2801";
+                        avatar: @image-url("../assets/creators/storm2801.png");
+                        avatar-label: "Foto de perfil de Héctor Manuel";
+                        linkedin-enabled: UiState.hector-linkedin-ready;
+                        open-github => { root.open-hector(); }
+                        open-linkedin => { root.open-hector-linkedin(); }
+                        open-profile => { root.open-hector(); }
                     }
 
-                    Rectangle {
+                    CreatorCard {
                         width: 211px;
                         height: 122px;
-
-                        CreatorCard {
-                            width: 100%;
-                            height: 100%;
-                            name: "Marcel";
-                            handle: "@m4rc3lex";
-                            avatar: @image-url("../assets/creators/m4rc3lex.png");
-                            avatar-label: "Foto de perfil de Marcel";
-                            linkedin-enabled: UiState.marcel-linkedin-ready;
-                            open-github => { root.open-marcel(); }
-                            open-linkedin => { root.open-marcel-linkedin(); }
-                            open-profile => { root.open-marcel(); }
-                        }
+                        name: "Marcel";
+                        handle: "@m4rc3lex";
+                        avatar: @image-url("../assets/creators/m4rc3lex.png");
+                        avatar-label: "Foto de perfil de Marcel";
+                        linkedin-enabled: UiState.marcel-linkedin-ready;
+                        open-github => { root.open-marcel(); }
+                        open-linkedin => { root.open-marcel-linkedin(); }
+                        open-profile => { root.open-marcel(); }
                     }
                 }
 

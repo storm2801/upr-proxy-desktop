@@ -3,6 +3,14 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Versionado semántico independiente del repositorio Android.
 
+## [1.2.5] - 2026-12-28
+
+### Cambiado
+
+- **«Acerca de» · Creadores**: las dos tarjetas llevan ahora el borde verde
+  activo, con la fila centrada y las tarjetas a la misma anchura y altura.
+  Se elimina la variante de tarjeta atenuada.
+
 ## [1.2.4] - 2026-12-28
 
 ### Cambiado
