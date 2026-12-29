@@ -3,6 +3,24 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Versionado semántico independiente del repositorio Android.
 
+## [1.2.7] - 2026-12-29
+
+### Añadido
+
+- **«Acerca de» · Creadores**: el botón de LinkedIn de Héctor Manuel abre su
+  perfil. El botón de Marcel sigue atenuado y deshabilitado hasta tener su
+  perfil.
+- **Capturas y demostración**: capturas nuevas de la interfaz real sin conexión
+  (tema oscuro y claro) y de «Acerca de» con los creadores, más un `demo.gif`
+  de 1280 px con transiciones más suaves. No se simula el estado «Conectado» en
+  escritorio.
+
+### Cambiado
+
+- **macOS · Gatekeeper**: README, FAQ y `LEEME.txt` del DMG explican la firma
+  ad-hoc y el recorrido exacto **Ajustes del Sistema → Privacidad y seguridad →
+  Abrir de todos modos**, con el instalador `curl | bash` como método principal.
+
 ## [1.2.6] - 2026-12-28
 
 ### Corregido

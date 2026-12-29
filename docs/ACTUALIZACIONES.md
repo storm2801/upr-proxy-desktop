@@ -10,9 +10,9 @@ quien tenga una de ellas debe instalar una versión 1.1.x o posterior una vez
 de forma manual. A partir de ahí las actualizaciones se avisan y aplican desde
 la app.
 
-La versión **1.2.6** mantiene el mismo manifiesto, claves y reglas de
-verificación. Centra el botón «Entendido» del aviso de instalación manual y
-amplía el diálogo «Acerca de» para dar más espacio a las tarjetas de creadores.
+La versión **1.2.7** mantiene el mismo manifiesto, claves y reglas de
+verificación. Activa el enlace de LinkedIn de Héctor en «Acerca de» y actualiza
+la documentación de instalación en macOS; el actualizador no cambia.
 
 ## Cómo actualizar a mano desde 1.0.7 o anterior
 

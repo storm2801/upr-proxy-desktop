@@ -20,9 +20,10 @@ const REPO_URL: &str = "https://github.com/storm2801/upr-proxy-desktop";
 const FAQ_URL: &str = "https://github.com/storm2801/upr-proxy-desktop/blob/main/docs/FAQ.md";
 const HECTOR_URL: &str = "https://github.com/storm2801";
 const MARCEL_URL: &str = "https://github.com/m4rc3lex";
-// Perfiles de LinkedIn pendientes de confirmar: mientras estén vacíos, los
-// botones de LinkedIn quedan visibles pero deshabilitados.
-const HECTOR_LINKEDIN_URL: &str = "";
+// Perfil de Marcel pendiente de confirmar: mientras esté vacío, su botón de
+// LinkedIn queda visible pero atenuado y deshabilitado.
+const HECTOR_LINKEDIN_URL: &str =
+    "https://www.linkedin.com/in/h%C3%A9ctor-manuel-guti%C3%A9rrez-vald%C3%A9s-857139430/";
 const MARCEL_LINKEDIN_URL: &str = "";
 
 const HELP: &str = "\

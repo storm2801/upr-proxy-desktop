@@ -260,11 +260,24 @@ if command -v hdiutil >/dev/null 2>&1; then
         LEEME_NOTA="Firmado y notarizado por Apple: se instala con doble clic, sin avisos de Gatekeeper."
     else
         LEEME_NOTA="Firma ad-hoc sin notarizar (requiere certificado Apple Developer ID).
-Instalación gratis sin avisos: ejecuta scripts/install-macos.sh del repositorio
-o descarga el ZIP con gh/curl y borra la cuarentena con xattr -cr.
-Si macOS muestra «Apple could not verify...»: pulsa Done, abre Ajustes del
-Sistema > Privacidad y seguridad y pulsa «Abrir de todos modos».
-También puedes instalar desde Terminal:
+
+METODO PRINCIPAL RECOMENDADO (sin avisos de Gatekeeper)
+Abre Terminal y ejecuta:
+  curl -fsSL https://raw.githubusercontent.com/storm2801/upr-proxy-desktop/main/scripts/install-macos.sh | bash
+
+Si prefieres instalar este DMG/PKG descargado desde el navegador y macOS
+muestra «Apple could not verify...» (solo ofrece mover a la papelera):
+  1. Pulsa «Listo» (o «Done» en inglés).
+  2. Abre Ajustes del Sistema > Privacidad y seguridad.
+  3. En la sección Seguridad, pulsa «Abrir de todos modos» junto al aviso
+     de UPR Proxy.
+  4. Autentica con Touch ID o tu contraseña y confirma «Abrir de todos modos».
+  5. Vuelve a abrir el PKG e instálalo.
+
+Alternativa en Terminal (quita la cuarentena de la app ya instalada):
+  xattr -dr com.apple.quarantine \"/Applications/UPR Proxy.app\"
+
+O instala el PKG directamente desde Terminal:
   sudo installer -pkg \"/ruta/UPR-Proxy-$VERSION-macos.pkg\" -target /"
     fi
     cat > "$STAGE/LEEME.txt" <<EOF

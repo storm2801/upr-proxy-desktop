@@ -33,7 +33,7 @@ Instalador gratuito de una línea para x64 (PowerShell):
 powershell -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/storm2801/upr-proxy-desktop/main/scripts/install-windows.ps1 | iex"
 ```
 
-O descarga [`UPR-Proxy-1.2.6-windows-setup.exe`](https://github.com/storm2801/upr-proxy-desktop/releases/download/desktop-v1.2.6/UPR-Proxy-1.2.6-windows-setup.exe) y ejecútalo.
+O descarga [`UPR-Proxy-1.2.7-windows-setup.exe`](https://github.com/storm2801/upr-proxy-desktop/releases/download/desktop-v1.2.7/UPR-Proxy-1.2.7-windows-setup.exe) y ejecútalo.
 
 ### Linux (x86_64 y arm64)
 
@@ -59,14 +59,14 @@ credenciales del portal. Funciona en **macOS, Windows y Linux**.
 > Vive en **[storm2801/upr-proxy](https://github.com/storm2801/upr-proxy)**.
 > Este repositorio es solo la versión de escritorio.
 
-**Estado actual:** versión estable **1.2.6**. Incluye el actualizador firmado:
+**Estado actual:** versión estable **1.2.7**. Incluye el actualizador firmado:
 la app avisa de nuevas versiones al abrir y las instala tras verificar la firma
 Ed25519 del manifiesto y el SHA-256 del artefacto. Quien venga de 1.0.7 o
-anterior debe instalar 1.2.6 una vez de forma manual; desde ahí las siguientes
+anterior debe instalar 1.2.7 una vez de forma manual; desde ahí las siguientes
 actualizaciones se avisan e instalan desde la app. Si acabas de instalar a mano,
-verás un aviso en la ventana que lo explica. La 1.2.6 centra el botón «Entendido» del aviso de
-instalación manual y da más espacio a nombres y perfiles en las tarjetas de
-creadores de «Acerca de».
+verás un aviso en la ventana que lo explica. La 1.2.7 activa el LinkedIn de
+Héctor en «Acerca de», estrena capturas y un GIF renovados y documenta paso a
+paso cómo abrir la app si Gatekeeper la bloquea.
 
 ### Funciones principales
 
@@ -106,20 +106,21 @@ creadores de «Acerca de».
 ## Interfaz
 
 <div align="center">
-  <img src="docs/assets/demo.gif" alt="Vista animada: inicio, conectado, Acerca de en modo oscuro y claro, y modo claro conectado" width="820">
+  <img src="docs/assets/demo.gif" alt="Vista animada: inicio sin conexión, cambio a modo claro y «Acerca de» con los creadores" width="820">
 </div>
 
-| Sin conexión (tema oscuro) | Conectado |
+| Sin conexión (tema oscuro) | Modo claro |
 | --- | --- |
-| ![Interfaz sin conexión](docs/assets/screenshots/inicio.webp) | ![Interfaz conectada con métricas](docs/assets/screenshots/conectado.webp) |
-
-| Modo claro | Modo claro conectado |
-| --- | --- |
-| ![Interfaz en modo claro](docs/assets/screenshots/claro.webp) | ![Interfaz en modo claro conectada](docs/assets/screenshots/claro-conectado.webp) |
+| ![Interfaz sin conexión](docs/assets/screenshots/inicio.webp) | ![Interfaz en modo claro](docs/assets/screenshots/claro.webp) |
 
 | «Acerca de» (oscuro) | «Acerca de» (claro) |
 | --- | --- |
 | ![Diálogo Acerca de en tema oscuro](docs/assets/screenshots/acerca-de.webp) | ![Diálogo Acerca de en tema claro](docs/assets/screenshots/acerca-de-claro.webp) |
+
+Capturas de la app real apuntando a `proxy.upr.edu.cu:8080` fuera de la red de
+la UPR: muestran el estado «Sin conexión» real. La imagen de una conexión real
+al campus se añadirá cuando haya acceso a la red de la UPR; el estado
+«Conectado» no se simula.
 
 La ventana incluye tarjeta de estado con botón Conectar/Desconectar, ajustes
 de conexión, métricas en vivo, registro de sesión en memoria y menú en la
@@ -134,11 +135,11 @@ incluyen `SHA256SUMS.txt`.
 
 | Plataforma | Artefacto principal | Otros artefactos |
 | --- | --- | --- |
-| macOS 11+ (universal) | `UPR-Proxy-1.2.6-macos.zip` | `UPR-Proxy-1.2.6-macos.dmg`, `UPR-Proxy-1.2.6-macos.pkg` |
-| Windows 10/11 x64 | `UPR-Proxy-1.2.6-windows-setup.exe` | `upr-proxy-desktop-windows-x86_64.zip` |
-| Windows 10/11 x86 | `UPR-Proxy-1.2.6-windows-setup.exe` | `upr-proxy-desktop-windows-i686.zip` |
-| Linux x86_64 | `upr-proxy-desktop_1.2.6_amd64.deb` | `upr-proxy-desktop-linux-x86_64.tar.gz` |
-| Linux arm64 | `upr-proxy-desktop_1.2.6_arm64.deb` | `upr-proxy-desktop-linux-aarch64.tar.gz` |
+| macOS 11+ (universal) | `UPR-Proxy-1.2.7-macos.zip` | `UPR-Proxy-1.2.7-macos.dmg`, `UPR-Proxy-1.2.7-macos.pkg` |
+| Windows 10/11 x64 | `UPR-Proxy-1.2.7-windows-setup.exe` | `upr-proxy-desktop-windows-x86_64.zip` |
+| Windows 10/11 x86 | `UPR-Proxy-1.2.7-windows-setup.exe` | `upr-proxy-desktop-windows-i686.zip` |
+| Linux x86_64 | `upr-proxy-desktop_1.2.7_amd64.deb` | `upr-proxy-desktop-linux-x86_64.tar.gz` |
+| Linux arm64 | `upr-proxy-desktop_1.2.7_arm64.deb` | `upr-proxy-desktop-linux-aarch64.tar.gz` |
 
 ### macOS
 
@@ -146,15 +147,29 @@ incluyen `SHA256SUMS.txt`.
 curl -fsSL https://raw.githubusercontent.com/storm2801/upr-proxy-desktop/main/scripts/install-macos.sh | bash
 ```
 
-El script descarga la última release, verifica su SHA-256, copia `UPR Proxy.app`
-a `/Applications` (o `~/Applications`) y la registra en Launchpad/Spotlight.
-Opciones: `--local` y `--no-open`. También se puede instalar con
-`UPR-Proxy-1.2.6-macos.dmg`/`.pkg` o el ZIP.
+**Este es el método principal y recomendado en macOS.** El script descarga la
+última release, verifica su SHA-256, copia `UPR Proxy.app` a `/Applications` (o
+`~/Applications`), quita la cuarentena y la registra en Launchpad/Spotlight.
+Opciones: `--local` y `--no-open`.
 
-La firma es **ad-hoc**, no notarizada, para no depender de una cuenta de pago
-de Apple Developer. El script de instalación quita la cuarentena por ti. Con
-DMG/PKG descargado desde el navegador, si macOS lo bloquea, usa **Ajustes del
-Sistema → Privacidad y seguridad → Abrir de todos modos** o:
+La firma es **ad-hoc** y no está notarizada, para no depender de una cuenta de
+pago de Apple Developer. Como el comando `curl` no marca el archivo en
+cuarentena y el instalador ejecuta `xattr -cr`, este método abre la app sin
+avisos de Gatekeeper.
+
+Si prefieres instalar a mano con `UPR-Proxy-1.2.7-macos.dmg`, `.pkg` o el ZIP
+descargado desde el navegador, macOS puede bloquearlo con «Apple could not
+verify…». Para abrirlo:
+
+1. En el aviso de Gatekeeper, pulsa **Listo** (o **Done** en inglés). Ese
+   aviso solo ofrece mover a la papelera; no permite abrir la app directamente.
+2. Abre **Ajustes del Sistema → Privacidad y seguridad**.
+3. Baja hasta la sección **Seguridad** y pulsa **Abrir de todos modos** junto al
+   aviso de UPR Proxy.
+4. Autentica con Touch ID o tu contraseña y confirma **Abrir de todos modos**.
+5. Vuelve a abrir el `.pkg` (o la app) e instálalo.
+
+Como alternativa en Terminal, quita la cuarentena:
 
 ```sh
 xattr -dr com.apple.quarantine "/Applications/UPR Proxy.app"
@@ -177,7 +192,7 @@ Opciones del script local: `-Local`, `-NoOpen` y `-Help`. Variables:
 `UPR_PROXY_TAG`, `UPR_PROXY_LOCAL_ZIP` y `UPR_PROXY_INSTALL_DIR`.
 
 También puedes descargar
-**[`UPR-Proxy-1.2.6-windows-setup.exe`](https://github.com/storm2801/upr-proxy-desktop/releases/download/desktop-v1.2.6/UPR-Proxy-1.2.6-windows-setup.exe)**
+**[`UPR-Proxy-1.2.7-windows-setup.exe`](https://github.com/storm2801/upr-proxy-desktop/releases/download/desktop-v1.2.7/UPR-Proxy-1.2.7-windows-setup.exe)**
 y ejecútalo. Instala app gráfica y CLI, elige x64/x86, crea accesos directos e
 incluye `wintun.dll` y desinstalador. Hay portables para x64 y x86.
 
@@ -193,9 +208,9 @@ Con la captura transparente activa, Windows pide permisos de administrador
 
 ```sh
 # x86_64
-sudo apt install ./upr-proxy-desktop_1.2.6_amd64.deb
+sudo apt install ./upr-proxy-desktop_1.2.7_amd64.deb
 # arm64
-sudo apt install ./upr-proxy-desktop_1.2.6_arm64.deb
+sudo apt install ./upr-proxy-desktop_1.2.7_arm64.deb
 ```
 
 O con el paquete portable (`x86_64` o `aarch64`):
@@ -484,11 +499,11 @@ Términos, privacidad y avisos de terceros: [TERMS.md](TERMS.md),
   [docs/VALIDACION-CAMPUS.md](docs/VALIDACION-CAMPUS.md).
 - **Validación real de versiones anteriores:** Windows 10/11 (x64/x86) y
   Linux x86_64 confirmados; en macOS se verificaron bandeja, interfaz y
-  «Acerca de». La lista de comprobaciones para **1.2.6** está en
+  «Acerca de». La lista de comprobaciones para **1.2.7** está en
   [docs/VALIDACION-WINDOWS.md](docs/VALIDACION-WINDOWS.md),
   [docs/VALIDACION-LINUX.md](docs/VALIDACION-LINUX.md) y
   [docs/VALIDACION-CAMPUS.md](docs/VALIDACION-CAMPUS.md); la prueba manual en
-  dispositivo real de 1.2.6 queda pendiente.
+  dispositivo real de 1.2.7 queda pendiente.
 
 ## Aplicación móvil (Android)
 

@@ -27,10 +27,27 @@ UPR con tus credenciales del portal. Funciona en **macOS 11+**, **Windows 10 u
 
 ### macOS dice que la app no se puede abrir
 
-La firma es **ad-hoc**, no notarizada, para no depender de una cuenta de pago de
-Apple Developer. El script `install-macos.sh` quita la cuarentena por ti. Con el
-DMG o PKG descargado desde el navegador, usa **Ajustes del Sistema → Privacidad
-y seguridad → Abrir de todos modos**, o ejecuta:
+La firma es **ad-hoc** y no está notarizada, para no depender de una cuenta de
+pago de Apple Developer. El **método principal** es el instalador de una línea,
+que no pasa por Gatekeeper porque `curl` no marca cuarentena y el script ejecuta
+`xattr -cr`:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/storm2801/upr-proxy-desktop/main/scripts/install-macos.sh | bash
+```
+
+Si descargas el DMG, PKG o ZIP desde el navegador, macOS los marca en
+cuarentena y Gatekeeper muestra «Apple could not verify…». Ese primer aviso
+solo ofrece mover a la papelera. Para abrirlos:
+
+1. Pulsa **Listo** (o **Done** en inglés).
+2. Abre **Ajustes del Sistema → Privacidad y seguridad**.
+3. En la sección **Seguridad**, pulsa **Abrir de todos modos** junto al aviso
+   de UPR Proxy.
+4. Autentica con Touch ID o tu contraseña y confirma **Abrir de todos modos**.
+5. Vuelve a abrir el `.pkg` (o la app) e instálalo.
+
+También puedes quitar la cuarentena desde Terminal:
 
 ```sh
 xattr -dr com.apple.quarantine "/Applications/UPR Proxy.app"
@@ -126,7 +143,7 @@ siempre está disponible.
 ### Vengo de 1.0.7 o anterior
 
 Las versiones anteriores a 1.1.0 no tienen actualizador firmado. Instala
-**1.2.6** una vez de forma manual desde
+**1.2.7** una vez de forma manual desde
 [Releases](https://github.com/storm2801/upr-proxy-desktop/releases/latest)
 encima de la versión anterior; las credenciales del llavero y las preferencias
 se conservan. A partir de ahí, las próximas actualizaciones se avisan e
