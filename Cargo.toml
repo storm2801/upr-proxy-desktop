@@ -11,7 +11,7 @@ authors = ["storm2801"]
 repository = "https://github.com/storm2801/upr-proxy-desktop"
 
 [workspace.dependencies]
-base64 = "0.22"
+base64 = "0.23"
 ed25519-dalek = "3"
 flate2 = "1"
 getrandom = "0.4"
