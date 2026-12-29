@@ -21,6 +21,11 @@ Versionado semántico independiente del repositorio Android.
   ad-hoc y el recorrido exacto **Ajustes del Sistema → Privacidad y seguridad →
   Abrir de todos modos**, con el instalador `curl | bash` como método principal.
 
+### Seguridad
+
+- **Dependencias**: actualiza `zbus` a 5.19.2 y `zvariant` a 5.15.2 en
+  `Cargo.lock` para corregir RUSTSEC-2026-0740 y RUSTSEC-2026-0741.
+
 ## [1.2.6] - 2026-12-28
 
 ### Corregido
