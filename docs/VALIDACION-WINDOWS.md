@@ -1,6 +1,6 @@
 # Lista de comprobación · Windows
 
-Prueba manual para la versión `1.2.6` (interfaz Slint). Se prueba en
+Prueba manual para la versión `1.2.7` (interfaz Slint). Se prueba en
 Windows 10 y Windows 11, en 64 bits (`x64`) y 32 bits (`x86`).
 
 ## Paquetes
@@ -25,8 +25,8 @@ Windows 10 y Windows 11, en 64 bits (`x64`) y 32 bits (`x86`).
 
 ## Arranque y ventana
 
-- [ ] La ventana abre con marco nativo y título «UPR Proxy 1.2.6».
-- [ ] El pie muestra «UPR Proxy Desktop · Windows · versión 1.2.6», sin
+- [ ] La ventana abre con marco nativo y título «UPR Proxy 1.2.7».
+- [ ] El pie muestra «UPR Proxy Desktop · Windows · versión 1.2.7», sin
       nombres personales.
 - [ ] La interfaz entra en 1060×780 sin recortes; en tamaños menores el
       contenido puede recortarse.
@@ -108,14 +108,15 @@ Windows 10 y Windows 11, en 64 bits (`x64`) y 32 bits (`x86`).
       avatar de GitHub, rol, botones de GitHub, LinkedIn y enlace al perfil,
       enlace al repositorio, atribución de Slint, botón «Preguntas frecuentes»
       y botón «Cerrar» funcional.
-- [ ] Los botones de LinkedIn se ven desactivados mientras no haya perfil
-      configurado; GitHub y el enlace externo abren el perfil correspondiente.
+- [ ] El botón de LinkedIn de Héctor abre su perfil; el de Marcel se ve
+      atenuado y desactivado mientras no haya perfil configurado. GitHub y el
+      enlace externo abren el perfil correspondiente.
 - [ ] El aviso de instalación manual queda centrado y su botón «Entendido»
       se ve completo en una sola fila a 1060×780.
 - [ ] El diálogo «Acerca de» se ve completo en tema oscuro y claro.
 - [ ] No se muestra ni guarda la contraseña en el registro.
 
-## Accesibilidad y novedades 1.2.6
+## Accesibilidad y novedades 1.2.7
 
 - [ ] Con lector de pantalla (Narrator o NVDA), los botones e interruptores
       anuncian su etiqueta y estado.

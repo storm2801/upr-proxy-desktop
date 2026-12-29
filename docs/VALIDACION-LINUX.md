@@ -1,12 +1,12 @@
 # Lista de comprobación · Linux
 
-Prueba manual para la versión `1.2.6` (interfaz Slint). Se prueba en Linux
+Prueba manual para la versión `1.2.7` (interfaz Slint). Se prueba en Linux
 x86_64 y arm64 con escritorio gráfico (X11 y Wayland si es posible), en una
 distro Debian/Ubuntu y en otra con el paquete portable.
 
 ## Paquetes
 
-- `upr-proxy-desktop_1.2.6_amd64.deb` / `upr-proxy-desktop_1.2.6_arm64.deb`:
+- `upr-proxy-desktop_1.2.7_amd64.deb` / `upr-proxy-desktop_1.2.7_arm64.deb`:
   instalador para Debian/Ubuntu, compilado en Ubuntu 22.04 (glibc 2.35).
   Depende de `libdbus-1-3`, `libfontconfig1` y `libgcc-s1`.
 - `upr-proxy-desktop-linux-x86_64.tar.gz` /
@@ -15,18 +15,18 @@ distro Debian/Ubuntu y en otra con el paquete portable.
 
 ## Instalación
 
-- [ ] `sudo apt install ./upr-proxy-desktop_1.2.6_<arquitectura>.deb` termina
+- [ ] `sudo apt install ./upr-proxy-desktop_1.2.7_<arquitectura>.deb` termina
       sin errores de dependencias.
 - [ ] Aparece el lanzador **UPR Proxy** en el menú de aplicaciones con su icono.
 - [ ] En el `tar.gz`, `./install.sh` deja los binarios en `~/.local/bin` y el
       lanzador en `~/.local/share/applications`.
-- [ ] `upr-proxy-desktop --version` muestra `UPR Proxy Desktop 1.2.6`.
+- [ ] `upr-proxy-desktop --version` muestra `UPR Proxy Desktop 1.2.7`.
 - [ ] `upr-proxy-cli --help` muestra la ayuda.
 
 ## Arranque y ventana
 
-- [ ] La ventana abre con marco nativo y título «UPR Proxy 1.2.6».
-- [ ] El pie muestra «UPR Proxy Desktop · Linux · versión 1.2.6», sin nombres
+- [ ] La ventana abre con marco nativo y título «UPR Proxy 1.2.7».
+- [ ] El pie muestra «UPR Proxy Desktop · Linux · versión 1.2.7», sin nombres
       personales.
 - [ ] La interfaz entra en 1060×780 sin recortes; en tamaños menores el
       contenido puede recortarse.
@@ -130,14 +130,15 @@ gsettings reset org.gnome.system.proxy mode
       avatar de GitHub, rol, botones de GitHub, LinkedIn y enlace al perfil,
       enlace al repositorio, atribución de Slint, botón «Preguntas frecuentes»
       y botón «Cerrar» funcional.
-- [ ] Los botones de LinkedIn se ven desactivados mientras no haya perfil
-      configurado; GitHub y el enlace externo abren el perfil correspondiente.
+- [ ] El botón de LinkedIn de Héctor abre su perfil; el de Marcel se ve
+      atenuado y desactivado mientras no haya perfil configurado. GitHub y el
+      enlace externo abren el perfil correspondiente.
 - [ ] El aviso de instalación manual queda centrado y su botón «Entendido»
       se ve completo en una sola fila a 1060×780.
 - [ ] El diálogo «Acerca de» se ve completo en tema oscuro y claro.
 - [ ] No se muestra ni guarda la contraseña en el registro.
 
-## Accesibilidad, red y novedades 1.2.6
+## Accesibilidad, red y novedades 1.2.7
 
 - [ ] Con lector de pantalla (Orca) y AT-SPI, los botones e interruptores
       anuncian su etiqueta y estado.
